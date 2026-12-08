@@ -1,0 +1,6 @@
+{
+  "name": "GV Floral Carousel Generator",
+  "description": "Full content studio for GV Floral with 46 vector flower centerpieces, 20 typography presets, 5 visual template themes, 225 complete campaign presets (45 dedicated campaigns per template theme), and Social Media Marketing Companion Pro Suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,99 @@
+@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,300..700;1,400..700&family=DM+Sans:ital,wght@0,300..700;1,400&family=Great+Vibes&family=Italianno&family=Lora:ital,wght@0,400..700;1,400&family=Marcellus&family=Montserrat:ital,wght@0,300..700;1,400&family=Parisienne&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400..700;1,400&family=Plus+Jakarta+Sans:ital,wght@0,400..700;1,400&family=Poppins:ital,wght@0,300..700;1,400&family=Prata&family=Sacramento&family=Tenor+Sans&family=Tangerine:wght@400;700&family=Whisper&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  --font-cormorant: "Cormorant Garamond", serif;
+  --font-script: "Great Vibes", cursive;
+  --font-allura: "Allura", cursive;
+  --font-pinyon: "Pinyon Script", cursive;
+  --font-alex: "Alex Brush", cursive;
+  --font-sans: "DM Sans", "Poppins", "Inter", sans-serif;
+  --font-poppins: "Poppins", sans-serif;
+
+  /* Additional Fonts for 20 Presets */
+  --font-cinzel: "Cinzel", serif;
+  --font-prata: "Prata", serif;
+  --font-bodoni: "Bodoni Moda", serif;
+  --font-marcellus: "Marcellus", serif;
+  --font-montserrat: "Montserrat", sans-serif;
+  --font-tangerine: "Tangerine", cursive;
+  --font-parisienne: "Parisienne", cursive;
+  --font-italianno: "Italianno", cursive;
+  --font-sacramento: "Sacramento", cursive;
+  --font-whisper: "Whisper", cursive;
+  --font-tenor: "Tenor Sans", sans-serif;
+  --font-lora: "Lora", serif;
+  --font-jakarta: "Plus Jakarta Sans", sans-serif;
+
+  /* Strict color palette */
+  --color-brand-blush: #F7C7D4;
+  --color-brand-rose: #F3A8BC;
+  --color-brand-watercolor: #F8D7E2;
+  --color-brand-candy: #FADBE7;
+  --color-brand-mint: #84D9D1;
+  --color-brand-sage: #A9D8C6;
+  --color-brand-seafoam: #BEE8DE;
+  --color-brand-butter: #F7E39A;
+  --color-brand-cream: #F8F1DF;
+  --color-brand-offwhite: #FFFDF8;
+  --color-brand-cocoa: #8B5E57;
+  --color-brand-terracotta: #C78E82;
+  --color-brand-softblack: #222222;
+}
+
+/* Custom background texture mimicking cotton paper */
+.cotton-paper {
+  background-color: #FFFDF8;
+  background-image: radial-gradient(#8b5e5708 1px, transparent 0), radial-gradient(#8b5e5708 1px, transparent 0);
+  background-size: 8px 8px;
+  background-position: 0 0, 4px 4px;
+  position: relative;
+}
+
+.cotton-paper::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+/* Deckled paper edge effect on left */
+.deckled-left {
+  position: relative;
+}
+.deckled-left::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 10 100' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10,0 L10,100 L5,95 L8,90 L4,85 L7,80 L3,75 L6,70 L4,65 L8,60 L5,55 L7,50 L4,45 L8,40 L3,35 L6,30 L4,25 L7,20 L3,15 L6,10 L5,5 L10,0 Z' fill='%23FFFDF8' filter='drop-shadow(-2px 0px 2px rgba(0,0,0,0.06))'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  transform: translateX(-10px);
+  pointer-events: none;
+}
+
+/* Custom scrollbars for elegant editor feel */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #FFFDF8;
+}
+::-webkit-scrollbar-thumb {
+  background: #C78E82;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8B5E57;
+}
+
+
