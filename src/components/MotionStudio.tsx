@@ -602,7 +602,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
           {campaign.audio.mode === 'synthesized' && (
             <p className="text-[10px] text-[#6D4548] leading-snug">
-              Built-in orchestral strings, felted piano arpeggio, and transition SFX synced to {totalDuration.toFixed(1)}s.
+              Built-in orchestral strings, felted piano arpeggio, and transition SFX spanning all {totalDuration.toFixed(1)}s with a smooth 3.5s outro fade-out.
             </p>
           )}
 

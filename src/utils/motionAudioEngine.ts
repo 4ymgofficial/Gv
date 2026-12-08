@@ -1,9 +1,49 @@
 import { MotionAudioConfig, MotionSceneConfig } from '../types';
 import { getSceneTimelineWindows, getTotalMotionDuration } from '../data/motionCampaign';
 
+const SCENE_CHORD_FREQS: number[][] = [
+  [174.61, 261.63, 329.63, 440.0],        // Fmaj7 (Scene 1 · Awakening)
+  [146.83, 220.0, 261.63, 392.0],         // Dm9 (Scene 2 · Rose Tiers)
+  [116.54, 174.61, 220.0, 293.66],        // Bbmaj7 (Scene 3 · 6 Shades)
+  [130.81, 196.0, 246.94, 349.23],        // Csus4 (Scene 4 · Finishing)
+  [174.61, 220.0, 261.63, 349.23, 523.25],// Fmaj9 Swell (Scene 5 · Grand Bouquet)
+  [146.83, 220.0, 293.66, 440.0],         // Dm11 (Scene 6 · Booking)
+  [174.61, 261.63, 349.23, 440.0],        // Fmaj7 Resolve (Scene 7 · Brand Finale)
+];
+
+/**
+ * Apply a silky cosine S-curve fade-in (0.4s) and outro fade-out (last 3.5s up to totalSec)
+ * so music always reaches the exact end of the 40.0s timeline and resolves cleanly into silence.
+ */
+function scheduleSmoothMasterFade(
+  gainParam: AudioParam,
+  targetGain: number,
+  totalSec: number,
+  fadeOutSec = 3.5
+) {
+  const safeTarget = Math.max(0.0001, targetGain);
+  const fadeInEnd = Math.min(0.45, totalSec * 0.1);
+  const fadeOutStart = Math.max(fadeInEnd + 0.2, totalSec - fadeOutSec);
+  const fadeOutEnd = Math.max(fadeOutStart + 0.2, totalSec - 0.06);
+
+  gainParam.setValueAtTime(0.0001, 0);
+  gainParam.linearRampToValueAtTime(safeTarget, fadeInEnd);
+  gainParam.setValueAtTime(safeTarget, fadeOutStart);
+
+  // Sample 16 cosine S-curve points for a smooth, natural mastering fade-out
+  const steps = 16;
+  for (let i = 1; i <= steps; i++) {
+    const p = i / steps;
+    const t = fadeOutStart + (fadeOutEnd - fadeOutStart) * p;
+    const curveVal = safeTarget * (0.5 * (1 + Math.cos(Math.PI * p)));
+    gainParam.linearRampToValueAtTime(Math.max(0.0001, curveVal), t);
+  }
+  gainParam.setValueAtTime(0.00001, totalSec);
+}
+
 /**
  * Renders the Original Built-In Atelier Score + Timed Scene SFX into a real AudioBuffer
- * using OfflineAudioContext so preview playback and MP4 audio encoding stay 100% in sync.
+ * spanning the full timeline (40.0s default) with a smooth 3.5s outro fade-out.
  */
 export async function synthesizeAtelierScoreBuffer(
   scenes: MotionSceneConfig[],
@@ -16,73 +56,74 @@ export async function synthesizeAtelierScoreBuffer(
   const offline = new OfflineAudioContext(2, totalFrames, sampleRate);
 
   const masterMusicGain = offline.createGain();
-  masterMusicGain.gain.value = Math.max(0, Math.min(1, musicVolume)) * 0.42;
+  const targetMusicLevel = Math.max(0, Math.min(1, musicVolume)) * 0.44;
+  scheduleSmoothMasterFade(masterMusicGain.gain, targetMusicLevel, totalSec, 3.5);
   masterMusicGain.connect(offline.destination);
 
   const masterSfxGain = offline.createGain();
   masterSfxGain.gain.value = Math.max(0, Math.min(1, sfxVolume)) * 0.35;
   masterSfxGain.connect(offline.destination);
 
-  // Warm chord progression mapped cleanly across 40 seconds (F major / D minor lush cinema)
-  const chordProgression: { start: number; dur: number; freqs: number[] }[] = [
-    { start: 0, dur: 5.5, freqs: [174.61, 261.63, 329.63, 440.0] },    // Fmaj7 (Awakening)
-    { start: 5.0, dur: 5.5, freqs: [146.83, 220.0, 261.63, 392.0] },   // Dm9 (The Bloom)
-    { start: 10.0, dur: 6.5, freqs: [116.54, 174.61, 220.0, 293.66] }, // Bbmaj7 (Art of Flowers)
-    { start: 16.0, dur: 6.5, freqs: [130.81, 196.0, 246.94, 349.23] }, // Csus4 -> Warmth (Made with Love)
-    { start: 22.0, dur: 6.5, freqs: [174.61, 220.0, 261.63, 349.23, 523.25] }, // Grand Reveal Swell
-    { start: 28.0, dur: 6.5, freqs: [146.83, 220.0, 293.66, 440.0] },  // Preorders Open
-    { start: 34.0, dur: Math.max(6.0, totalSec - 34.0), freqs: [174.61, 261.63, 349.23, 440.0] }, // Final Brand Reveal resolve
-  ];
+  const windows = getSceneTimelineWindows(scenes);
 
-  // Warm layered strings/cello synth pads
-  for (const chord of chordProgression) {
-    if (chord.start >= totalSec) continue;
-    const endAt = Math.min(totalSec, chord.start + chord.dur);
+  // Warm layered strings/cello synth pads synced dynamically across every scene window through totalSec
+  windows.forEach((win, wIdx) => {
+    const startAt = win.startSec;
+    // Overlap slightly into the next scene (and sustain through the full final second)
+    const endAt =
+      wIdx === windows.length - 1
+        ? totalSec
+        : Math.min(totalSec, win.endSec + 0.65);
+    if (endAt <= startAt + 0.2) return;
+
+    const freqs = SCENE_CHORD_FREQS[wIdx % SCENE_CHORD_FREQS.length];
     const padEnv = offline.createGain();
-    padEnv.gain.setValueAtTime(0.0001, chord.start);
-    padEnv.gain.linearRampToValueAtTime(0.32, chord.start + 1.1);
-    padEnv.gain.setValueAtTime(0.28, Math.max(chord.start + 1.2, endAt - 1.2));
+    const fadeIn = Math.min(1.0, (endAt - startAt) * 0.28);
+    const fadeOut = Math.min(1.1, (endAt - startAt) * 0.28);
+    padEnv.gain.setValueAtTime(0.0001, startAt);
+    padEnv.gain.linearRampToValueAtTime(0.34, startAt + fadeIn);
+    padEnv.gain.setValueAtTime(0.32, Math.max(startAt + fadeIn, endAt - fadeOut));
     padEnv.gain.linearRampToValueAtTime(0.0001, endAt);
     padEnv.connect(masterMusicGain);
 
     const lowpass = offline.createBiquadFilter();
     lowpass.type = 'lowpass';
-    lowpass.frequency.value = 950;
+    lowpass.frequency.value = 980;
     lowpass.connect(padEnv);
 
-    chord.freqs.forEach((f, idx) => {
+    freqs.forEach((f, idx) => {
       const osc = offline.createOscillator();
       osc.type = idx === 0 ? 'triangle' : 'sine';
       osc.frequency.value = f;
       osc.detune.value = (idx % 2 === 0 ? 1 : -1) * 4;
       osc.connect(lowpass);
-      osc.start(chord.start);
-      osc.stop(endAt + 0.05);
+      osc.start(startAt);
+      osc.stop(Math.min(totalSec, endAt + 0.02));
     });
-  }
+  });
 
-  // Delicate piano-like arpeggio pulse synced to 72 BPM (0.833s per beat)
+  // Delicate felted piano arpeggio running right up to the outro fade at totalSec
   const scaleNotes = [349.23, 440.0, 523.25, 659.25, 587.33, 440.0, 523.25, 392.0];
   const stepSec = 0.833;
-  for (let t = 0.5, stepIdx = 0; t < totalSec - 1.2; t += stepSec, stepIdx++) {
+  for (let t = 0.4, stepIdx = 0; t < totalSec - 0.35; t += stepSec, stepIdx++) {
     const noteFreq = scaleNotes[stepIdx % scaleNotes.length];
     const osc = offline.createOscillator();
     osc.type = 'sine';
     osc.frequency.value = noteFreq;
 
+    const noteEnd = Math.min(totalSec, t + 1.35);
     const noteGain = offline.createGain();
     noteGain.gain.setValueAtTime(0.0001, t);
-    noteGain.gain.linearRampToValueAtTime(0.18, t + 0.025);
-    noteGain.gain.exponentialRampToValueAtTime(0.0001, Math.min(totalSec, t + 1.25));
+    noteGain.gain.linearRampToValueAtTime(0.18, Math.min(noteEnd, t + 0.03));
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
 
     osc.connect(noteGain);
     noteGain.connect(masterMusicGain);
     osc.start(t);
-    osc.stop(Math.min(totalSec, t + 1.3));
+    osc.stop(noteEnd);
   }
 
   // Subtle scene-transition whoosh & sub-bass floral impact SFX
-  const windows = getSceneTimelineWindows(scenes);
   const noiseLength = Math.floor(sampleRate * 0.45);
   const noiseBuffer = offline.createBuffer(1, noiseLength, sampleRate);
   const noiseData = noiseBuffer.getChannelData(0);
@@ -93,7 +134,6 @@ export async function synthesizeAtelierScoreBuffer(
   for (const win of windows) {
     if (win.startSec <= 0.1 || win.startSec >= totalSec - 0.5) continue;
 
-    // Gentle breeze whoosh
     const noiseSrc = offline.createBufferSource();
     noiseSrc.buffer = noiseBuffer;
     const bp = offline.createBiquadFilter();
@@ -112,7 +152,6 @@ export async function synthesizeAtelierScoreBuffer(
     sfxEnv.connect(masterSfxGain);
     noiseSrc.start(win.startSec);
 
-    // Warm sub pulse on major reveals (Scenes 5 & 7)
     if (win.scene.sceneNumber === 5 || win.scene.sceneNumber === 7) {
       const subOsc = offline.createOscillator();
       subOsc.type = 'sine';
@@ -147,12 +186,17 @@ export async function prepareAudioBufferForMotion(
       const decoded = await ctx.decodeAudioData(arrBuf);
       await ctx.close();
 
-      // Fit/loop decoded audio cleanly into exact timeline duration with musicVolume applied
+      // Fit/loop decoded custom soundtrack cleanly across full 40.0s timeline with smooth 3.5s fade-out
       const totalSec = Math.max(4, getTotalMotionDuration(scenes));
       const outLen = Math.ceil(totalSec * sampleRate);
       const offline = new OfflineAudioContext(2, outLen, sampleRate);
       const gain = offline.createGain();
-      gain.gain.value = Math.max(0, Math.min(1, audioCfg.musicVolume));
+      scheduleSmoothMasterFade(
+        gain.gain,
+        Math.max(0, Math.min(1, audioCfg.musicVolume)),
+        totalSec,
+        3.5
+      );
       gain.connect(offline.destination);
 
       const src = offline.createBufferSource();
@@ -160,8 +204,6 @@ export async function prepareAudioBufferForMotion(
       src.loop = true;
       src.connect(gain);
       src.start(0);
-      gain.gain.setValueAtTime(gain.gain.value, Math.max(0, totalSec - 1.5));
-      gain.gain.linearRampToValueAtTime(0.0001, totalSec);
 
       return await offline.startRendering();
     } catch {
