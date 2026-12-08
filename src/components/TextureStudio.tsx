@@ -26,11 +26,16 @@ const SwatchPreview: React.FC<{
     preset.id.startsWith('fabric_satin') ||
     preset.id.startsWith('fabric_silk');
 
+  const useDarkSwatchBg =
+    preset.id === 'grad_dark_romantic' ||
+    preset.id === 'fabric_velvet' ||
+    preset.id === 'overlay_light_leaks';
+
   return (
     <div
       className="w-full h-24 rounded-sm mb-3 border relative overflow-hidden flex items-center justify-center"
       style={{
-        backgroundColor: preset.id === 'grad_dark_romantic' || preset.id === 'fabric_velvet' ? '#3D0A12' : colors.primarySurface,
+        backgroundColor: useDarkSwatchBg ? '#3D0A12' : colors.primarySurface,
         borderColor: isActive ? colors.deepAccent : colors.borderHairline,
       }}
     >
@@ -38,7 +43,7 @@ const SwatchPreview: React.FC<{
       <span
         className="font-serif italic text-lg select-none pointer-events-none"
         style={{
-          color: preset.id === 'grad_dark_romantic' || preset.id === 'fabric_velvet' ? '#F5E4DF' : colors.deepAccent,
+          color: useDarkSwatchBg ? '#F5E4DF' : colors.deepAccent,
           opacity: 0.72,
         }}
       >
@@ -83,14 +88,17 @@ export const TextureStudio: React.FC<TextureStudioProps> = ({
       ? perSlideTexture
       : globalTexture;
 
+  const countByCat = (cat: TextureCategory) =>
+    TEXTURE_PRESETS.filter((p) => p.category === cat).length;
+
   const categories: { id: TextureCategory | 'all'; label: string }[] = [
-    { id: 'all', label: 'All Textures (36)' },
-    { id: 'paper', label: 'Paper & Stationery' },
-    { id: 'grain', label: 'Grain & Film' },
-    { id: 'fabric', label: 'Fabric & Velvet' },
-    { id: 'surface', label: 'Creative Surfaces' },
-    { id: 'overlay', label: 'Visual Overlays' },
-    { id: 'gradient', label: 'Gradient Washes' },
+    { id: 'all', label: `All Textures (${TEXTURE_PRESETS.length})` },
+    { id: 'paper', label: `Paper & Stationery (${countByCat('paper')})` },
+    { id: 'grain', label: `Grain & Film (${countByCat('grain')})` },
+    { id: 'fabric', label: `Fabric & Velvet (${countByCat('fabric')})` },
+    { id: 'surface', label: `Marble & Gold (${countByCat('surface')})` },
+    { id: 'overlay', label: `Light Leaks (${countByCat('overlay')})` },
+    { id: 'gradient', label: `Gradient Wash (${countByCat('gradient')})` },
   ];
 
   const filteredPresets =
@@ -351,8 +359,8 @@ export const TextureStudio: React.FC<TextureStudioProps> = ({
           </div>
         </div>
 
-        {/* Preset Grid */}
-        <div className="flex-1 p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+        {/* Preset Grid — Balanced 2x5 layout on desktop */}
+        <div className="flex-1 p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3.5">
           {filteredPresets.map((preset) => {
             const isActive = activeConfig.textureId === preset.id && activeConfig.visible;
             return (

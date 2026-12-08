@@ -355,6 +355,16 @@ export function generateTextureTileDataUrl(textureId: string): string {
       break;
     }
 
+    case 'grad_burgundy_terracotta': {
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, 'rgba(74, 14, 23, 0.72)');
+      grad.addColorStop(0.5, 'rgba(138, 42, 48, 0.45)');
+      grad.addColorStop(1, 'rgba(196, 109, 83, 0.64)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      break;
+    }
+
     default: {
       // Fallback tactile grain
       const img = ctx.createImageData(size, size);
