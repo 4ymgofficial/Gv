@@ -1,435 +1,528 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useEffect, useState } from 'react';
 import {
-  MessageSquare,
-  Hash,
-  Video,
-  Clock,
-  Sparkles,
-  CheckSquare,
-  Copy,
-  Search,
-  Zap,
-  Play,
-  Pause,
-  RotateCcw,
-  Smartphone,
-  Globe,
-  Sliders,
-  ChevronRight,
-  ChevronLeft,
-  Heart,
   Bookmark,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  Grid,
+  Hash,
+  Heart,
+  MessageSquare,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
   Send,
   Share2,
-  Volume2,
-  FileText,
-  Download,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  BarChart2,
-  TrendingUp,
-  Instagram,
-  Eye,
-  Music,
-  User,
-  ExternalLink,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Video,
 } from 'lucide-react';
 
-import { CarouselData, StylePreferences, BrandColors, CampaignPreset } from '../types';
+import {
+  BrandAssetsState,
+  BrandColors,
+  CalendarPlatform,
+  CampaignPostStatus,
+  CampaignPreset,
+  CarouselData,
+  PlannedCampaignItem,
+  SlideAspectRatio,
+  StylePreferences,
+} from '../types';
 import { SlideRenderer } from './SlideRenderer';
 
 export interface SocialMediaCompanionSuiteProps {
   carouselData: CarouselData;
   preferences: StylePreferences;
   brandColors: BrandColors;
+  brandAssets: BrandAssetsState;
   activePreset?: CampaignPreset | null;
-  currentSlideId: 1 | 2 | 3 | 4 | 5 | 6;
-  onSelectSlide: (slideId: 1 | 2 | 3 | 4 | 5 | 6) => void;
+  currentSlideId: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  slideCount: number;
+  onSelectSlide: (slideId: 1 | 2 | 3 | 4 | 5 | 6 | 7) => void;
   triggerNotification: (msg: string) => void;
-  aspectRatio: '1:1' | '4:5';
+  aspectRatio: SlideAspectRatio;
+  onRequestUploadLogo?: () => void;
 }
 
 export type CompanionSubTab =
   | 'mockup'
   | 'ai_gen'
+  | 'calendar'
   | 'captions'
   | 'hashtags'
+  | 'engagement'
   | 'reels'
-  | 'timing'
-  | 'alttext'
-  | 'planner';
+  | 'alttext';
 
 export type MockupPlatform =
   | 'instagram_feed'
   | 'instagram_story'
+  | 'instagram_reels'
   | 'tiktok'
   | 'pinterest'
-  | 'linkedin'
-  | 'twitter';
+  | 'facebook'
+  | 'whatsapp_status';
 
-export type LanguageCode = 'en' | 'fr' | 'it' | 'es' | 'ja';
+export type LanguageCode = 'en' | 'fr' | 'it' | 'es';
 
-// Platform Character Limits
+const CALENDAR_STORAGE_KEY = 'gv_floral_campaign_calendar_v1';
+
+const PLATFORM_OPTIONS: CalendarPlatform[] = [
+  'Instagram Feed',
+  'Instagram Stories',
+  'Instagram Reels',
+  'TikTok',
+  'Pinterest',
+  'Facebook',
+  'WhatsApp Status',
+];
+
 const PLATFORM_LIMITS: Record<string, { maxChars: number; maxHashtags: number; label: string }> = {
   instagram: { maxChars: 2200, maxHashtags: 30, label: 'Instagram' },
-  linkedin: { maxChars: 3000, maxHashtags: 5, label: 'LinkedIn' },
+  tiktok: { maxChars: 4000, maxHashtags: 6, label: 'TikTok' },
   pinterest: { maxChars: 500, maxHashtags: 10, label: 'Pinterest' },
-  tiktok: { maxChars: 4000, maxHashtags: 5, label: 'TikTok' },
-  threads: { maxChars: 500, maxHashtags: 5, label: 'Threads' },
-  twitter: { maxChars: 280, maxHashtags: 4, label: 'X / Twitter' },
+  facebook: { maxChars: 5000, maxHashtags: 5, label: 'Facebook' },
+  whatsapp: { maxChars: 700, maxHashtags: 0, label: 'WhatsApp Status' },
 };
 
-// Curated Marketing Captions Base
+const GROUPED_HASHTAGS: {
+  id: string;
+  title: string;
+  desc: string;
+  tags: string[];
+}[] = [
+  {
+    id: 'brand',
+    title: 'Brand-Specific',
+    desc: 'Signature studio identity tags',
+    tags: ['#gvfloral', '#graceandvinefloral', '#rootedingrace', '#gvfloralatelier'],
+  },
+  {
+    id: 'valentines',
+    title: "Valentine's Campaigns",
+    desc: 'Seasonal preorder windows & bespoke rose counts',
+    tags: [
+      '#valentinespreorder',
+      '#valentines2027',
+      '#valentinesroses',
+      '#50roses',
+      '#100roses',
+      '#200roses',
+    ],
+  },
+  {
+    id: 'luxury',
+    title: 'Luxury Flowers',
+    desc: 'Editorial positioning & elevated gifting',
+    tags: [
+      '#luxuryflorist',
+      '#luxurybouquet',
+      '#ecuadorianroses',
+      '#customribbon',
+      '#babysbreath',
+      '#editorialflorals',
+    ],
+  },
+  {
+    id: 'industry',
+    title: 'Floral Industry',
+    desc: 'Floral design craft & botanical curation',
+    tags: [
+      '#floraldesign',
+      '#floriststudio',
+      '#bespokeflorals',
+      '#gardenroses',
+      '#floralartistry',
+      '#seasonalblooms',
+    ],
+  },
+  {
+    id: 'discovery',
+    title: 'Local Discovery',
+    desc: 'Studio pickup, pre-booked delivery & event gifting',
+    tags: [
+      '#localflorist',
+      '#floralpreorder',
+      '#boutiqueflorist',
+      '#handtiedbouquet',
+      '#customflowerdelivery',
+    ],
+  },
+  {
+    id: 'gifting',
+    title: 'Gift Inspiration',
+    desc: 'Romantic occasions, keepsakes & custom inscriptions',
+    tags: [
+      '#romanticgift',
+      '#anniversaryroses',
+      '#thoughtfulgifting',
+      '#redrosesbouquet',
+      '#blushroses',
+    ],
+  },
+];
+
+const ENGAGEMENT_TOOLKIT = {
+  hooks: [
+    "Preorders open January 3–31, 2027 — here's how to reserve your roses before allocation fills.",
+    '25 to 200 roses, styled stem by stem with bespoke satin ribbon and baby’s breath lettering.',
+    'Why booking early keeps your Valentine’s bouquet at preorder pricing.',
+    'From 25 velvet crimson stems to a 200-rose statement bouquet.',
+  ],
+  ctas: [
+    'Complete the order form in our bio link — invoice arrives within 24 hours.',
+    'Save this rose menu for Valentine’s planning or send it as a subtle hint.',
+    'DM @gvfloral or submit the order link to lock in your colour selection.',
+    '50% nonrefundable deposit confirms your Valentine’s reservation.',
+  ],
+  storyPolls: [
+    {
+      question: "Which rose palette fits your Valentine's?",
+      options: ['Deep Crimson Red', 'Blush & Light Pink'],
+    },
+    {
+      question: 'Favorite personalization detail?',
+      options: ['Custom Satin Ribbon', "Baby's Breath Initials"],
+    },
+    {
+      question: 'Have you reserved before January 31?',
+      options: ['Requesting Order Link', 'Ready to Choose Colours'],
+    },
+  ],
+  saveWorthyIdeas: [
+    'Slide 2 Rose Menu (25–200 Stems + 6 Colour Swatches) — high save intent for gifters comparing sizes.',
+    'Slide 3 Personalization Pricing Breakdown ($10 ribbon · complimentary on 50+ roses · $15 baby’s breath letters).',
+    'Slide 7 Preorder Policy & Key Dates Reference Card.',
+  ],
+};
+
 const BASE_MARKETING_CAPTIONS = [
   {
-    id: 'preorder-1',
+    id: 'valentines-launch',
     category: 'preorder',
-    categoryLabel: 'Pre-Order Launch',
-    title: '✨ Limited Batch Botanical Pre-Order',
-    tone: 'Urgent Luxury & Scarcity',
-    hook: 'Hand-picked stems, hand-dyed chiffon ribbons. Pre-orders for our limited seasonal release are now officially LIVE. 🌸',
-    body: `Each arrangement in this collection is custom crafted in our studio using morning-fresh garden roses, fluffy peonies, and organic eucalyptus. Complete with our signature calligraphed note card and wax seal stamp.
+    title: "Valentine's Day Preorder Launch (Jan 3–31, 2027)",
+    tone: 'Editorial & Direct',
+    hook: "Now Open: Grace & Vine Floral Valentine's Day Preorders (January 3–31, 2027).",
+    body: `Thoughtfully curated floral arrangements for someone special. Available from 25 to 200 roses in Red, Pink, Light Pink, Yellow, White, and Blue.
 
-📅 Pre-Order Window: Active Now
-💐 Batch Size: Only 50 Bouquets Available
-🎁 Includes: Gold Foil Accent & Care Guide Card`,
-    cta: '👇 Click the link in our bio to reserve your delivery slot before our batch sells out!',
-    hashtags: '#gvfloral #luxuryflorist #flowerpreorder #botanicalatelier #boutiqueflorist #handcraftedblooms #floraldesign #luxurygifting',
-    bestSlide: 'Pair with Slide 1 (Hero) or Slide 6 (CTA)',
+Valentine's Special: Complimentary personalized ribbon on all bouquets of 50 roses or more.
+Add-Ons: Personalized ribbon ($10) and Baby's breath letters or numbers ($15 each).
+
+Preorders close January 31, 2027. Pricing may increase after the preorder deadline. 50% nonrefundable deposit required.`,
+    hashtags:
+      '#gvfloral #graceandvinefloral #valentinespreorder #luxuryflorist #customribbon #redroses',
+    bestSlide: 'Slides 1–2',
   },
   {
-    id: 'preorder-2',
+    id: 'valentines-addons',
     category: 'preorder',
-    categoryLabel: 'Pre-Order Launch',
-    title: '🌿 The Botanical Collection Announcement',
-    tone: 'Elegant & Exclusive',
-    hook: 'A love note written in fresh petals. Introducing our newest 6-slide seasonal collection menu. 🕊️',
-    body: `We’ve curated the rarest varieties from local botanical growers to bring you a sensory experience unlike any other. Whether sending love across town or elevating your home space, every stem tells a story.
+    title: 'Ribbon & Baby’s Breath Customization Spotlight',
+    tone: 'Warm Atelier Detail',
+    hook: 'Personalize every bouquet with satin ribbon lettering or baby’s breath initials.',
+    body: `Signature finishing touches for your Valentine's arrangement:
+• Personalized ribbon — $10 (Complimentary on bouquets of 50 roses or more)
+• Baby's breath letters or numbers — $15 each
 
-✨ Standard & Deluxe Sizes Available
-✨ Custom Printed Satin Ribbons
-✨ White-Glove Temperature Controlled Delivery`,
-    cta: 'Tap our bio link or DM us "BLOOM" for direct ordering assistance!',
-    hashtags: '#botanicalcollection #freshblooms #floristsofig #luxurygifting #flowerlovers #seasonalblooms #carouselpost',
-    bestSlide: 'Pair with Slide 1 or Slide 3 (Menu)',
+Complimentary pickup is available, or schedule delivery for an additional fee. Accepted payments: Zelle, Cash App, Venmo, and Apple Pay.`,
+    hashtags:
+      '#gvfloral #customribbon #babysbreath #rosearrangement #valentines2027 #luxuryfloristry',
+    bestSlide: 'Slide 3 (Personalization)',
   },
   {
-    id: 'wedding-1',
+    id: 'wedding-editorial',
     category: 'wedding',
-    categoryLabel: 'Wedding Couture',
-    title: '💍 Editorial Bridal & Bespoke Wedding Florals',
-    tone: 'Vogue Romantic',
-    hook: 'Every love story deserves a floral signature as unique as your vows. 🕊️✨',
-    body: `From romantic garden rose centerpieces and lush cascading arches to custom calligraphed ribbon wraps — we design bespoke floral environments tailored to your dream aesthetic.
-
-✨ Currently Booking 2024/2025 Weddings & Events
-🌿 Custom Color Palette Matching & Moodboards
-💌 Private Studio Tasting & Consultation Available`,
-    cta: 'DM us "WEDDING" or visit the link in bio to schedule your private bridal consultation.',
-    hashtags: '#weddingflorist #bridalbouquets #vogueweddings #luxuryweddingdecor #floralcouture #brideandgroom #botanicalwedding #weddinginspiration',
-    bestSlide: 'Pair with Slide 1 or Slide 3',
+    title: 'Bespoke Wedding & Ceremony Florals',
+    tone: 'Luxury Independent Studio',
+    hook: 'Rooted in Grace — architectural bridal bouquets and ceremony vessels crafted to order.',
+    body: `Each bridal bouquet is conditioned slow for full petal opening and finished with hand-tied satin ribbon tails. Accepting inquiries for intimate weddings and reception dinners.`,
+    hashtags:
+      '#weddingflorist #bridalbouquet #gardenroses #gvfloral #luxuryweddings',
+    bestSlide: 'Slides 1 & 3',
   },
   {
-    id: 'wedding-2',
-    category: 'wedding',
-    categoryLabel: 'Wedding Couture',
-    title: '🌸 Custom Monogram & Ribbon Details for Brides',
-    tone: 'Artisan High-End',
-    hook: 'The details that make guests stop and marvel. Explore our artisan wedding details. 🎀',
-    body: `Our wedding arrangements feature hand-stamped wax seals, custom embroidered initial ribbons, and premium imported stem varieties. Elevate your ceremony with pure floral magic.`,
-    cta: 'Save this post for your wedding moodboard and tag your wedding planner below! 👇',
-    hashtags: '#weddingdetails #bridalflowers #customribbon #monogramwaxseal #weddingmoodboard #luxurywedding',
-    bestSlide: 'Pair with Slide 4 (Add-Ons)',
-  },
-  {
-    id: 'care-1',
+    id: 'care-ritual',
     category: 'care',
-    categoryLabel: 'Flower Care Tips',
-    title: '🌿 5 Secret Rituals for 14-Day Fresh Blooms',
-    tone: 'Educational & Value-Driven',
-    hook: 'How to make your luxury bouquet last twice as long (Florist Secrets Revealed 👇)',
-    body: `1. ✂️ Trim stems at a 45° angle under lukewarm water upon arrival.
-2. 🏺 Sanitize your glass vase as thoroughly as fine dinnerware.
-3. 💧 Refresh water every 48 hours and add fresh flower food.
-4. 🍎 Keep away from direct sunlight, drafts, and ripening fruit.
-5. 🌸 Gently pinch away outer guard petals to unlock full bloom expansion.`,
-    cta: 'Save this post so your next bouquet stays fresh for weeks! Which tip surprised you most?',
-    hashtags: '#flowercare #floristtips #freshblooms #flowerlongevity #botanicalhacks #flowerarranging #homedecor #flowerlover',
-    bestSlide: 'Pair with Slide 5 (Care Guide)',
-  },
-  {
-    id: 'care-2',
-    category: 'care',
-    categoryLabel: 'Flower Care Tips',
-    title: '💧 Hydration & Stem Trimming Masterclass',
-    tone: 'Expert & Friendly',
-    hook: 'Did you know stem trimming at an angle increases water intake by 300%? 💧',
-    body: `Water tension inside stem capillaries requires fresh diagonal cuts. Always use clean shears — dull household scissors crush stem veins! Swipe through our 6-slide care breakdown for expert florist maintenance.`,
-    cta: 'Share this with a flower lover who needs fresh blooms in their life!',
-    hashtags: '#flowercaretips #floristsecrets #botanicalcare #flowerhacks #houseofblooms',
-    bestSlide: 'Pair with Slide 5',
-  },
-  {
-    id: 'reviews-1',
-    category: 'reviews',
-    categoryLabel: 'Client Love & Proof',
-    title: '⭐ 5-Star Showcase & Client Love Notes',
-    tone: 'Trust-Building & Authentic',
-    hook: '"The 50-rose luxury arrangement took my breath away. Lasted 16 full days!" — Sarah M. ⭐⭐⭐⭐⭐',
-    body: `Nothing fills our hearts more than reading your reviews and seeing your unboxing posts! Swipe through to explore real client photo highlights and testimonials.
-
-✨ 100% Stem Freshness Guarantee
-🚚 White-Glove Metro Delivery
-🎀 Hand-Stamped Wax Seal Accents`,
-    cta: 'Read 100+ verified 5-star reviews on our studio site. DM "LOVE" for 10% off your next order!',
-    hashtags: '#clientreviews #socialproof #customerappreciation #luxuryflorist #5starrating #happyclients #flowerlovers',
-    bestSlide: 'Pair with Slide 2 or Slide 6',
-  },
-  {
-    id: 'behind-1',
-    category: 'behind',
-    categoryLabel: 'Behind the Scenes',
-    title: '🛠️ Inside the Atelier: 4 AM Stem Selection',
-    tone: 'Artisan Storytelling',
-    hook: '4:00 AM market runs. Hand-selected Dutch peonies. Hours of meticulous stem preps. 🛠️🌸',
-    body: `Behind every carousel post is hours of quiet artisan dedication. We source only the top 1% of fresh blooms each morning, ensuring unmatched petal count, stem strength, and fragrance depth.
-
-Swipe to see our step-by-step arrangement workflow from conditioning stems to pouring custom wax seals.`,
-    cta: 'Tell us in the comments: What is your absolute favorite flower variety?',
-    hashtags: '#behindthescenes #floriststudio #artisanflorist #flowerfarm #craftsmanship #botanicaldesign #floristry',
-    bestSlide: 'Pair with Slide 2 (Steps) or Slide 4 (Add-Ons)',
-  },
-  {
-    id: 'gifting-1',
-    category: 'gifting',
-    categoryLabel: 'Luxury Gifting',
-    title: '🎁 The Ultimate Sensory Botanical Gift',
-    tone: 'Premium & Gifting Focus',
-    hook: 'Forget ordinary gifts. Give a sensory botanical experience they will remember forever. 🎁✨',
-    body: `Featuring garden-fresh roses, gold crown initial accents, hand-dyed chiffon ribbons, and custom calligraphed notes. The ultimate expression of love, gratitude, or celebration.
-
-📦 Same-Day Local Delivery Available
-💳 Seamless Checkout in Bio
-🏷️ Luxury Velvet & Parchment Packaging`,
-    cta: 'Explore our full collection menu at the link in bio!',
-    hashtags: '#luxurygifting #giftideas #flowergram #sensorydesign #holidayblooms #romanticgift #floristart',
-    bestSlide: 'Pair with Slide 1 or Slide 4',
-  },
-  {
-    id: 'promo-1',
-    category: 'promo',
-    categoryLabel: 'VIP Flash Offer',
-    title: '⚡ VIP Atelier Exclusive 15% OFF Code',
-    tone: 'Urgent & High-Converting',
-    hook: '⚡ VIP EXCLUSIVE: Enjoy 15% OFF your luxury bouquet order with code: CODE_PLACEHOLDER',
-    body: `As a thank-you to our cherished social community, we’re unlocking 15% OFF all custom bouquet orders placed this week!
-
-🎟️ Code: CODE_PLACEHOLDER
-⏳ Offer Valid: Limited to first 30 orders
-💐 Applies to: All 6-Slide Collection Menus & Add-Ons`,
-    cta: 'Apply code CODE_PLACEHOLDER at checkout via bio link or DM us your bouquet choice!',
-    hashtags: '#floralsale #flowerdiscount #exclusiveoffer #luxuryflowers #vipdeals #bloomlovers',
-    bestSlide: 'Pair with Slide 6 (CTA)',
+    title: 'How to Keep Your Roses Radiant Longer',
+    tone: 'Practical Studio Guide',
+    hook: 'Four studio habits to keep fresh garden roses vibrant week after week.',
+    body: `1. Trim 1 inch diagonally under cool running water every two days.
+2. Refresh a clean vase with cool water and nourishment.
+3. Remove foliage resting below the waterline.
+4. Display blooms away from direct afternoon heat or ripening fruit.`,
+    hashtags: '#flowercare #rosecare #freshblooms #floristtips #gvfloral',
+    bestSlide: 'Slide 5 (Care)',
   },
 ];
 
-// Curated Hashtag Banks
-const HASHTAG_PACKS = [
+const INITIAL_CALENDAR_SEED: PlannedCampaignItem[] = [
   {
-    id: 'luxury_florist',
-    title: '🌿 Luxury Florist & Botanical',
-    desc: 'High-reach tags for boutique florists and botanical art',
-    tags: '#luxuryflorist #botanicalatelier #floristry #flowerart #freshblooms #boutiqueflorist #floraldesign #gardenroses #peonymagic #flowerdelivery #botanicalstyle #bloomology #petalsandperks #flowersofinstgram #bloombatch #floristlife',
+    id: 'cal-1',
+    campaignGroup: "Valentine's Preorders 2027",
+    title: 'Preorder Launch Carousel (Slides 1–7)',
+    scheduledDate: '2027-01-03',
+    platform: 'Instagram Feed',
+    status: 'Scheduled',
+    presetId: 'valentines-preorder-terracotta',
+    layoutArchetype: 'editorial_luxury',
+    headline: "VALENTINE'S DAY PREORDERS",
+    captionDraft:
+      'January 3–31, 2027. 25 to 200 roses across 6 colours. Complimentary personalized ribbon on 50+ roses.',
+    ctaText: 'Complete order form in bio link',
+    hashtags: '#gvfloral #valentinespreorder #luxuryflorist',
   },
   {
-    id: 'wedding_bridal',
-    title: '💍 Wedding & Bridal Couture',
-    desc: 'Target brides, event planners, and luxury wedding aesthetic',
-    tags: '#weddingflorist #bridalbouquet #vogueweddings #luxurywedding #floralcouture #weddingflowers #brideinspiration #chicwedding #weddingdecor #bridalblooms #ceremonyflorals #weddingmoodboard #weddingdetails',
+    id: 'cal-2',
+    campaignGroup: "Valentine's Preorders 2027",
+    title: '40s "LOVE, IN FULL BLOOM" Motion Reel',
+    scheduledDate: '2027-01-10',
+    platform: 'Instagram Reels',
+    status: 'Ready',
+    presetId: 'valentines-preorder-sunset',
+    layoutArchetype: 'cinematic_romance',
+    headline: 'LOVE, IN FULL BLOOM',
+    captionDraft:
+      "Make this Valentine's unforgettable. Reserve between January 3–31 before supplier rates adjust.",
+    ctaText: 'RESERVE YOUR BOUQUET',
+    hashtags: '#gvfloral #loveinfullbloom #100roses',
   },
   {
-    id: 'instagram_growth',
-    title: '📱 Instagram Carousel & Marketing',
-    desc: 'Target carousel lovers, aesthetic feeds, and engagement boost',
-    tags: '#instagramcarousel #carouselpost #socialmediatips #contentcreator #floristsofig #smallbusinessgrowth #aestheticfeed #brandidentity #canvatemplate #carouseldesign #igmarketing #designinspiration',
+    id: 'cal-3',
+    campaignGroup: "Valentine's Preorders 2027",
+    title: 'Story Poll + Personalization Menu',
+    scheduledDate: '2027-01-18',
+    platform: 'Instagram Stories',
+    status: 'Draft',
+    presetId: 'valentines-preorder-terracotta',
+    layoutArchetype: 'floral_magazine',
+    headline: 'Signature Finishing & Ribbon',
+    captionDraft:
+      "Personalized ribbon ($10, free on 50+ roses) + Baby's breath letters or numbers ($15 each).",
+    ctaText: 'Tap link sticker to order',
+    hashtags: '#gvfloral #customribbon #babysbreath',
   },
   {
-    id: 'gifting_romance',
-    title: '🎁 Gifting & Celebrations',
-    desc: 'Perfect for birthday orders, anniversary gifts, and romance',
-    tags: '#giftingideas #romanticgift #anniversaryflowers #birthdayblooms #luxurygifting #sendflowers #romantic gesture #thoughtfulgifts #botanicalgifts #celebratelove #floralgifting',
+    id: 'cal-4',
+    campaignGroup: "Valentine's Preorders 2027",
+    title: 'Final 24h Preorder Cutoff Reminder',
+    scheduledDate: '2027-01-30',
+    platform: 'WhatsApp Status',
+    status: 'Draft',
+    presetId: 'valentines-preorder-sunset',
+    layoutArchetype: 'red_obsession',
+    headline: 'Preorders Close January 31',
+    captionDraft:
+      '50% nonrefundable deposit confirms orders before seasonal supplier adjustments take effect.',
+    ctaText: 'Message or submit form today',
+    hashtags: '#gvfloral',
   },
-  {
-    id: 'floral_care',
-    title: '🌿 Flower Care & Hacks',
-    desc: 'Target DIY flower lovers, home decorators, and care tips',
-    tags: '#flowercaretips #floristsecrets #botanicalcare #freshbloomhacks #flowerarranging #vasedecor #homedecor #floralhacks #flowerlongevity',
-  },
-];
-
-// Interactive Individual Hashtags Database for Custom Builder
-const HASHTAG_TIERS = [
-  { tag: '#luxuryflorist', reach: '🔥 Viral', count: '1.2M' },
-  { tag: '#botanicalatelier', reach: '💎 Niche', count: '240K' },
-  { tag: '#floraldesign', reach: '🔥 Viral', count: '4.8M' },
-  { tag: '#vogueweddings', reach: '🔥 Viral', count: '3.1M' },
-  { tag: '#bridalbouquets', reach: '💎 Niche', count: '680K' },
-  { tag: '#boutiqueflorist', reach: '📍 Local', count: '95K' },
-  { tag: '#gardenroses', reach: '🔥 Viral', count: '1.9M' },
-  { tag: '#frenchbistroflowers', reach: '📍 Local', count: '42K' },
-  { tag: '#flowerpreorder', reach: '📍 Local', count: '18K' },
-  { tag: '#parisianchic', reach: '💎 Niche', count: '310K' },
-  { tag: '#peonymagic', reach: '🔥 Viral', count: '1.1M' },
-  { tag: '#velvetroses', reach: '📍 Local', count: '35K' },
-  { tag: '#monogramwaxseal', reach: '📍 Local', count: '12K' },
-  { tag: '#tabledecorations', reach: '🔥 Viral', count: '2.5M' },
-  { tag: '#flowercaretips', reach: '💎 Niche', count: '180K' },
-  { tag: '#gvfloral', reach: '💎 Studio', count: '5K' },
-];
-
-// Reel Audio Tracks
-const REEL_AUDIO_TRACKS = [
-  { id: 'paris', title: 'Aesthetic Parisienne Accordion', mood: 'Relaxing Acoustic', duration: '0:30' },
-  { id: 'lofi', title: 'Lo-Fi Atelier Chill Beats', mood: 'Cozy Studio Vibe', duration: '0:45' },
-  { id: 'strings', title: 'Upbeat Wedding Strings', mood: 'Luxury Bridal Elegance', duration: '0:60' },
-  { id: 'piano', title: 'Soft Botanical Piano', mood: 'Poetic & Calming', duration: '0:30' },
-  { id: 'cinematic', title: 'Cinematic Dawn Strings', mood: 'High Fashion Drama', duration: '0:45' },
 ];
 
 export const SocialMediaCompanionSuite: React.FC<SocialMediaCompanionSuiteProps> = ({
   carouselData,
   preferences,
   brandColors,
+  brandAssets,
   activePreset,
   currentSlideId,
+  slideCount,
   onSelectSlide,
   triggerNotification,
   aspectRatio,
+  onRequestUploadLogo,
 }) => {
   const [companionTab, setCompanionTab] = useState<CompanionSubTab>('mockup');
-  const [selectedPlatform, setSelectedPlatform] = useState<string>('instagram');
   const [mockupPlatform, setMockupPlatform] = useState<MockupPlatform>('instagram_feed');
+  const [showSafeZones, setShowSafeZones] = useState<boolean>(true);
+
+  const [selectedPlatform, setSelectedPlatform] = useState<string>('instagram');
   const [selectedCaptionCategory, setSelectedCaptionCategory] = useState<string>('all');
   const [captionSearchQuery, setCaptionSearchQuery] = useState<string>('');
-  const [customDiscountCode, setCustomDiscountCode] = useState<string>('ATELIER15');
-  const [selectedCtaPreset, setSelectedCtaPreset] = useState<string>(
-    '📲 Click the link in our bio to claim your delivery slot!'
+  const [customOrderNote, setCustomOrderNote] = useState<string>(
+    'Complete the order form using the link in our bio.'
   );
   const [targetLanguage, setTargetLanguage] = useState<LanguageCode>('en');
 
-  // Custom Hashtag Builder State
   const [customSelectedTags, setCustomSelectedTags] = useState<string[]>([
-    '#luxuryflorist',
-    '#botanicalatelier',
-    '#floraldesign',
-    '#vogueweddings',
-    '#bridalbouquets',
-    '#gardenroses',
     '#gvfloral',
+    '#graceandvinefloral',
+    '#valentinespreorder',
+    '#luxuryflorist',
+    '#gardenroses',
+    '#customribbon',
   ]);
 
-  // Teleprompter State
   const [isPlayingTeleprompter, setIsPlayingTeleprompter] = useState<boolean>(false);
   const [teleprompterSpeed, setTeleprompterSpeed] = useState<number>(1);
   const [teleprompterSlide, setTeleprompterSlide] = useState<number>(1);
-  const teleprompterRef = useRef<HTMLDivElement>(null);
 
-  // AI Gemini Generator State
-  const [aiBrandTone, setAiBrandTone] = useState<string>('Parisian Romantic & Elegant');
-  const [aiAudience, setAiAudience] = useState<string>('Brides & Luxury Gift Buyers');
+  // AI Content Generator State (3 Variations + Headline Alternatives + Multi-Format)
+  const [aiFormat, setAiFormat] = useState<string>('Instagram Carousel Package');
+  const [aiBrandTone, setAiBrandTone] = useState<string>('Tuscan Editorial Luxury');
+  const [aiAudience, setAiAudience] = useState<string>(
+    "Valentine's Gifters, Couples & Bespoke Floral Clients"
+  );
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
-  const [aiResult, setAiResult] = useState<{
-    hook: string;
-    body: string;
-    cta: string;
+  const [aiPackage, setAiPackage] = useState<{
+    source: 'gemini' | 'studio_template';
+    headlineAlternatives: string[];
+    variations: { label: string; hook: string; body: string; cta: string }[];
+    storySequence: string[];
+    reelScript: string;
+    pinterestSeo: string;
     hashtags: string;
-    voiceover: string[];
     altText: string;
   } | null>(null);
 
-  // Pre-Launch Checklist State
-  const [checklist, setChecklist] = useState<Record<string, boolean>>({
-    aspect: true,
-    alttext: false,
-    hashtags: true,
-    audio: false,
-    cta: true,
-    location: false,
-    review: false,
+  // Persisted Visual Content Calendar & Campaign Planner
+  const [calendarItems, setCalendarItems] = useState<PlannedCampaignItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(CALENDAR_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Fallback to initial seed
+    }
+    return INITIAL_CALENDAR_SEED;
   });
+  const [newPostTitle, setNewPostTitle] = useState<string>('');
+  const [newPostDate, setNewPostDate] = useState<string>('2027-01-15');
+  const [newPostPlatform, setNewPostPlatform] =
+    useState<CalendarPlatform>('Instagram Feed');
+  const [newPostGroup, setNewPostGroup] = useState<string>("Valentine's Preorders 2027");
+  const [calendarFilterPlatform, setCalendarFilterPlatform] = useState<string>('all');
 
-  // Teleprompter Scroll Effect
   useEffect(() => {
-    let interval: any = null;
+    try {
+      localStorage.setItem(CALENDAR_STORAGE_KEY, JSON.stringify(calendarItems));
+    } catch {
+      // Ignore quota
+    }
+  }, [calendarItems]);
+
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isPlayingTeleprompter) {
       interval = setInterval(() => {
-        setTeleprompterSlide((prev) => (prev >= 6 ? 1 : prev + 1));
+        setTeleprompterSlide((prev) => (prev >= slideCount ? 1 : prev + 1));
       }, 3500 / teleprompterSpeed);
     }
-    return () => clearInterval(interval);
-  }, [isPlayingTeleprompter, teleprompterSpeed]);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isPlayingTeleprompter, teleprompterSpeed, slideCount]);
 
-  // Teleprompter script items based on current carousel data
+  const slideIndices = Array.from(
+    { length: slideCount },
+    (_, i) => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7
+  );
+
+  const buildSlideHeadline = (idx: number): string => {
+    switch (idx) {
+      case 1:
+        return `${carouselData.slide1.headline}${
+          carouselData.slide1.subHeadline ? ` — ${carouselData.slide1.subHeadline}` : ''
+        }`;
+      case 2:
+        return carouselData.slide2.headline;
+      case 3:
+        return carouselData.slide3.headline;
+      case 4:
+        return carouselData.slide4.headline;
+      case 5:
+        return carouselData.slide5.headline;
+      case 6:
+        return carouselData.slide6.headline;
+      case 7:
+        return carouselData.slide7.headline;
+      default:
+        return 'Grace & Vine Floral';
+    }
+  };
+
   const reelsVoiceoverScript = [
-    { slide: 1, text: `Stop scrolling if you love fresh blooms! Introducing ${carouselData.slide1.headline || 'our new seasonal collection'}. ${carouselData.slide1.subheading || ''}` },
-    { slide: 2, text: `Here is our effortless 5-step ordering guide: ${carouselData.slide2.steps.slice(0, 3).map(s => s.text).join('. ')}.` },
-    { slide: 3, text: `Choose from our hand-picked collection menu: ${carouselData.slide3.leftTitle} or ${carouselData.slide3.rightTitle}.` },
-    { slide: 4, text: `Customize your bouquet with signature luxury add-ons like wax seals and silk ribbons.` },
-    { slide: 5, text: `Keep your stems blooming for 14+ days with our care guide tips: trim stems at a 45° angle and sanitize your glass vase.` },
-    { slide: 6, text: `Pre-orders are live now for a limited time! Click the link in our bio to claim your delivery slot before batch sells out.` },
-  ];
+    {
+      slide: 1,
+      text: `${carouselData.slide1.headline}${
+        carouselData.slide1.subHeadline ? ` ${carouselData.slide1.subHeadline}` : ''
+      }. ${carouselData.slide1.subheading} ${carouselData.slide1.preOrderStart}.`,
+    },
+    {
+      slide: 2,
+      text: carouselData.slide2.roseTiers?.length
+        ? `${carouselData.slide2.headline}: Choose from 25 up to 200 roses across Red, Pink, Light Pink, Yellow, White, and Blue.`
+        : `${carouselData.slide2.headline}: ${carouselData.slide2.steps
+            .slice(0, 2)
+            .map((s) => s.text)
+            .join(' ')}`,
+    },
+    {
+      slide: 3,
+      text: `${carouselData.slide3.headline}. Personalized ribbon is $10, or complimentary on all bouquets of 50 roses or more. Baby's breath letters or numbers are $15 each.`,
+    },
+    {
+      slide: 4,
+      text: `${carouselData.slide4.headline}: ${carouselData.slide4.items.slice(0, 3).join(' ')}`,
+    },
+    {
+      slide: 5,
+      text: `${carouselData.slide5.headline}: ${carouselData.slide5.items.slice(0, 3).join(' ')}`,
+    },
+    {
+      slide: 6,
+      text: `${carouselData.slide6.headline} ${carouselData.slide6.subheading || ''}`,
+    },
+    {
+      slide: 7,
+      text: `${carouselData.slide7.headline}: ${carouselData.slide7.keyDates.join(' ')} ${
+        carouselData.slide7.closingNote
+      }`,
+    },
+  ].slice(0, slideCount);
 
-  // Language translation helper (simulated localized variations for aesthetic touch)
-  const getLanguageLabel = (code: LanguageCode) => {
-    switch (code) {
-      case 'fr': return '🇫🇷 French (Parisian)';
-      case 'it': return '🇮🇹 Italian (Riviera)';
-      case 'es': return '🇪🇸 Spanish (Atelier)';
-      case 'ja': return '🇯🇵 Japanese (Botanical)';
-      default: return '🇺🇸 English (US)';
-    }
-  };
+  const altTextSummary = `Grace & Vine Floral (@gvfloral) carousel (${aspectRatio}) styled with Tuscan botanical composition "${preferences.layoutArchetype}". ${slideIndices
+    .map((idx) => `Slide ${idx}: ${buildSlideHeadline(idx)}`)
+    .join('. ')}.`;
 
-  const translateCaptionText = (text: string, lang: LanguageCode) => {
-    if (lang === 'fr') {
-      return text
-        .replace(/Hand-picked stems/g, 'Tiges sélectionnées à la main')
-        .replace(/Pre-orders/g, 'Précommandes')
-        .replace(/Click the link in our bio/g, 'Cliquez sur le lien dans notre bio')
-        .replace(/Limited Batch/g, 'Édition Limitée');
-    }
-    if (lang === 'it') {
-      return text
-        .replace(/Hand-picked stems/g, 'Gambi selezionati a mano')
-        .replace(/Pre-orders/g, 'Preordini')
-        .replace(/Click the link in our bio/g, 'Clicca sul link in bio')
-        .replace(/Limited Batch/g, 'Edizione Limitata');
-    }
-    return text;
-  };
-
-  // AI Gemini Generation Handler (via server proxy)
   const handleGenerateAiSocialPackage = async () => {
     setIsGeneratingAi(true);
     try {
-      const prompt = `You are a world-class luxury floral marketing director for "GV Floral Atelier".
-Create a complete high-converting social media marketing bundle for an Instagram carousel post.
-Current Campaign: "${activePreset ? activePreset.title : carouselData.slide1.headline}"
-Theme ID: "${preferences.themeId}"
-Brand Tone: "${aiBrandTone}"
-Target Audience: "${aiAudience}"
-Slide 1 Headline: "${carouselData.slide1.headline}"
-Slide 3 Menu Items: "${carouselData.slide3.leftItems.join(', ')}"
+      const prompt = `You are the editorial director for "Grace & Vine Floral" (@gvfloral, tagline: "Rooted in Grace").
+Target Format: "${aiFormat}"
+Campaign: "${activePreset ? activePreset.title : carouselData.slide1.headline}"
+Tone: "${aiBrandTone}"
+Audience: "${aiAudience}"
+Slide 1: "${carouselData.slide1.headline} - ${carouselData.slide1.subheading} (${carouselData.slide1.preOrderStart})"
+Facts you MUST keep accurate:
+- Rose counts: 25 to 200 roses in Red, Pink, Light Pink, Yellow, White, Blue.
+- Add-ons: Personalized ribbon ($10, complimentary on 50+ roses), Baby's breath letters or numbers ($15 each).
+- Policies: 50% nonrefundable deposit, invoice within 24 hours, complimentary pickup or delivery for additional fee, Zelle / Cash App / Venmo / Apple Pay.
+- NEVER invent bouquet dollar prices, URLs, or fake metrics.
 
-Provide JSON response with these keys:
-"hook": a magnetic 1-line opening hook with emojis,
-"body": 3-4 structured paragraph/bullet points detailing the arrangement, craftsmanship, and pre-order dates,
-"cta": compelling call to action with bio link instruction and discount promo code,
-"hashtags": string of 25-30 targeted high-converting hashtags,
-"voiceover": array of 6 short voiceover sentences (1 per carousel slide),
-"altText": detailed image alt-text description for accessibility.`;
+Return strictly valid JSON with exact keys:
+{
+  "headlineAlternatives": ["...", "...", "..."],
+  "variations": [
+    { "label": "Variation A · Romantic Luxury", "hook": "...", "body": "...", "cta": "..." },
+    { "label": "Variation B · Preorder Urgency", "hook": "...", "body": "...", "cta": "..." },
+    { "label": "Variation C · Gift Storyteller", "hook": "...", "body": "...", "cta": "..." }
+  ],
+  "storySequence": ["Frame 1: ...", "Frame 2: ...", "Frame 3: ..."],
+  "reelScript": "...",
+  "pinterestSeo": "...",
+  "hashtags": "...",
+  "altText": "..."
+}`;
 
       const res = await fetch('/api/ai-social', {
         method: 'POST',
@@ -437,150 +530,197 @@ Provide JSON response with these keys:
         body: JSON.stringify({ prompt }),
       });
 
-      if (!res.ok) {
-        throw new Error('Failed to generate AI social package from server');
-      }
+      if (!res.ok) throw new Error('Server AI endpoint returned an error');
 
       const data = await res.json();
       const textOutput = data.text || '';
-      // Parse JSON or extract structured blocks
       const jsonMatch = textOutput.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        setAiResult({
-          hook: parsed.hook || '✨ Luxury Botanical Pre-Order is Live!',
-          body: parsed.body || textOutput,
-          cta: parsed.cta || '👇 Click the link in bio to reserve your stems!',
-          hashtags: parsed.hashtags || '#gvfloral #luxuryflorist #botanicalatelier',
-          voiceover: parsed.voiceover || reelsVoiceoverScript.map(s => s.text),
-          altText: parsed.altText || `GV Floral Atelier carousel displaying ${carouselData.slide1.headline}`,
-        });
-      } else {
-        setAiResult({
-          hook: '✨ Luxury Botanical Pre-Order is Officially Live!',
-          body: textOutput,
-          cta: '👇 Click the link in bio to reserve your stems with code ATELIER15!',
-          hashtags: '#gvfloral #luxuryflorist #botanicalatelier #bridalblooms #flowerpreorder',
-          voiceover: reelsVoiceoverScript.map(s => s.text),
-          altText: `GV Floral Atelier carousel displaying ${carouselData.slide1.headline}`,
-        });
-      }
-      triggerNotification('Generated AI Social Media Package!');
-    } catch (err) {
-      console.error(err);
-      // Fallback intelligent synthesizer if server call fails or offline
-      await new Promise((res) => setTimeout(res, 800));
-      setAiResult({
-        hook: `✨ Limited Edition Release: ${carouselData.slide1.headline || 'Botanical Bloom'}`,
-        body: `Hand-selected garden blooms, custom wax seals, and organic silk ribbon wraps. Designed specifically for ${aiAudience}.\n\n💐 Artisan Crafted in Studio\n🕊️ White-Glove Metro Delivery\n💌 Includes Handwritten Gold Foil Parchment Note`,
-        cta: `👇 Tap bio link or DM us "BLOOM" to claim 15% OFF with code ${customDiscountCode}!`,
-        hashtags: '#gvfloral #luxuryflorist #botanicalatelier #vogueweddings #flowerpreorder #freshblooms #seasonalatelier #handcraftedflowers',
-        voiceover: reelsVoiceoverScript.map(s => s.text),
-        altText: `GV Floral Atelier Carousel - Slide 1: ${carouselData.slide1.headline} (${carouselData.slide1.subheading}). Slide 2: ${carouselData.slide2.title}. Slide 3: ${carouselData.slide3.title}. Handcrafted luxury floral design.`,
+      if (!jsonMatch) throw new Error('Unstructured AI response');
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      setAiPackage({
+        source: 'gemini',
+        headlineAlternatives:
+          Array.isArray(parsed.headlineAlternatives) && parsed.headlineAlternatives.length
+            ? parsed.headlineAlternatives
+            : [
+                "VALENTINE'S DAY PREORDERS · JAN 3–31, 2027",
+                '25 TO 200 ROSES, CRAFTED FOR SOMEONE SPECIAL',
+                "RESERVE EARLY WITH GRACE & VINE FLORAL",
+              ],
+        variations:
+          Array.isArray(parsed.variations) && parsed.variations.length
+            ? parsed.variations
+            : [
+                {
+                  label: 'Variation A · Editorial Luxury',
+                  hook: carouselData.slide1.headline,
+                  body: textOutput,
+                  cta: customOrderNote,
+                },
+              ],
+        storySequence:
+          Array.isArray(parsed.storySequence) && parsed.storySequence.length
+            ? parsed.storySequence
+            : [
+                `Frame 1: Cover — ${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart})`,
+                'Frame 2: Rose Menu — 25 to 200 roses + personalized ribbon free on 50+ roses',
+                'Frame 3: Order Link Sticker — 50% deposit confirms within 24 hours',
+              ],
+        reelScript: parsed.reelScript || reelsVoiceoverScript.map((r) => r.text).join(' '),
+        pinterestSeo:
+          parsed.pinterestSeo ||
+          `Grace & Vine Floral ${carouselData.slide1.headline} | Custom Luxury Rose Bouquets`,
+        hashtags: parsed.hashtags || customSelectedTags.join(' '),
+        altText: parsed.altText || altTextSummary,
       });
-      triggerNotification('Generated fallback social media package.');
+      triggerNotification('Generated 3 AI Campaign Variations via Gemini');
+    } catch {
+      setAiPackage({
+        source: 'studio_template',
+        headlineAlternatives: [
+          `${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart})`,
+          'Thoughtfully Curated Roses · 25 to 200 Stems',
+          "Make This Valentine's Unforgettable — @gvfloral",
+        ],
+        variations: [
+          {
+            label: 'Variation A · Editorial Luxury',
+            hook: `Now Open: ${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart}).`,
+            body: `Available in Red, Pink, Light Pink, Yellow, White, and Blue from 25 to 200 stems. Complimentary personalized ribbon on bouquets of 50 roses or more.`,
+            cta: carouselData.orderFormUrl
+              ? `Reserve here: ${carouselData.orderFormUrl}`
+              : customOrderNote,
+          },
+          {
+            label: 'Variation B · Direct Preorder Notice',
+            hook: `Reserve before ${carouselData.slide1.preOrderEnd} to lock in preorder pricing.`,
+            body: `Invoices arrive within 24 hours of order submission. 50% nonrefundable deposit confirms every booking. Zelle, Cash App, Venmo, and Apple Pay accepted.`,
+            cta: customOrderNote,
+          },
+          {
+            label: 'Variation C · Personalization Story',
+            hook: `Every detail finished by hand — satin ribbon ($10) & baby’s breath letters ($15 each).`,
+            body: `Complimentary studio pickup is available or delivery for an additional fee. Limited Valentine's slots open January 3–31, 2027.`,
+            cta: 'DM @gvfloral or use the order link to begin.',
+          },
+        ],
+        storySequence: [
+          `Frame 1 (Hook): ${carouselData.slide1.headline} — Open ${carouselData.slide1.preOrderStart}`,
+          'Frame 2 (Menu Poll): Choose your palette — Red, Blush Pink, Ivory, Yellow, or Royal Blue',
+          'Frame 3 (Action): Tap the Order Form Link — 50% deposit secures your bouquet',
+        ],
+        reelScript: reelsVoiceoverScript.map((s) => `Scene ${s.slide}: ${s.text}`).join('\n'),
+        pinterestSeo: `Grace & Vine Floral | ${carouselData.slide1.headline} — Luxury 25 to 200 Rose Preorder Guide`,
+        hashtags: customSelectedTags.join(' '),
+        altText: altTextSummary,
+      });
+      triggerNotification('Prepared 3 Studio Campaign Variations');
     } finally {
       setIsGeneratingAi(false);
     }
   };
 
-  // Master Exporter helper
-  const handleExportFullCampaignBundle = () => {
-    const activeCaption = BASE_MARKETING_CAPTIONS[0];
-    const fullBundleText = `=== GV FLORAL SOCIAL MEDIA CAMPAIGN PACKAGE ===
-Campaign Title: ${activePreset ? activePreset.title : carouselData.slide1.headline}
-Target Platform: ${selectedPlatform.toUpperCase()}
-Promo Code: ${customDiscountCode}
-
---- CAPTION ---
-${activeCaption.hook}
-
-${activeCaption.body}
-
-${selectedCtaPreset}
-
---- HASHTAG BUNDLE ---
-${customSelectedTags.join(' ')}
-
---- REELS / TIKTOK TELEPROMPTER SCRIPT ---
-${reelsVoiceoverScript.map(s => `Slide ${s.slide}: ${s.text}`).join('\n')}
-
---- ACCESSIBILITY ALT-TEXT ---
-GV Floral Atelier Carousel - Slide 1: ${carouselData.slide1.headline} (${carouselData.slide1.subheading}). Slide 2: ${carouselData.slide2.title}. Slide 3: ${carouselData.slide3.title}. Slide 4: ${carouselData.slide4.title}. Slide 5: ${carouselData.slide5.title}. Slide 6: ${carouselData.slide6.title}.
-
---- OPTIMAL POSTING SCHEDULE ---
-Peak Times: Wednesday 11:00 AM & 7:00 PM | Sunday 6:00 PM Pre-Order Launch
-=================================================`;
-
-    navigator.clipboard.writeText(fullBundleText);
-    triggerNotification('Copied Full Campaign Bundle to Clipboard!');
+  const handleAddToCalendarFromCurrent = () => {
+    const title =
+      newPostTitle.trim() || `${carouselData.slide1.headline} (${newPostPlatform})`;
+    const item: PlannedCampaignItem = {
+      id: `cal-${Date.now()}`,
+      campaignGroup: newPostGroup.trim() || "Valentine's Preorders 2027",
+      title,
+      scheduledDate: newPostDate,
+      platform: newPostPlatform,
+      status: 'Draft',
+      presetId: activePreset?.id || 'custom',
+      layoutArchetype: preferences.layoutArchetype,
+      headline: carouselData.slide1.headline,
+      captionDraft: `${carouselData.slide1.subheading} (${carouselData.slide1.preOrderStart})`,
+      ctaText: carouselData.orderFormUrl || carouselData.slide1.ctaText,
+      hashtags: customSelectedTags.join(' '),
+    };
+    setCalendarItems((prev) =>
+      [...prev, item].sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+    );
+    setNewPostTitle('');
+    triggerNotification(`Scheduled "${title}" locally in planner`);
   };
 
-  // Download .txt file
-  const handleDownloadCampaignTxt = () => {
-    const textContent = `GV FLORAL SOCIAL MEDIA CAMPAIGN SUITE
-=========================================
-Title: ${carouselData.slide1.headline}
-Date: ${new Date().toLocaleDateString()}
-Promo Code: ${customDiscountCode}
-
-CAPTION:
-${BASE_MARKETING_CAPTIONS[0].hook}
-
-${BASE_MARKETING_CAPTIONS[0].body}
-
-${selectedCtaPreset}
-
-HASHTAGS:
-${customSelectedTags.join(' ')}
-
-TELEPROMPTER VOICE SCRIPT:
-${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
-`;
-    const element = document.createElement('a');
-    const file = new Blob([textContent], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = `gv_floral_campaign_${carouselData.slide1.headline.toLowerCase().replace(/[^a-z0-9]/g, '_')}.txt`;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-    triggerNotification('Downloaded Campaign Specs (.txt)!');
+  const handleDuplicateCalendarItem = (item: PlannedCampaignItem) => {
+    const copyItem: PlannedCampaignItem = {
+      ...item,
+      id: `cal-${Date.now()}`,
+      title: `${item.title} (Copy)`,
+      status: 'Draft',
+    };
+    setCalendarItems((prev) => [...prev, copyItem]);
+    triggerNotification(`Duplicated "${item.title}"`);
   };
 
-  // Checklist completion count
-  const completedChecklistCount = Object.values(checklist).filter(Boolean).length;
-  const totalChecklistCount = Object.keys(checklist).length;
-  const checklistPercent = Math.round((completedChecklistCount / totalChecklistCount) * 100);
+  const handleUpdateCalendarStatus = (id: string, status: CampaignPostStatus) => {
+    setCalendarItems((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
+  };
+
+  const handleDeleteCalendarItem = (id: string) => {
+    setCalendarItems((prev) => prev.filter((it) => it.id !== id));
+    triggerNotification('Removed entry from calendar');
+  };
+
+  const handleDownloadCalendarBundle = () => {
+    const lines = calendarItems
+      .map(
+        (it) =>
+          `[${it.scheduledDate}] ${it.platform} | Status: ${it.status} | Group: ${it.campaignGroup}\nTitle: ${it.title}\nHeadline: ${it.headline}\nLayout: ${it.layoutArchetype}\nCaption: ${it.captionDraft}\nCTA: ${it.ctaText}\nHashtags: ${it.hashtags}\n---`
+      )
+      .join('\n');
+    const txt = `GRACE & VINE FLORAL (@gvfloral) — CAMPAIGN CALENDAR EXPORT\nNote: Prepared for manual upload; external social publishing is not auto-connected.\n\n${lines}`;
+    const blob = new Blob([txt], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'gv_floral_campaign_calendar.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    triggerNotification('Downloaded Campaign Calendar (.txt)');
+  };
+
+  const translateCaptionText = (text: string, lang: LanguageCode) => {
+    if (lang === 'fr') return text.replace(/Preorders/g, 'Précommandes').replace(/roses/gi, 'roses');
+    if (lang === 'it') return text.replace(/Preorders/g, 'Preordini').replace(/roses/gi, 'rose');
+    if (lang === 'es') return text.replace(/Preorders/g, 'Pedidos anticipados');
+    return text;
+  };
+
+  const safeSlideForScript = Math.min(currentSlideId, reelsVoiceoverScript.length);
 
   return (
-    <div className="flex flex-col gap-4 text-gray-800">
-      
-      {/* 1. Header & Companion Sub-Tab Bar */}
-      <div className="flex flex-col gap-2.5 border-b pb-3">
+    <div className="flex flex-col gap-4 text-[#361318]">
+      {/* Header & Companion 2.0 Navigation */}
+      <div className="flex flex-col gap-2.5 border-b border-[#D9C2B6] pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Share2 className="w-5 h-5 text-brand-rose" />
-            <span className="font-serif italic font-semibold text-brand-cocoa text-lg">Social Media Companion</span>
+            <Share2 className="w-4 h-4 text-[#C46D53]" />
+            <span className="font-serif font-semibold text-[#5D1F28] text-lg">
+              Social Companion 2.0
+            </span>
           </div>
-          <span className="text-[10px] bg-brand-cocoa text-white font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-2xs">
-            Pro Suite
+          <span className="text-[11px] font-medium text-[#6D4548]">
+            @gvfloral · {slideCount} Slides
           </span>
         </div>
-        <p className="text-[11px] text-gray-500 leading-tight">
-          Master social media companion: live mockups, AI caption generator, hashtag matrix, teleprompter, and release planner.
+        <p className="text-[11px] text-[#6D4548] leading-snug">
+          Multi-platform previews with safe-zone guides, 3-variation AI copywriting, local content calendar, and hashtag packs.
         </p>
 
-        {/* Navigation Tabs Bar */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1 bg-gray-100 p-1.5 rounded-xl text-[10px] font-medium text-gray-600 mt-1">
+        <div className="grid grid-cols-4 gap-1 bg-[#F4EDE3] p-1 rounded-md border border-[#D9C2B6] text-[10px] font-medium">
           {[
-            { id: 'mockup', label: 'Mockup', icon: Smartphone, title: 'Live Phone Device Preview' },
-            { id: 'ai_gen', label: 'AI Copilot', icon: Sparkles, title: 'Gemini AI Social Generator' },
-            { id: 'captions', label: 'Captions', icon: MessageSquare, title: 'Multi-Platform Caption Studio' },
-            { id: 'hashtags', label: 'Hashtags', icon: Hash, title: 'Hashtag Matrix & Custom Builder' },
-            { id: 'reels', label: 'Reels', icon: Video, title: 'Reels Teleprompter & Audio Vibe' },
-            { id: 'timing', label: 'Timing', icon: Clock, title: 'Peak Engagement Clock & Matrix' },
-            { id: 'alttext', label: 'Alt Text', icon: Eye, title: 'Accessibility & Pinterest SEO' },
-            { id: 'planner', label: 'Planner', icon: CheckSquare, title: 'Pre-Launch Release Planner' },
+            { id: 'mockup', label: 'Platforms', icon: Smartphone },
+            { id: 'ai_gen', label: 'AI Copy', icon: Sparkles },
+            { id: 'calendar', label: 'Calendar', icon: Calendar },
+            { id: 'captions', label: 'Captions', icon: MessageSquare },
+            { id: 'hashtags', label: 'Hashtags', icon: Hash },
+            { id: 'engagement', label: 'Engage', icon: Heart },
+            { id: 'reels', label: 'Reels', icon: Video },
+            { id: 'alttext', label: 'Alt Text', icon: Eye },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = companionTab === tab.id;
@@ -588,47 +728,56 @@ ${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
               <button
                 key={tab.id}
                 onClick={() => setCompanionTab(tab.id as CompanionSubTab)}
-                className={`py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
+                className={`py-1.5 px-1 rounded flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-brand-cocoa text-white font-bold shadow-2xs'
-                    : 'bg-white text-gray-600 hover:text-brand-cocoa hover:bg-gray-50'
+                    ? 'bg-[#5D1F28] text-[#FAF6F0] font-semibold'
+                    : 'bg-white text-[#6D4548] hover:text-[#5D1F28]'
                 }`}
-                title={tab.title}
               >
                 <Icon className="w-3.5 h-3.5" />
-                <span className="scale-90 whitespace-nowrap">{tab.label}</span>
+                <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 2. SUB-TAB 1: LIVE SMARTPHONE DEVICE MOCKUP */}
+      {/* 1. MULTI-PLATFORM DEVICE PREVIEW + SAFE ZONES */}
       {companionTab === 'mockup' && (
-        <div className="flex flex-col gap-4">
-          
-          {/* Platform Switcher Bar */}
-          <div className="bg-brand-cream/30 p-2.5 rounded-xl border border-brand-blush/40 flex flex-col gap-2">
-            <span className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider flex items-center justify-between">
-              <span>Preview Device Frame:</span>
-              <span className="text-brand-terracotta">Slide {currentSlideId} of 6</span>
-            </span>
+        <div className="flex flex-col gap-3">
+          <div className="bg-[#FAF6F0] p-2.5 rounded-md border border-[#D9C2B6] flex flex-col gap-2">
+            <div className="flex items-center justify-between text-[10px] font-semibold text-[#5D1F28]">
+              <span>7 Platform Previews</span>
+              <button
+                type="button"
+                onClick={() => setShowSafeZones(!showSafeZones)}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded border cursor-pointer ${
+                  showSafeZones
+                    ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                    : 'bg-white text-[#5D1F28] border-[#D9C2B6]'
+                }`}
+              >
+                <Grid className="w-3 h-3" />
+                Safe Zones
+              </button>
+            </div>
             <div className="grid grid-cols-3 gap-1 text-[10px]">
               {[
-                { id: 'instagram_feed', label: '📸 IG Feed' },
-                { id: 'instagram_story', label: '📱 IG Story/Reel' },
-                { id: 'tiktok', label: '🎵 TikTok' },
-                { id: 'pinterest', label: '📌 Pinterest' },
-                { id: 'linkedin', label: '💼 LinkedIn' },
-                { id: 'twitter', label: '🐦 X / Twitter' },
+                { id: 'instagram_feed', label: 'IG Feed' },
+                { id: 'instagram_story', label: 'IG Stories' },
+                { id: 'instagram_reels', label: 'IG Reels' },
+                { id: 'tiktok', label: 'TikTok' },
+                { id: 'pinterest', label: 'Pinterest' },
+                { id: 'facebook', label: 'Facebook' },
+                { id: 'whatsapp_status', label: 'WhatsApp' },
               ].map((m) => (
                 <button
                   key={m.id}
                   onClick={() => setMockupPlatform(m.id as MockupPlatform)}
-                  className={`py-1 px-1.5 rounded-lg font-medium transition-all text-center cursor-pointer ${
+                  className={`py-1 px-1.5 rounded font-medium text-center cursor-pointer ${
                     mockupPlatform === m.id
-                      ? 'bg-brand-cocoa text-white font-bold'
-                      : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
+                      ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                      : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
                   }`}
                 >
                   {m.label}
@@ -637,288 +786,187 @@ ${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
             </div>
           </div>
 
-          {/* Interactive Phone Bezel Frame Container */}
-          <div className="flex flex-col items-center justify-center p-2 bg-gray-900 rounded-3xl border-4 border-gray-800 shadow-2xl relative overflow-hidden max-w-[320px] mx-auto w-full">
-            {/* Phone Speaker Notch */}
-            <div className="w-24 h-4 bg-black rounded-b-xl mb-2 flex items-center justify-center z-20">
-              <div className="w-8 h-1 bg-gray-700 rounded-full" />
+          <div className="flex flex-col items-center justify-center p-2 bg-[#231215] rounded-2xl border-2 border-[#3E1F24] shadow-lg relative overflow-hidden max-w-[320px] mx-auto w-full">
+            <div className="w-20 h-3 bg-black rounded-b-lg mb-2 flex items-center justify-center z-20">
+              <div className="w-8 h-1 bg-[#48151E] rounded-full" />
             </div>
 
-            {/* INSTAGRAM FEED MOCKUP */}
             {mockupPlatform === 'instagram_feed' && (
-              <div className="w-full bg-white text-gray-900 rounded-2xl overflow-hidden text-[11px] flex flex-col shadow-inner">
-                {/* Header */}
-                <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 bg-white">
+              <div className="w-full bg-white text-gray-900 rounded-xl overflow-hidden text-[11px] flex flex-col">
+                <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
                   <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-purple-600 p-[1.5px]">
-                      <div className="w-full h-full bg-brand-cocoa rounded-full flex items-center justify-center text-[9px] font-bold text-white">
-                        GV
-                      </div>
+                    <div className="w-6 h-6 rounded-full bg-[#5D1F28] flex items-center justify-center text-[9px] font-semibold text-[#FAF6F0]">
+                      GV
                     </div>
                     <div>
-                      <span className="font-bold text-gray-900 text-[10px] block">gvfloral</span>
-                      <span className="text-[8px] text-gray-400 block">Atelier Floral Studio</span>
+                      <span className="font-semibold text-gray-900 text-[10px] block">gvfloral</span>
+                      <span className="text-[8px] text-gray-400 block">Grace &amp; Vine Floral</span>
                     </div>
                   </div>
-                  <span className="text-gray-400 text-xs">•••</span>
+                  <span className="text-gray-400 text-xs">···</span>
                 </div>
 
-                {/* Slide View Container */}
-                <div className="w-full relative bg-gray-50 aspect-square overflow-hidden border-y border-gray-100">
+                <div
+                  className={`w-full relative bg-[#FAF6F0] overflow-hidden border-y border-gray-100 ${
+                    aspectRatio === '1:1' ? 'aspect-square' : 'aspect-[4/5]'
+                  }`}
+                >
                   <SlideRenderer
                     slideId={currentSlideId}
                     data={carouselData}
                     preferences={preferences}
                     colors={brandColors}
-                    aspectRatio="1:1"
-                    className="w-full h-full text-[6px] shadow-none"
+                    brandAssets={brandAssets}
+                    aspectRatio={aspectRatio === '9:16' ? '4:5' : aspectRatio}
+                    onRequestUploadLogo={onRequestUploadLogo}
+                    className="w-full h-full shadow-none rounded-none"
                   />
-                  
-                  {/* Slide Carousel Pagination Badge */}
-                  <div className="absolute top-2 right-2 bg-black/60 backdrop-blur-xs text-white text-[9px] px-2 py-0.5 rounded-full font-mono font-bold">
-                    {currentSlideId}/6
-                  </div>
+                  {showSafeZones && (
+                    <div className="pointer-events-none absolute inset-[6%] border border-dashed border-[#C46D53]/70 flex items-start justify-end p-1">
+                      <span className="text-[8px] bg-white/85 px-1 text-[#5D1F28] font-mono">
+                        4:5 Safe
+                      </span>
+                    </div>
+                  )}
 
-                  {/* Left / Right Slide Arrows Overlay */}
                   <div className="absolute inset-y-0 inset-x-1 flex items-center justify-between pointer-events-none">
                     <button
-                      onClick={() => onSelectSlide(currentSlideId === 1 ? 6 : ((currentSlideId - 1) as any))}
-                      className="pointer-events-auto bg-black/40 text-white p-1 rounded-full hover:bg-black/70 transition-all cursor-pointer"
+                      onClick={() =>
+                        onSelectSlide(
+                          currentSlideId === 1
+                            ? (slideCount as 1 | 2 | 3 | 4 | 5 | 6 | 7)
+                            : ((currentSlideId - 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7)
+                        )
+                      }
+                      className="pointer-events-auto bg-black/45 text-white p-1 rounded-full cursor-pointer"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => onSelectSlide(currentSlideId === 6 ? 1 : ((currentSlideId + 1) as any))}
-                      className="pointer-events-auto bg-black/40 text-white p-1 rounded-full hover:bg-black/70 transition-all cursor-pointer"
+                      onClick={() =>
+                        onSelectSlide(
+                          currentSlideId >= slideCount
+                            ? 1
+                            : ((currentSlideId + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7)
+                        )
+                      }
+                      className="pointer-events-auto bg-black/45 text-white p-1 rounded-full cursor-pointer"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Action Buttons */}
-                <div className="px-3 py-2 flex items-center justify-between bg-white">
+                <div className="px-3 py-2 flex items-center justify-between">
                   <div className="flex items-center gap-3 text-gray-700">
-                    <Heart className="w-4 h-4 text-rose-500 fill-rose-500 cursor-pointer" />
-                    <MessageSquare className="w-4 h-4 cursor-pointer" />
-                    <Send className="w-4 h-4 cursor-pointer" />
+                    <Heart className="w-4 h-4 text-[#5D1F28] fill-[#5D1F28]" />
+                    <MessageSquare className="w-4 h-4" />
+                    <Send className="w-4 h-4" />
                   </div>
-                  <Bookmark className="w-4 h-4 text-gray-700 cursor-pointer" />
+                  <Bookmark className="w-4 h-4 text-gray-700" />
                 </div>
 
-                {/* Likes & Caption Text */}
                 <div className="px-3 pb-3 flex flex-col gap-1 text-[10px]">
-                  <span className="font-bold text-gray-900">Liked by vogue.weddings and 1,842 others</span>
-                  <p className="line-clamp-3 text-gray-800 leading-tight">
-                    <span className="font-bold mr-1">gvfloral</span>
-                    {BASE_MARKETING_CAPTIONS[0].hook} {BASE_MARKETING_CAPTIONS[0].cta}
+                  <p className="line-clamp-2 text-gray-800 leading-tight">
+                    <span className="font-semibold mr-1">gvfloral</span>
+                    {carouselData.slide1.headline} — {carouselData.slide1.subheading}
                   </p>
-                  <span className="text-[9px] text-brand-rose font-mono">{customSelectedTags.slice(0, 5).join(' ')}</span>
-                  <span className="text-[8px] text-gray-400 uppercase tracking-wide mt-1">2 HOURS AGO</span>
                 </div>
               </div>
             )}
 
-            {/* INSTAGRAM STORY / REELS MOCKUP */}
-            {mockupPlatform === 'instagram_story' && (
-              <div className="w-full bg-black text-white rounded-2xl overflow-hidden text-[10px] flex flex-col relative aspect-[9/16] shadow-inner">
-                {/* Slide background */}
-                <div className="absolute inset-0 z-0 opacity-90">
-                  <SlideRenderer
-                    slideId={currentSlideId}
-                    data={carouselData}
-                    preferences={preferences}
-                    colors={brandColors}
-                    aspectRatio="4:5"
-                    className="w-full h-full text-[6px] shadow-none"
-                  />
-                </div>
-
-                {/* Story Bars Top */}
-                <div className="absolute top-2 inset-x-2 flex gap-1 z-20">
-                  {[1, 2, 3, 4, 5, 6].map((num) => (
-                    <div
-                      key={num}
-                      onClick={() => onSelectSlide(num as any)}
-                      className={`h-0.5 flex-1 rounded-full cursor-pointer transition-all ${
-                        currentSlideId === num ? 'bg-white font-bold' : 'bg-white/40'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                {/* Top Profile Header */}
-                <div className="absolute top-4 inset-x-3 flex items-center justify-between z-20">
-                  <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-2 py-1 rounded-full border border-white/20">
-                    <div className="w-5 h-5 rounded-full bg-brand-cocoa flex items-center justify-center text-[8px] font-bold text-white">
-                      GV
-                    </div>
-                    <span className="font-bold text-[9px] text-white">gvfloral</span>
-                    <span className="text-[8px] text-white/70">2h</span>
-                  </div>
-                  <span className="text-white text-xs">•••</span>
-                </div>
-
-                {/* Audio Sticker Floating Overlay */}
-                <div className="absolute bottom-12 left-3 bg-white/20 backdrop-blur-md border border-white/30 text-white px-2.5 py-1 rounded-xl text-[9px] font-medium flex items-center gap-1.5 z-20">
-                  <Music className="w-3 h-3 text-brand-rose animate-bounce" />
-                  <span>♪ Parisienne Accordion - Atelier Original</span>
-                </div>
-
-                {/* Story Footer Swipe Link */}
-                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between z-20">
-                  <div className="flex items-center gap-1.5 bg-brand-cocoa text-white px-3 py-1.5 rounded-full font-bold text-[9px] shadow-lg border border-white/20">
-                    <span>Order In Bio</span>
-                    <ExternalLink className="w-2.5 h-2.5" />
-                  </div>
-                  <Heart className="w-4 h-4 text-white fill-white cursor-pointer" />
-                </div>
-              </div>
-            )}
-
-            {/* TIKTOK MOCKUP */}
-            {mockupPlatform === 'tiktok' && (
-              <div className="w-full bg-black text-white rounded-2xl overflow-hidden text-[10px] flex flex-col relative aspect-[9/16] shadow-inner">
+            {(mockupPlatform === 'instagram_story' ||
+              mockupPlatform === 'instagram_reels' ||
+              mockupPlatform === 'tiktok' ||
+              mockupPlatform === 'whatsapp_status') && (
+              <div className="w-full bg-black text-white rounded-xl overflow-hidden text-[10px] flex flex-col relative aspect-[9/16]">
                 <div className="absolute inset-0 z-0">
                   <SlideRenderer
                     slideId={currentSlideId}
                     data={carouselData}
                     preferences={preferences}
                     colors={brandColors}
-                    aspectRatio="4:5"
-                    className="w-full h-full text-[6px] shadow-none"
+                    brandAssets={brandAssets}
+                    aspectRatio="9:16"
+                    onRequestUploadLogo={onRequestUploadLogo}
+                    className="w-full h-full shadow-none rounded-none"
                   />
                 </div>
 
-                {/* Right Side Interaction Icons */}
-                <div className="absolute right-2 bottom-12 flex flex-col items-center gap-3 z-20">
-                  <div className="w-7 h-7 rounded-full bg-brand-cocoa border-2 border-white flex items-center justify-center text-[9px] font-bold text-white">
-                    GV
+                {showSafeZones && (
+                  <div className="pointer-events-none absolute inset-x-[6%] top-[13%] bottom-[17%] border border-dashed border-[#F1C3AF]/85 z-10 flex items-start justify-between p-1">
+                    <span className="text-[8px] bg-black/60 text-[#FAF6F0] px-1 font-mono">
+                      {mockupPlatform === 'tiktok' ? 'TikTok UI Safe' : '9:16 UI Safe'}
+                    </span>
                   </div>
-                  <div className="flex flex-col items-center">
-                    <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />
-                    <span className="text-[8px] font-bold">14.2K</span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <MessageSquare className="w-5 h-5 text-white fill-white" />
-                    <span className="text-[8px] font-bold">482</span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <Bookmark className="w-5 h-5 text-amber-400 fill-amber-400" />
-                    <span className="text-[8px] font-bold">2.1K</span>
-                  </div>
+                )}
+
+                <div className="absolute top-2 inset-x-2 flex gap-1 z-20">
+                  {slideIndices.map((num) => (
+                    <div
+                      key={num}
+                      onClick={() => onSelectSlide(num)}
+                      className={`h-0.5 flex-1 rounded-full cursor-pointer ${
+                        currentSlideId === num ? 'bg-white' : 'bg-white/40'
+                      }`}
+                    />
+                  ))}
                 </div>
 
-                {/* TikTok Caption Overlay */}
-                <div className="absolute bottom-3 left-3 right-12 z-20 text-[9px] flex flex-col gap-1">
-                  <span className="font-bold text-white">@gvfloral_atelier</span>
-                  <p className="line-clamp-2 text-white/90">
-                    {reelsVoiceoverScript[currentSlideId - 1].text}
-                  </p>
-                  <span className="text-brand-rose font-mono text-[8px]">#gvfloral #botanical #fyp</span>
+                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between z-20">
+                  <div className="flex items-center gap-1.5 bg-[#5D1F28] text-white px-3 py-1 rounded text-[9px] font-semibold">
+                    <span>
+                      {mockupPlatform === 'whatsapp_status' ? 'Reply on WhatsApp' : 'Order Link'}
+                    </span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </div>
+                  <Heart className="w-4 h-4 text-white fill-white" />
                 </div>
               </div>
             )}
 
-            {/* PINTEREST MOCKUP */}
-            {mockupPlatform === 'pinterest' && (
-              <div className="w-full bg-white text-gray-900 rounded-2xl overflow-hidden text-[10px] flex flex-col p-3 shadow-inner gap-2">
+            {(mockupPlatform === 'pinterest' || mockupPlatform === 'facebook') && (
+              <div className="w-full bg-white text-gray-900 rounded-xl overflow-hidden text-[10px] flex flex-col p-2.5 gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] text-gray-400">pinterest.com</span>
-                  <button className="bg-rose-600 text-white font-bold text-[9px] px-3 py-1 rounded-full">
-                    Save
-                  </button>
+                  <span className="font-semibold text-gray-900">
+                    {mockupPlatform === 'pinterest'
+                      ? 'Grace & Vine Floral · Pin'
+                      : 'Grace & Vine Floral · Page'}
+                  </span>
+                  <span className="text-[9px] text-gray-500">4:5</span>
                 </div>
-                <div className="w-full aspect-[3/4] rounded-xl overflow-hidden border">
+                <div className="w-full aspect-[4/5] rounded overflow-hidden border relative">
                   <SlideRenderer
                     slideId={currentSlideId}
                     data={carouselData}
                     preferences={preferences}
                     colors={brandColors}
+                    brandAssets={brandAssets}
                     aspectRatio="4:5"
-                    className="w-full h-full text-[6px] shadow-none"
+                    onRequestUploadLogo={onRequestUploadLogo}
+                    className="w-full h-full shadow-none rounded-none"
                   />
                 </div>
-                <span className="font-bold text-gray-900 text-[11px] leading-tight">
-                  {carouselData.slide1.headline} - GV Floral Atelier
+                <span className="font-semibold text-gray-900 text-[11px] leading-tight">
+                  {carouselData.slide1.headline} · {carouselData.slide1.preOrderStart}
                 </span>
-                <span className="text-[9px] text-gray-500">Board: Botanical Aesthetic & Wedding Florals</span>
-              </div>
-            )}
-
-            {/* LINKEDIN MOCKUP */}
-            {mockupPlatform === 'linkedin' && (
-              <div className="w-full bg-white text-gray-900 rounded-2xl overflow-hidden text-[10px] flex flex-col p-3 shadow-inner gap-2 border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded bg-brand-cocoa text-white font-bold text-[9px] flex items-center justify-center">
-                    GV
-                  </div>
-                  <div>
-                    <span className="font-bold block text-gray-900">GV Floral Atelier</span>
-                    <span className="text-[8px] text-gray-400">12,400 followers • Promoted</span>
-                  </div>
-                </div>
-                <p className="text-gray-800 leading-snug text-[10px]">
-                  {BASE_MARKETING_CAPTIONS[0].hook}
-                </p>
-                <div className="w-full aspect-square rounded-lg overflow-hidden border">
-                  <SlideRenderer
-                    slideId={currentSlideId}
-                    data={carouselData}
-                    preferences={preferences}
-                    colors={brandColors}
-                    aspectRatio="1:1"
-                    className="w-full h-full text-[6px] shadow-none"
-                  />
-                </div>
-                <div className="flex items-center justify-between border-t pt-2 text-[9px] text-gray-500 font-medium">
-                  <span>👍 248 Reactions</span>
-                  <span>💬 34 Comments</span>
-                </div>
-              </div>
-            )}
-
-            {/* TWITTER / X THREAD MOCKUP */}
-            {mockupPlatform === 'twitter' && (
-              <div className="w-full bg-white text-gray-900 rounded-2xl overflow-hidden text-[10px] flex flex-col p-3 shadow-inner gap-2 border border-gray-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-brand-cocoa text-white font-bold text-[8px] flex items-center justify-center">
-                    GV
-                  </div>
-                  <div>
-                    <span className="font-bold text-gray-900">GV Floral</span>
-                    <span className="text-[8px] text-gray-400 ml-1">@gvfloral • 1/6 🧵</span>
-                  </div>
-                </div>
-                <p className="text-gray-800 leading-snug text-[10px]">
-                  {reelsVoiceoverScript[currentSlideId - 1].text}
-                </p>
-                <div className="w-full aspect-square rounded-xl overflow-hidden border">
-                  <SlideRenderer
-                    slideId={currentSlideId}
-                    data={carouselData}
-                    preferences={preferences}
-                    colors={brandColors}
-                    aspectRatio="1:1"
-                    className="w-full h-full text-[6px] shadow-none"
-                  />
-                </div>
               </div>
             )}
           </div>
 
-          {/* Slide Switcher Controls */}
-          <div className="flex items-center justify-between bg-gray-50 p-2.5 rounded-xl border border-gray-200">
-            <span className="text-xs font-bold text-brand-cocoa">Active Slide: {currentSlideId}/6</span>
+          <div className="flex items-center justify-between bg-[#FAF6F0] p-2.5 rounded-md border border-[#D9C2B6]">
+            <span className="text-xs font-semibold text-[#5D1F28]">
+              Slide {currentSlideId}/{slideCount}
+            </span>
             <div className="flex items-center gap-1">
-              {[1, 2, 3, 4, 5, 6].map((num) => (
+              {slideIndices.map((num) => (
                 <button
                   key={num}
-                  onClick={() => onSelectSlide(num as any)}
-                  className={`w-6 h-6 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                  onClick={() => onSelectSlide(num)}
+                  className={`w-6 h-6 rounded text-[10px] font-semibold cursor-pointer ${
                     currentSlideId === num
-                      ? 'bg-brand-cocoa text-white shadow-2xs'
-                      : 'bg-white text-gray-600 border hover:bg-gray-100'
+                      ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                      : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
                   }`}
                 >
                   {num}
@@ -929,223 +977,362 @@ ${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
         </div>
       )}
 
-      {/* 3. SUB-TAB 2: AI GEMINI SOCIAL COPILOT */}
+      {/* 2. AI CONTENT GENERATOR (3 VARIATIONS + HEADLINES + STORIES + REELS + PINTEREST) */}
       {companionTab === 'ai_gen' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-brand-cream/30 p-3 rounded-xl border border-brand-blush/40 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-brand-rose" /> Gemini AI Studio Copilot
-              </span>
-              <span className="text-[9px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
-                Live AI
-              </span>
-            </div>
-            <p className="text-[11px] text-gray-500">
-              Instantly generate bespoke social media copy, viral hooks, hashtag bundles, and voice scripts tailored to your active campaign preset.
-            </p>
-          </div>
+        <div className="flex flex-col gap-3">
+          <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2 text-[11px]">
+            <label className="font-semibold text-[#5D1F28]">Campaign Output Format</label>
+            <select
+              className="p-2 bg-white border border-[#D9C2B6] rounded text-xs"
+              value={aiFormat}
+              onChange={(e) => setAiFormat(e.target.value)}
+            >
+              <option value="Instagram Carousel Package">Instagram Carousel Package</option>
+              <option value="IG Stories Sequence (3 Frames)">IG Stories Sequence (3 Frames)</option>
+              <option value="IG Reels / TikTok Voiceover">IG Reels / TikTok Voiceover</option>
+              <option value="Pinterest Pin SEO & Copy">Pinterest Pin SEO &amp; Copy</option>
+              <option value="WhatsApp & VIP Broadcast">WhatsApp &amp; VIP Broadcast</option>
+            </select>
 
-          {/* Controls */}
-          <div className="flex flex-col gap-2.5 bg-gray-50 p-3 rounded-xl border text-[11px]">
-            <div className="flex flex-col gap-1">
-              <label className="font-bold text-brand-cocoa">Brand Voice & Persona Tone:</label>
-              <select
-                className="p-1.5 bg-white border border-gray-200 rounded text-xs text-gray-800 font-medium"
-                value={aiBrandTone}
-                onChange={(e) => setAiBrandTone(e.target.value)}
-              >
-                <option value="Parisian Romantic & Elegant">🌸 Parisian Romantic & Soft Luxury</option>
-                <option value="Vogue High Fashion Editorial">✨ Vogue Editorial & High-End</option>
-                <option value="Urgent Pre-Order Scarcity">⚡ Urgent Pre-Order Scarcity & VIP</option>
-                <option value="Friendly Educational Botanical">🌿 Friendly Educational & Care Hacks</option>
-                <option value="Midnight Dark Luxury">🍷 Midnight Dark Luxury & Velvet</option>
-              </select>
-            </div>
+            <label className="font-semibold text-[#5D1F28]">Grace &amp; Vine Editorial Voice</label>
+            <select
+              className="p-2 bg-white border border-[#D9C2B6] rounded text-xs"
+              value={aiBrandTone}
+              onChange={(e) => setAiBrandTone(e.target.value)}
+            >
+              <option value="Tuscan Editorial Luxury">Tuscan Editorial Luxury</option>
+              <option value="Warm & Romantic Valentine">Warm &amp; Romantic Valentine</option>
+              <option value="Bridal Studio Minimal">Bridal Studio Minimal</option>
+              <option value="Direct Clear Preorder">Direct &amp; Clear Preorder Policy</option>
+            </select>
 
-            <div className="flex flex-col gap-1">
-              <label className="font-bold text-brand-cocoa">Target Audience Segment:</label>
-              <input
-                type="text"
-                className="p-1.5 bg-white border border-gray-200 rounded text-xs text-gray-800"
-                value={aiAudience}
-                onChange={(e) => setAiAudience(e.target.value)}
-                placeholder="Brides, Event Planners, Luxury Gifting"
-              />
-            </div>
+            <label className="font-semibold text-[#5D1F28]">Audience Focus</label>
+            <input
+              type="text"
+              className="p-2 bg-white border border-[#D9C2B6] rounded text-xs"
+              value={aiAudience}
+              onChange={(e) => setAiAudience(e.target.value)}
+            />
 
             <button
               onClick={handleGenerateAiSocialPackage}
               disabled={isGeneratingAi}
-              className="mt-1 w-full bg-brand-cocoa text-white py-2.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-brand-softblack transition-all cursor-pointer shadow-md disabled:opacity-50"
+              className="mt-1 w-full bg-[#5D1F28] text-[#FAF6F0] py-2 rounded font-semibold flex items-center justify-center gap-2 hover:bg-[#48151E] cursor-pointer disabled:opacity-50"
             >
-              <Sparkles className={`w-4 h-4 text-amber-300 ${isGeneratingAi ? 'animate-spin' : ''}`} />
-              <span>{isGeneratingAi ? 'Generating AI Package...' : '✨ Generate AI Social Suite'}</span>
+              <Sparkles className={`w-4 h-4 ${isGeneratingAi ? 'animate-spin' : ''}`} />
+              <span>
+                {isGeneratingAi
+                  ? 'Drafting 3 Campaign Variations...'
+                  : 'Generate 3 Variations & Headlines'}
+              </span>
             </button>
           </div>
 
-          {/* AI Result Card */}
-          {aiResult && (
-            <div className="flex flex-col gap-3 p-3.5 bg-white rounded-xl border border-brand-rose/40 shadow-sm">
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-xs font-bold text-brand-cocoa flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Generated Social Suite
+          {aiPackage && (
+            <div className="flex flex-col gap-3 text-[11px]">
+              <div className="p-2.5 bg-white border border-[#D9C2B6] rounded flex items-center justify-between">
+                <span className="font-semibold text-[#5D1F28] flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#B8965A]" />
+                  {aiPackage.source === 'gemini'
+                    ? 'Server Gemini Editorial Drafts'
+                    : 'Grace & Vine Studio Variations'}
                 </span>
-                <button
-                  onClick={() => {
-                    const fullText = `${aiResult.hook}\n\n${aiResult.body}\n\n${aiResult.cta}\n\n${aiResult.hashtags}`;
-                    navigator.clipboard.writeText(fullText);
-                    triggerNotification('Copied AI Social Suite!');
-                  }}
-                  className="text-[10px] bg-brand-cream text-brand-cocoa px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-brand-blush/40 cursor-pointer"
-                >
-                  <Copy className="w-3 h-3" /> Copy Full Suite
-                </button>
+                <span className="text-[10px] text-[#6D4548]">Ready to copy</span>
               </div>
 
-              <div className="text-[11px] space-y-2 text-gray-700">
-                <div>
-                  <span className="font-bold text-gray-900 block mb-0.5">Viral Hook:</span>
-                  <p className="font-semibold text-brand-cocoa italic bg-brand-cream/30 p-2 rounded border border-brand-blush/30">
-                    "{aiResult.hook}"
-                  </p>
-                </div>
+              {/* Headline Alternatives */}
+              <div className="p-3 bg-[#FAF6F0] rounded border border-[#D9C2B6] flex flex-col gap-1.5">
+                <span className="font-semibold text-[#5D1F28] text-[10px] uppercase tracking-wider">
+                  3 Headline Alternatives
+                </span>
+                {aiPackage.headlineAlternatives.map((h, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between gap-2 bg-white p-1.5 rounded border border-[#D9C2B6]"
+                  >
+                    <span className="font-medium text-[#361318]">{h}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(h);
+                        triggerNotification('Copied headline');
+                      }}
+                      className="text-[10px] text-[#5D1F28] font-semibold cursor-pointer shrink-0"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                ))}
+              </div>
 
-                <div>
-                  <span className="font-bold text-gray-900 block mb-0.5">Body Copy:</span>
-                  <p className="whitespace-pre-line text-gray-700 leading-relaxed bg-gray-50 p-2 rounded border">
-                    {aiResult.body}
-                  </p>
+              {/* 3 Full Variations */}
+              {aiPackage.variations.map((v, i) => (
+                <div
+                  key={i}
+                  className="p-3 bg-white rounded border border-[#D9C2B6] flex flex-col gap-1.5"
+                >
+                  <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1">
+                    <span className="font-semibold text-[#5D1F28]">{v.label}</span>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(
+                          `${v.hook}\n\n${v.body}\n\n${v.cta}\n\n${aiPackage.hashtags}`
+                        );
+                        triggerNotification(`Copied ${v.label}`);
+                      }}
+                      className="text-[10px] bg-[#5D1F28] text-[#FAF6F0] px-2 py-0.5 rounded font-semibold cursor-pointer"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p className="font-semibold text-[#361318]">{v.hook}</p>
+                  <p className="text-[#6D4548] whitespace-pre-line leading-relaxed">{v.body}</p>
+                  <p className="font-medium text-[#C46D53]">{v.cta}</p>
                 </div>
+              ))}
 
-                <div>
-                  <span className="font-bold text-gray-900 block mb-0.5">Call To Action:</span>
-                  <p className="font-medium text-brand-terracotta bg-gray-50 p-2 rounded border">
-                    {aiResult.cta}
+              {/* Story Sequence & Pinterest */}
+              <div className="p-3 bg-[#FAF6F0] rounded border border-[#D9C2B6] flex flex-col gap-1.5">
+                <span className="font-semibold text-[#5D1F28]">3-Frame Story Sequence</span>
+                {aiPackage.storySequence.map((s, idx) => (
+                  <p key={idx} className="text-[#361318]">
+                    {s}
                   </p>
-                </div>
-
-                <div>
-                  <span className="font-bold text-gray-900 block mb-0.5">AI Hashtag Bundle:</span>
-                  <p className="font-mono text-[10px] text-brand-rose bg-gray-50 p-2 rounded border">
-                    {aiResult.hashtags}
-                  </p>
-                </div>
+                ))}
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* 4. SUB-TAB 3: MULTI-PLATFORM CAPTION STUDIO */}
-      {companionTab === 'captions' && (
-        <div className="flex flex-col gap-4">
-          
-          {/* Target Platform & Language Row */}
-          <div className="grid grid-cols-2 gap-2 bg-brand-cream/30 p-2.5 rounded-xl border border-brand-blush/40">
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider">Target Social:</span>
+      {/* 3. PERSISTED CONTENT CALENDAR & CAMPAIGN PLANNER */}
+      {companionTab === 'calendar' && (
+        <div className="flex flex-col gap-3 text-[11px]">
+          <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2">
+            <span className="font-semibold text-[#5D1F28]">
+              Schedule Current Design to Calendar
+            </span>
+            <input
+              type="text"
+              placeholder={`Post title (default: ${carouselData.slide1.headline})`}
+              className="p-1.5 bg-white border border-[#D9C2B6] rounded"
+              value={newPostTitle}
+              onChange={(e) => setNewPostTitle(e.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="date"
+                className="p-1.5 bg-white border border-[#D9C2B6] rounded"
+                value={newPostDate}
+                onChange={(e) => setNewPostDate(e.target.value)}
+              />
               <select
-                className="p-1.5 bg-white border border-gray-200 rounded text-[11px] font-bold text-gray-800"
+                className="p-1.5 bg-white border border-[#D9C2B6] rounded"
+                value={newPostPlatform}
+                onChange={(e) => setNewPostPlatform(e.target.value as CalendarPlatform)}
+              >
+                {PLATFORM_OPTIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <input
+              type="text"
+              placeholder="Campaign sequence name"
+              className="p-1.5 bg-white border border-[#D9C2B6] rounded"
+              value={newPostGroup}
+              onChange={(e) => setNewPostGroup(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={handleAddToCalendarFromCurrent}
+              className="w-full bg-[#5D1F28] text-[#FAF6F0] py-2 rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Post to Campaign Plan
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <select
+              className="p-1.5 bg-white border border-[#D9C2B6] rounded text-[11px]"
+              value={calendarFilterPlatform}
+              onChange={(e) => setCalendarFilterPlatform(e.target.value)}
+            >
+              <option value="all">All Platforms ({calendarItems.length})</option>
+              {PLATFORM_OPTIONS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={handleDownloadCalendarBundle}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#5D1F28] text-[#5D1F28] bg-white font-semibold cursor-pointer"
+            >
+              <Download className="w-3 h-3" /> Export Plan
+            </button>
+          </div>
+
+          <p className="text-[10px] text-[#6D4548] bg-white p-2 rounded border border-[#D9C2B6]">
+            Saved locally in your browser for campaign planning. External social auto-publishing is not connected — copy or download bundles to upload manually.
+          </p>
+
+          <div className="flex flex-col gap-2">
+            {calendarItems
+              .filter(
+                (it) =>
+                  calendarFilterPlatform === 'all' || it.platform === calendarFilterPlatform
+              )
+              .map((item) => (
+                <div
+                  key={item.id}
+                  className="p-2.5 bg-white rounded border border-[#D9C2B6] flex flex-col gap-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[#5D1F28] block truncate">
+                        {item.title}
+                      </span>
+                      <span className="text-[10px] text-[#6D4548]">
+                        {item.scheduledDate} · {item.platform}
+                      </span>
+                    </div>
+                    <select
+                      value={item.status}
+                      onChange={(e) =>
+                        handleUpdateCalendarStatus(
+                          item.id,
+                          e.target.value as CampaignPostStatus
+                        )
+                      }
+                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-[#D9C2B6] bg-[#FAF6F0] text-[#5D1F28]"
+                    >
+                      <option value="Draft">Draft</option>
+                      <option value="Ready">Ready</option>
+                      <option value="Scheduled">Scheduled</option>
+                      <option value="Exported">Exported</option>
+                    </select>
+                  </div>
+                  <p className="text-[10px] text-[#6D4548] line-clamp-2">{item.captionDraft}</p>
+                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#D9C2B6]/60 text-[10px]">
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(
+                          `${item.headline}\n\n${item.captionDraft}\n\n${item.ctaText}\n${item.hashtags}`
+                        );
+                        triggerNotification('Copied post copy');
+                      }}
+                      className="text-[#5D1F28] font-semibold cursor-pointer"
+                    >
+                      Copy
+                    </button>
+                    <button
+                      onClick={() => handleDuplicateCalendarItem(item)}
+                      className="text-[#C46D53] font-semibold cursor-pointer"
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      onClick={() => handleDeleteCalendarItem(item.id)}
+                      className="text-[#6D4548] hover:text-red-700 cursor-pointer"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {/* 4. CAPTION STUDIO */}
+      {companionTab === 'captions' && (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2 bg-[#FAF6F0] p-2.5 rounded-md border border-[#D9C2B6] text-[11px]">
+            <div>
+              <span className="text-[10px] font-semibold text-[#5D1F28] uppercase block mb-1">
+                Platform
+              </span>
+              <select
+                className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
                 value={selectedPlatform}
                 onChange={(e) => setSelectedPlatform(e.target.value)}
               >
-                <option value="instagram">📸 Instagram</option>
-                <option value="linkedin">💼 LinkedIn</option>
-                <option value="pinterest">📌 Pinterest</option>
-                <option value="tiktok">🎵 TikTok</option>
-                <option value="threads">🧵 Threads</option>
-                <option value="twitter">🐦 X / Twitter</option>
+                <option value="instagram">Instagram</option>
+                <option value="tiktok">TikTok</option>
+                <option value="pinterest">Pinterest</option>
+                <option value="facebook">Facebook</option>
+                <option value="whatsapp">WhatsApp Status</option>
               </select>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider">Language Output:</span>
+            <div>
+              <span className="text-[10px] font-semibold text-[#5D1F28] uppercase block mb-1">
+                Language
+              </span>
               <select
-                className="p-1.5 bg-white border border-gray-200 rounded text-[11px] font-bold text-gray-800"
+                className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value as LanguageCode)}
               >
-                <option value="en">🇺🇸 English</option>
-                <option value="fr">🇫🇷 French</option>
-                <option value="it">🇮🇹 Italian</option>
-                <option value="es">🇪🇸 Spanish</option>
-                <option value="ja">🇯🇵 Japanese</option>
+                <option value="en">English</option>
+                <option value="fr">French</option>
+                <option value="it">Italian</option>
+                <option value="es">Spanish</option>
               </select>
             </div>
           </div>
 
-          {/* Platform Character Limit Gauge */}
           {PLATFORM_LIMITS[selectedPlatform] && (
-            <div className="bg-gray-50 p-2 rounded-xl border flex items-center justify-between text-[10px]">
-              <span className="font-semibold text-gray-600">
-                {PLATFORM_LIMITS[selectedPlatform].label} Capacity:
+            <div className="bg-white p-2 rounded border border-[#D9C2B6] flex items-center justify-between text-[10px]">
+              <span className="font-semibold text-[#6D4548]">
+                {PLATFORM_LIMITS[selectedPlatform].label} Limit
               </span>
-              <span className="font-mono font-bold text-brand-cocoa">
-                Max {PLATFORM_LIMITS[selectedPlatform].maxChars} chars • {PLATFORM_LIMITS[selectedPlatform].maxHashtags} hashtags max
+              <span className="font-mono text-[#5D1F28]">
+                {PLATFORM_LIMITS[selectedPlatform].maxChars} chars ·{' '}
+                {PLATFORM_LIMITS[selectedPlatform].maxHashtags} tags
               </span>
             </div>
           )}
 
-          {/* Promo Code & Call to Action Controls */}
-          <div className="flex flex-col gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200 text-[11px]">
+          <div className="flex flex-col gap-2 bg-[#FAF6F0] p-2.5 rounded-md border border-[#D9C2B6] text-[11px]">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#6D4548] absolute left-2.5 top-2.5" />
               <input
                 type="text"
-                placeholder="Search captions by keyword or topic..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-gray-200 rounded-lg focus:outline-brand-rose"
+                placeholder="Search captions..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#D9C2B6] rounded"
                 value={captionSearchQuery}
                 onChange={(e) => setCaptionSearchQuery(e.target.value)}
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1 border-t border-gray-200/60">
-              <span className="font-semibold text-gray-600">Promo Code Parameter:</span>
-              <input
-                type="text"
-                className="w-24 px-2 py-0.5 text-[11px] bg-white border border-gray-300 rounded font-mono font-bold text-brand-cocoa uppercase text-center"
-                value={customDiscountCode}
-                onChange={(e) => setCustomDiscountCode(e.target.value.toUpperCase())}
-                placeholder="ATELIER15"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1 pt-1 border-t border-gray-200/60">
-              <label className="font-semibold text-gray-600">Call-To-Action (CTA) Preset:</label>
-              <select
-                className="w-full p-1.5 bg-white border border-gray-200 rounded text-[11px] text-gray-800 font-medium"
-                value={selectedCtaPreset}
-                onChange={(e) => setSelectedCtaPreset(e.target.value)}
-              >
-                <option value="📲 Click the link in our bio to claim your delivery slot!">📲 Link in Bio Order</option>
-                <option value="📌 Save this post for your upcoming wedding or floral event!">📌 Save for Upcoming Event</option>
-                <option value="💬 Drop your favorite floral emoji in the comments below!">💬 Drop Favorite Emoji</option>
-                <option value="🛍️ DM 'FLORA' to instantly customize your atelier order!">🛍️ DM 'FLORA' for Quote</option>
-                <option value="🎁 Share this carousel with someone who deserves flowers today!">🎁 Tag/Share with Friend</option>
-              </select>
-            </div>
+            <input
+              type="text"
+              className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded text-xs"
+              value={customOrderNote}
+              onChange={(e) => setCustomOrderNote(e.target.value)}
+            />
           </div>
 
-          {/* Category Pills Scroll */}
           <div className="flex gap-1.5 overflow-x-auto pb-1 text-[10px]">
             {[
-              { id: 'all', label: '✨ All (10)' },
-              { id: 'preorder', label: '🚀 Launch' },
-              { id: 'wedding', label: '💍 Bridal' },
-              { id: 'care', label: '🌿 Care Tips' },
-              { id: 'reviews', label: '⭐ Proof' },
-              { id: 'behind', label: '🛠️ Studio' },
-              { id: 'gifting', label: '🎁 Gifting' },
-              { id: 'promo', label: '⚡ Flash Sale' },
+              { id: 'all', label: 'All' },
+              { id: 'preorder', label: "Valentine's Preorder" },
+              { id: 'wedding', label: 'Wedding' },
+              { id: 'care', label: 'Flora Care' },
             ].map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCaptionCategory(cat.id)}
-                className={`px-2.5 py-1 rounded-full whitespace-nowrap font-medium transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded whitespace-nowrap font-medium cursor-pointer ${
                   selectedCaptionCategory === cat.id
-                    ? 'bg-brand-cocoa text-white shadow-xs'
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                    : 'bg-white border border-[#D9C2B6] text-[#6D4548]'
                 }`}
               >
                 {cat.label}
@@ -1153,236 +1340,232 @@ ${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
             ))}
           </div>
 
-          {/* Captions List */}
-          <div className="flex flex-col gap-3.5">
-            {BASE_MARKETING_CAPTIONS
-              .filter((cap) => {
-                if (selectedCaptionCategory !== 'all' && cap.category !== selectedCaptionCategory) return false;
-                if (captionSearchQuery.trim() !== '') {
-                  const q = captionSearchQuery.toLowerCase();
-                  return (
-                    cap.title.toLowerCase().includes(q) ||
-                    cap.body.toLowerCase().includes(q) ||
-                    cap.hashtags.toLowerCase().includes(q)
-                  );
-                }
-                return true;
-              })
-              .map((caption) => {
-                const formattedBody = translateCaptionText(
-                  caption.body.replace(/CODE_PLACEHOLDER/g, customDiscountCode),
-                  targetLanguage
-                );
-                const formattedHook = translateCaptionText(
-                  caption.hook.replace(/CODE_PLACEHOLDER/g, customDiscountCode),
-                  targetLanguage
-                );
-                const fullText = `${formattedHook}\n\n${formattedBody}\n\n${selectedCtaPreset}\n\n${caption.hashtags}`;
-
+          <div className="flex flex-col gap-2.5">
+            {BASE_MARKETING_CAPTIONS.filter((cap) => {
+              if (selectedCaptionCategory !== 'all' && cap.category !== selectedCaptionCategory)
+                return false;
+              if (captionSearchQuery.trim() !== '') {
+                const q = captionSearchQuery.toLowerCase();
                 return (
-                  <div
-                    key={caption.id}
-                    className="p-3.5 rounded-xl bg-gray-50 border border-gray-200/70 flex flex-col gap-2.5 hover:border-brand-rose transition-all"
-                  >
-                    <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <span className="text-xs font-bold text-brand-cocoa block">{caption.title}</span>
-                        <span className="text-[10px] text-brand-terracotta font-medium block">
-                          {caption.tone} • {caption.bestSlide}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(fullText);
-                          triggerNotification(
-                            `Copied "${caption.title}" caption for ${selectedPlatform.toUpperCase()}!`
-                          );
-                        }}
-                        className="text-[10px] bg-brand-cocoa text-white px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 hover:bg-brand-softblack transition-colors shrink-0 cursor-pointer shadow-2xs"
-                      >
-                        <Copy className="w-3 h-3" />
-                        Copy
-                      </button>
-                    </div>
-
-                    <div className="bg-white p-2.5 rounded-lg border border-gray-100 text-[11px] text-gray-700 leading-relaxed font-sans space-y-1.5">
-                      <p className="font-semibold text-gray-900 italic">"{formattedHook}"</p>
-                      <p className="whitespace-pre-line text-gray-600">{formattedBody}</p>
-                      <p className="font-medium text-brand-cocoa">{selectedCtaPreset}</p>
-                      <p className="text-[10px] text-brand-rose font-mono leading-tight">{caption.hashtags}</p>
-                    </div>
-
-                    <div className="flex justify-between items-center text-[10px] text-gray-400">
-                      <span>~{fullText.split(' ').length} words • {fullText.length} chars</span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(caption.hashtags);
-                          triggerNotification('Hashtags copied to clipboard!');
-                        }}
-                        className="text-brand-terracotta hover:underline font-semibold cursor-pointer"
-                      >
-                        Copy Hashtags Only
-                      </button>
-                    </div>
-                  </div>
+                  cap.title.toLowerCase().includes(q) ||
+                  cap.body.toLowerCase().includes(q) ||
+                  cap.hashtags.toLowerCase().includes(q)
                 );
-              })}
+              }
+              return true;
+            }).map((caption) => {
+              const formattedHook = translateCaptionText(caption.hook, targetLanguage);
+              const formattedBody = translateCaptionText(caption.body, targetLanguage);
+              const fullText = `${formattedHook}\n\n${formattedBody}\n\n${customOrderNote}\n\n${caption.hashtags}`;
+
+              return (
+                <div
+                  key={caption.id}
+                  className="p-3 rounded-md bg-white border border-[#D9C2B6] flex flex-col gap-2"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <span className="text-xs font-semibold text-[#5D1F28] block">
+                        {caption.title}
+                      </span>
+                      <span className="text-[10px] text-[#6D4548] block">
+                        {caption.tone} · {caption.bestSlide}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        navigator.clipboard.writeText(fullText);
+                        triggerNotification(`Copied "${caption.title}"`);
+                      }}
+                      className="text-[10px] bg-[#5D1F28] text-[#FAF6F0] px-2.5 py-1 rounded font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Copy className="w-3 h-3" /> Copy
+                    </button>
+                  </div>
+                  <p className="text-[11px] font-medium text-[#361318]">{formattedHook}</p>
+                  <p className="text-[11px] whitespace-pre-line text-[#6D4548] leading-relaxed">
+                    {formattedBody}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* 5. SUB-TAB 4: HASHTAG MATRIX & BUILDER */}
+      {/* 5. GROUPED HASHTAG ASSISTANT */}
       {companionTab === 'hashtags' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-brand-cream/30 p-3 rounded-xl border border-brand-blush/40 flex flex-col gap-1">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-              <Hash className="w-3.5 h-3.5 text-brand-rose" /> Curated Hashtag Banks & Interactive Builder
-            </span>
-            <p className="text-[11px] text-gray-500">
-              Build custom 30-tag bundles or copy pre-clustered hashtag packs optimized for Explore page reach.
-            </p>
-          </div>
-
-          {/* Custom Interactive Hashtag Builder */}
-          <div className="bg-gray-50 p-3.5 rounded-xl border border-gray-200 flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
+          <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-brand-cocoa">Interactive Tag Builder:</span>
-              <span className="text-[10px] font-mono font-bold bg-brand-cream px-2 py-0.5 rounded border border-brand-blush">
-                {customSelectedTags.length}/30 Selected
+              <span className="text-xs font-semibold text-[#5D1F28]">Active Tag Selection</span>
+              <span className="text-[10px] font-mono text-[#6D4548]">
+                {customSelectedTags.length}/30 selected
               </span>
             </div>
-
-            {/* Clickable Tags Matrix */}
-            <div className="flex flex-wrap gap-1.5 text-[10px]">
-              {HASHTAG_TIERS.map((item) => {
-                const isSelected = customSelectedTags.includes(item.tag);
-                return (
-                  <button
-                    key={item.tag}
-                    onClick={() => {
-                      if (isSelected) {
-                        setCustomSelectedTags(customSelectedTags.filter((t) => t !== item.tag));
-                      } else {
-                        if (customSelectedTags.length >= 30) {
-                          triggerNotification('Maximum 30 hashtags reached!');
-                          return;
-                        }
-                        setCustomSelectedTags([...customSelectedTags, item.tag]);
-                      }
-                    }}
-                    className={`px-2 py-1 rounded-lg font-mono flex items-center gap-1 transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-brand-cocoa text-white font-bold shadow-2xs'
-                        : 'bg-white text-gray-700 border hover:bg-gray-100'
-                    }`}
-                  >
-                    <span>{item.tag}</span>
-                    <span className="opacity-75 text-[8px] font-sans">({item.reach})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex justify-between items-center pt-2 border-t">
-              <button
-                onClick={() => setCustomSelectedTags([])}
-                className="text-[10px] text-gray-400 hover:text-red-600 cursor-pointer"
-              >
-                Clear Selection
-              </button>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(customSelectedTags.join(' '));
-                  triggerNotification(`Copied ${customSelectedTags.length} custom hashtags!`);
-                }}
-                className="text-[10px] bg-brand-cocoa text-white px-3 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <Copy className="w-3 h-3" /> Copy Custom Bundle ({customSelectedTags.length})
-              </button>
-            </div>
+            <p className="text-[10px] font-mono text-[#361318] bg-white p-2 rounded border border-[#D9C2B6]">
+              {customSelectedTags.join(' ')}
+            </p>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(customSelectedTags.join(' '));
+                triggerNotification(`Copied ${customSelectedTags.length} hashtags`);
+              }}
+              className="text-[10px] bg-[#5D1F28] text-[#FAF6F0] px-3 py-1.5 rounded font-semibold flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Copy className="w-3 h-3" /> Copy Selected Tags
+            </button>
           </div>
 
-          {/* Curated Packs */}
-          <div className="flex flex-col gap-3">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider">Curated Preset Packs:</span>
-            {HASHTAG_PACKS.map((pack) => (
-              <div key={pack.id} className="p-3.5 bg-gray-50 rounded-xl border border-gray-200 flex flex-col gap-2">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <span className="text-xs font-bold text-brand-cocoa block">{pack.title}</span>
-                    <span className="text-[10px] text-gray-500">{pack.desc}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(pack.tags);
-                      triggerNotification(`Copied ${pack.title} hashtag pack!`);
-                    }}
-                    className="text-[10px] bg-brand-rose/30 text-brand-cocoa hover:bg-brand-rose/50 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                  >
-                    <Copy className="w-3 h-3" /> Copy Pack
-                  </button>
+          {GROUPED_HASHTAGS.map((group) => (
+            <div
+              key={group.id}
+              className="p-3 bg-white rounded-md border border-[#D9C2B6] flex flex-col gap-2"
+            >
+              <div className="flex justify-between items-start gap-2">
+                <div>
+                  <span className="text-xs font-semibold text-[#5D1F28] block">
+                    {group.title}
+                  </span>
+                  <span className="text-[10px] text-[#6D4548]">{group.desc}</span>
                 </div>
-
-                <div className="p-2.5 bg-white rounded-lg border border-gray-100 font-mono text-[10px] text-brand-cocoa leading-normal select-all">
-                  {pack.tags}
-                </div>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(group.tags.join(' '));
+                    triggerNotification(`Copied ${group.title} tags`);
+                  }}
+                  className="text-[10px] bg-[#FAF6F0] border border-[#D9C2B6] text-[#5D1F28] font-semibold px-2 py-0.5 rounded cursor-pointer shrink-0"
+                >
+                  Copy Group
+                </button>
               </div>
+              <div className="flex flex-wrap gap-1">
+                {group.tags.map((tag) => {
+                  const active = customSelectedTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      onClick={() => {
+                        if (active) {
+                          setCustomSelectedTags(customSelectedTags.filter((t) => t !== tag));
+                        } else if (customSelectedTags.length < 30) {
+                          setCustomSelectedTags([...customSelectedTags, tag]);
+                        }
+                      }}
+                      className={`px-1.5 py-0.5 rounded font-mono text-[10px] cursor-pointer ${
+                        active
+                          ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                          : 'bg-[#FAF6F0] text-[#6D4548] border border-[#D9C2B6]'
+                      }`}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 6. AUDIENCE ENGAGEMENT IDEAS & STORY POLLS */}
+      {companionTab === 'engagement' && (
+        <div className="flex flex-col gap-3 text-[11px]">
+          <div className="p-3 bg-white rounded border border-[#D9C2B6] flex flex-col gap-2">
+            <span className="font-semibold text-[#5D1F28]">Opening Scroll-Stopper Hooks</span>
+            {ENGAGEMENT_TOOLKIT.hooks.map((h, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between gap-2 p-2 bg-[#FAF6F0] rounded border border-[#D9C2B6]"
+              >
+                <span>{h}</span>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(h);
+                    triggerNotification('Copied hook');
+                  }}
+                  className="text-[10px] font-semibold text-[#5D1F28] shrink-0 cursor-pointer"
+                >
+                  Copy
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-3 bg-white rounded border border-[#D9C2B6] flex flex-col gap-2">
+            <span className="font-semibold text-[#5D1F28]">Story Polls &amp; Sticker Prompts</span>
+            {ENGAGEMENT_TOOLKIT.storyPolls.map((poll, i) => (
+              <div key={i} className="p-2 bg-[#FAF6F0] rounded border border-[#D9C2B6] flex flex-col gap-1">
+                <span className="font-semibold text-[#5D1F28]">{poll.question}</span>
+                <span className="text-[10px] text-[#6D4548]">
+                  Options: {poll.options.join('  /  ')}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-3 bg-white rounded border border-[#D9C2B6] flex flex-col gap-1.5">
+            <span className="font-semibold text-[#5D1F28]">Save-Worthy Content Prompts</span>
+            {ENGAGEMENT_TOOLKIT.saveWorthyIdeas.map((idea, i) => (
+              <p key={i} className="text-[#6D4548] leading-snug">
+                • {idea}
+              </p>
             ))}
           </div>
         </div>
       )}
 
-      {/* 6. SUB-TAB 5: REELS & TIKTOK TELEPROMPTER */}
+      {/* 7. REELS TELEPROMPTER */}
       {companionTab === 'reels' && (
-        <div className="flex flex-col gap-4">
-          
-          {/* Teleprompter Display Box */}
-          <div className="bg-gray-900 text-white p-4 rounded-2xl border-2 border-gray-800 flex flex-col gap-3 relative shadow-xl">
-            <div className="flex items-center justify-between border-b border-gray-800 pb-2">
-              <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Video className="w-4 h-4 text-brand-rose" /> Live Reels Teleprompter
+        <div className="flex flex-col gap-3">
+          <div className="bg-[#2E0E14] text-[#FDF8F0] p-4 rounded-lg border border-[#9E744B] flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#F1C3AF] flex items-center gap-1.5">
+                <Video className="w-4 h-4" /> Teleprompter
               </span>
-              <span className="text-[10px] bg-white/10 font-mono px-2 py-0.5 rounded text-gray-300">
-                Slide {teleprompterSlide}/6
+              <span className="text-[10px] font-mono text-[#F1C3AF]">
+                Slide {teleprompterSlide}/{slideCount}
               </span>
             </div>
 
-            {/* Scrolling Voiceover Text */}
-            <div className="min-h-[100px] flex items-center justify-center text-center p-3 bg-black/50 rounded-xl border border-white/10">
-              <p className="text-sm sm:text-base font-serif italic text-amber-100 leading-relaxed font-medium">
-                "{reelsVoiceoverScript[teleprompterSlide - 1].text}"
+            <div className="min-h-[90px] flex items-center justify-center text-center p-3 bg-black/30 rounded">
+              <p className="text-sm font-serif italic text-[#FAF6F0] leading-relaxed">
+                &ldquo;
+                {reelsVoiceoverScript[Math.min(teleprompterSlide, reelsVoiceoverScript.length) - 1]
+                  ?.text}
+                &rdquo;
               </p>
             </div>
 
-            {/* Teleprompter Controls Bar */}
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsPlayingTeleprompter(!isPlayingTeleprompter)}
-                  className={`p-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                    isPlayingTeleprompter ? 'bg-amber-400 text-gray-900' : 'bg-brand-cocoa text-white'
-                  }`}
+                  className="px-3 py-1.5 rounded bg-[#FAF6F0] text-[#5D1F28] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  {isPlayingTeleprompter ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  <span>{isPlayingTeleprompter ? 'Pause' : 'Auto Scroll'}</span>
+                  {isPlayingTeleprompter ? (
+                    <Pause className="w-3.5 h-3.5" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isPlayingTeleprompter ? 'Pause' : 'Play'}</span>
                 </button>
                 <button
                   onClick={() => setTeleprompterSlide(1)}
-                  className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs cursor-pointer"
-                  title="Reset to Slide 1"
+                  className="p-1.5 bg-white/10 text-white rounded cursor-pointer"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              {/* Speed Buttons */}
-              <div className="flex items-center gap-1 bg-white/10 p-1 rounded-lg text-[10px]">
-                {[0.8, 1, 1.25, 1.5].map((spd) => (
+              <div className="flex items-center gap-1 text-[10px]">
+                {[0.8, 1, 1.25].map((spd) => (
                   <button
                     key={spd}
                     onClick={() => setTeleprompterSpeed(spd)}
-                    className={`px-2 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${
-                      teleprompterSpeed === spd ? 'bg-amber-300 text-gray-900' : 'text-gray-300 hover:text-white'
+                    className={`px-2 py-0.5 rounded font-mono cursor-pointer ${
+                      teleprompterSpeed === spd
+                        ? 'bg-[#F1C3AF] text-[#2E0E14] font-bold'
+                        : 'text-white/70'
                     }`}
                   >
                     {spd}x
@@ -1392,217 +1575,50 @@ ${reelsVoiceoverScript.map(s => `[Slide ${s.slide}] ${s.text}`).join('\n')}
             </div>
           </div>
 
-          {/* Audio Vibe Recommendations */}
-          <div className="flex flex-col gap-2.5">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-              <Music className="w-3.5 h-3.5 text-brand-rose" /> Trending Audio Vibe Tracks
-            </span>
-            <div className="flex flex-col gap-2">
-              {REEL_AUDIO_TRACKS.map((track) => (
-                <div key={track.id} className="p-2.5 bg-gray-50 rounded-xl border flex items-center justify-between text-[11px]">
-                  <div>
-                    <span className="font-bold text-gray-900 block">{track.title}</span>
-                    <span className="text-[10px] text-gray-500">{track.mood} • {track.duration}</span>
-                  </div>
-                  <button
-                    onClick={() => triggerNotification(`Selected audio track: ${track.title}`)}
-                    className="text-[10px] bg-brand-cream text-brand-cocoa px-2.5 py-1 rounded-lg font-bold hover:bg-brand-blush/40 cursor-pointer"
-                  >
-                    Select Audio
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Slide-by-slide Voiceover Script List */}
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider">Slide Script Breakdown:</span>
-            {reelsVoiceoverScript.map((item) => (
-              <div key={item.slide} className="p-3 bg-gray-50 rounded-xl border flex flex-col gap-1.5 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider bg-brand-cream px-2 py-0.5 rounded border border-brand-blush">
-                    Slide {item.slide} Voice Segment
-                  </span>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(item.text);
-                      triggerNotification(`Copied Slide ${item.slide} voice script!`);
-                    }}
-                    className="text-[10px] text-brand-terracotta hover:underline font-bold cursor-pointer"
-                  >
-                    Copy
-                  </button>
-                </div>
-                <p className="text-gray-800 italic leading-snug font-serif">{item.text}</p>
-              </div>
-            ))}
+          <div className="p-3 bg-white rounded border border-[#D9C2B6] text-[11px] flex flex-col gap-1.5">
+            <span className="font-semibold text-[#5D1F28]">Full Script ({slideCount} Slides)</span>
+            <p className="text-[#6D4548] leading-relaxed">
+              {reelsVoiceoverScript[safeSlideForScript - 1]?.text}
+            </p>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(
+                  reelsVoiceoverScript.map((r) => `Slide ${r.slide}: ${r.text}`).join('\n')
+                );
+                triggerNotification('Copied Reels voiceover script');
+              }}
+              className="mt-1 self-start text-[10px] bg-[#5D1F28] text-[#FAF6F0] px-2.5 py-1 rounded font-semibold cursor-pointer"
+            >
+              Copy Full Script
+            </button>
           </div>
         </div>
       )}
 
-      {/* 7. SUB-TAB 6: PEAK ENGAGEMENT CLOCK & TIMING */}
-      {companionTab === 'timing' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-gray-50 p-3.5 rounded-xl border flex flex-col gap-3">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-brand-rose" /> Peak Engagement Clock
-            </span>
-            <div className="space-y-2 text-[11px]">
-              <div className="flex justify-between items-center bg-white p-2 rounded-lg border">
-                <span className="font-bold text-gray-800">📅 Wednesday (Peak)</span>
-                <span className="font-mono text-brand-terracotta font-bold">11:00 AM & 7:00 PM</span>
-              </div>
-              <div className="flex justify-between items-center bg-white p-2 rounded-lg border">
-                <span className="font-bold text-gray-800">📅 Sunday (Pre-Order Launch)</span>
-                <span className="font-mono text-brand-terracotta font-bold">6:00 PM – 9:00 PM</span>
-              </div>
-              <div className="flex justify-between items-center bg-white p-2 rounded-lg border">
-                <span className="font-bold text-gray-800">📅 Friday (Gifting Orders)</span>
-                <span className="font-mono text-brand-terracotta font-bold">12:00 PM Noon</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-brand-cream/20 rounded-xl border border-brand-blush/30 flex flex-col gap-2">
-            <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-500" /> Instagram Carousel Algorithm Tips
-            </span>
-            <ul className="text-[11px] text-gray-600 space-y-1.5 list-disc pl-4 leading-normal">
-              <li><strong>Second Impression Boost:</strong> If users don't interact on Slide 1, Instagram re-shows the post displaying Slide 2!</li>
-              <li><strong>Higher Dwell Time:</strong> 6-slide carousels generate 3.1x longer engagement than single image posts.</li>
-              <li><strong>Aspect Ratio Strategy:</strong> Use 4:5 Portrait mode on Instagram Feed to take up 20% more mobile screen real estate.</li>
-            </ul>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 flex flex-col gap-3">
-            <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">6 Slides Continuity Map</span>
-            <div className="space-y-2 text-[11px]">
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">1</span>
-                <p><span className="font-bold">Hero Cover:</span> Script headline, flower centerpiece.</p>
-              </div>
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">2</span>
-                <p><span className="font-bold">Ordering Guide:</span> 5 horizontal stacked steps with line art icons.</p>
-              </div>
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">3</span>
-                <p><span className="font-bold">Menu:</span> Side-by-side double column product menu.</p>
-              </div>
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">4</span>
-                <p><span className="font-bold">Add-Ons:</span> 10 fully rounded pill tags in alternating blushes.</p>
-              </div>
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">5</span>
-                <p><span className="font-bold">Care Guide:</span> 6 horizontal care tips to keep flowers fresh.</p>
-              </div>
-              <div className="flex gap-2 items-start">
-                <span className="bg-brand-cocoa text-white rounded-full w-4 h-4 flex items-center justify-center shrink-0 text-[10px] font-bold">6</span>
-                <p><span className="font-bold">Booking CTA:</span> Multi-column card prompting pre-orders.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 8. SUB-TAB 7: ACCESSIBILITY & PINTEREST SEO */}
+      {/* 8. ACCESSIBILITY ALT TEXT */}
       {companionTab === 'alttext' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-brand-cream/30 p-3.5 rounded-xl border border-brand-blush/40 flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
+          <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-brand-rose" /> Accessibility & Alt Text
+              <span className="text-xs font-semibold text-[#5D1F28] uppercase tracking-wider">
+                Accessibility Alt Text
               </span>
               <button
                 onClick={() => {
-                  const altText = `GV Floral Atelier Carousel - Slide 1: ${carouselData.slide1.headline} (${carouselData.slide1.subheading}). Slide 2: ${carouselData.slide2.title}. Slide 3: ${carouselData.slide3.title}. Slide 4: ${carouselData.slide4.title}. Slide 5: ${carouselData.slide5.title}. Slide 6: ${carouselData.slide6.title}. Handcrafted floral arrangements and order guide.`;
-                  navigator.clipboard.writeText(altText);
-                  triggerNotification('Copied carousel Alt Text description!');
+                  navigator.clipboard.writeText(altTextSummary);
+                  triggerNotification('Copied Alt Text');
                 }}
-                className="text-[10px] bg-brand-cocoa text-white px-2.5 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer"
+                className="text-[10px] bg-[#5D1F28] text-[#FAF6F0] px-2.5 py-1 rounded font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Copy className="w-3 h-3" /> Copy Alt Text
+                <Copy className="w-3 h-3" /> Copy
               </button>
             </div>
-            <p className="text-[11px] text-gray-500">
-              Boost your Instagram & Pinterest SEO ranking by pasting this screen reader description into your post's Advanced Settings.
-            </p>
-          </div>
-
-          <div className="p-3 bg-gray-50 rounded-xl border text-[11px] space-y-2 text-gray-700">
-            <span className="font-bold text-brand-cocoa block uppercase tracking-wider">Generated Alt-Text Summary:</span>
-            <p className="italic bg-white p-2.5 rounded-lg border font-serif leading-relaxed">
-              "GV Floral Atelier Carousel - Slide 1: {carouselData.slide1.headline} ({carouselData.slide1.subheading}). Slide 2: {carouselData.slide2.title}. Slide 3: {carouselData.slide3.title}. Slide 4: {carouselData.slide4.title}. Slide 5: {carouselData.slide5.title}. Slide 6: {carouselData.slide6.title}. Handcrafted floral arrangements and order guide."
+            <p className="text-[11px] bg-white p-2.5 rounded border border-[#D9C2B6] text-[#361318] leading-relaxed">
+              {altTextSummary}
             </p>
           </div>
         </div>
       )}
-
-      {/* 9. SUB-TAB 8: PRE-LAUNCH CHECKLIST & PLANNER */}
-      {companionTab === 'planner' && (
-        <div className="flex flex-col gap-4">
-          <div className="bg-gray-50 p-3.5 rounded-xl border flex flex-col gap-2">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1.5">
-                <CheckSquare className="w-3.5 h-3.5 text-brand-rose" /> Carousel Release Checklist
-              </span>
-              <span className="text-[10px] font-bold text-brand-cocoa bg-brand-cream px-2 py-0.5 rounded border border-brand-blush">
-                {checklistPercent}% Ready
-              </span>
-            </div>
-            {/* Progress Bar */}
-            <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
-              <div className="bg-brand-cocoa h-full rounded-full transition-all duration-300" style={{ width: `${checklistPercent}%` }} />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {[
-              { id: 'aspect', label: 'Export in 4:5 Portrait format for 20% more screen real estate' },
-              { id: 'alttext', label: 'Copy Alt-Text description for SEO indexing' },
-              { id: 'hashtags', label: 'Select 30 curated hashtags from Hashtag Bank' },
-              { id: 'audio', label: 'Attach trending acoustic or lo-fi audio track' },
-              { id: 'cta', label: 'Include discount promo code in caption' },
-              { id: 'location', label: 'Add city or atelier store location tag' },
-              { id: 'review', label: 'Preview final slides in Live Phone Device Mockup' },
-            ].map((item) => (
-              <label
-                key={item.id}
-                className="p-2.5 bg-gray-50 rounded-lg border border-gray-200 flex items-center gap-2.5 cursor-pointer text-[11px] text-gray-700 hover:bg-gray-100 transition-colors"
-              >
-                <input
-                  type="checkbox"
-                  checked={!!checklist[item.id]}
-                  onChange={(e) => setChecklist({ ...checklist, [item.id]: e.target.checked })}
-                  className="accent-brand-cocoa rounded"
-                />
-                <span className={checklist[item.id] ? 'line-through text-gray-400' : 'font-medium'}>
-                  {item.label}
-                </span>
-              </label>
-            ))}
-          </div>
-
-          {/* Master Package Export Buttons */}
-          <div className="pt-2 flex flex-col gap-2">
-            <button
-              onClick={handleExportFullCampaignBundle}
-              className="w-full bg-brand-cocoa text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 hover:bg-brand-softblack transition-all cursor-pointer shadow-md"
-            >
-              <Copy className="w-4 h-4" /> Copy Full Campaign Package
-            </button>
-            <button
-              onClick={handleDownloadCampaignTxt}
-              className="w-full bg-gray-100 text-brand-cocoa border border-gray-300 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 hover:bg-gray-200 transition-all cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-brand-rose" /> Download Campaign Specs (.txt)
-            </button>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 };

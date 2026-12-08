@@ -1,2207 +1,1907 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import React, { useRef, useState } from 'react';
 import {
-  Sparkles,
-  Download,
-  Layers,
-  Settings,
-  Palette,
-  Type,
-  FileText,
-  ChevronLeft,
-  ChevronRight,
-  RotateCcw,
+  Camera,
   Check,
-  Instagram,
+  Download,
+  FileDown,
+  FileText,
+  Film,
   Grid,
-  Compass,
-  Info,
+  Instagram,
+  Layers,
   Layout,
-  Wand2,
-  Crown,
-  BookOpen,
-  Copy,
-  Hash,
-  Clock,
-  Video,
+  RotateCcw,
   Share2,
-  MessageSquare,
-  Search,
-  Heart,
-  Award,
-  CheckCircle2,
-  Zap,
-  Shuffle,
-  CheckSquare,
+  Smartphone,
+  Sparkles,
+  Type,
+  Upload,
+  Wand2,
 } from 'lucide-react';
-import { SlideRenderer } from './components/SlideRenderer';
-import { SocialMediaCompanionSuite } from './components/SocialMediaCompanionSuite';
-import { CarouselData, StylePreferences, BrandColors, ScriptFontType, SerifFontType, SansFontType, TemplateTheme, TypographyPreset, CampaignPreset, FlowerDesignType } from './types';
+import { toPng } from 'html-to-image';
+import { jsPDF } from 'jspdf';
+
 import {
+  BrandAssetsState,
+  BrandColors,
+  CampaignPreset,
+  CarouselData,
+  FloralIllustrationCategory,
+  FloralIllustrationId,
+  IllustrationPlacement,
+  PhotoPlacement,
+  SansFontType,
+  ScriptFontType,
+  SerifFontType,
+  SlideAspectRatio,
+  StylePreferences,
+  TemplateTheme,
+  TypographyPreset,
+} from './types';
+import {
+  BRAND_INFO,
+  BRAND_THEMES,
+  DEFAULT_BRAND_ASSETS,
+  LOGO_GUIDELINES,
+  STUDIO_FONT_FAMILIES,
+  loadBrandAssets,
+  resolveFontCss,
+  resolveTypographyPreset,
+  saveBrandAssets,
+} from './brand/brandSystem';
+import {
+  BRAND_THEMES as THEMES_LIST,
+  CURATED_CATEGORY_PRESETS,
   DEFAULT_BRAND_COLORS,
-  DEFAULT_STYLE_PREFERENCES,
   DEFAULT_CAROUSEL_DATA,
-  TEMPLATE_THEMES,
+  DEFAULT_STYLE_PREFERENCES,
+  FLORAL_ILLUSTRATIONS,
+  FLORAL_PHOTO_LIST,
+  LAYOUT_ARCHETYPE_LABELS,
+  TEMPLATE_CATEGORIES,
   TYPOGRAPHY_PRESETS,
-  CAMPAIGN_PRESETS,
+  VALENTINES_PRESETS,
+  getTemplatesByCategory,
 } from './constants';
-import { toJpeg, toSvg } from 'html-to-image';
+import { FloralIllustrationGraphic } from './data/floralIllustrations';
+import { GvMonogram } from './components/BrandIdentity';
+import { SlideRenderer } from './components/SlideRenderer';
+import { CoverLayoutStudio } from './components/CoverLayoutStudio';
+import { SlideEditorAccordion } from './components/SlideEditorAccordion';
+import { SocialMediaCompanionSuite } from './components/SocialMediaCompanionSuite';
+import { MotionStudio } from './components/MotionStudio';
+import { processTransparentLogo } from './utils/logoProcessor';
+import { TextureStudio } from './components/TextureStudio';
+import { CampaignCollectionsModal } from './components/CampaignCollectionsModal';
+import { TEXTURE_PRESETS } from './data/textures';
+import { CAMPAIGN_COLLECTIONS, ART_DIRECTION_PRESETS, CampaignCollection, ArtDirectionPreset } from './data/campaignCollections';
 
-// Top-notch marketing captions & social media strategy suite
-const MARKETING_CAPTIONS = [
-  {
-    id: 'preorder-1',
-    category: 'preorder',
-    categoryLabel: 'Pre-Order Launch',
-    title: '✨ Limited Batch Botanical Pre-Order',
-    tone: 'Urgent Luxury & Scarcity',
-    hook: 'Hand-picked stems, hand-dyed chiffon ribbons. Pre-orders for our limited seasonal release are now officially LIVE. 🌸',
-    body: `Each arrangement in this collection is custom crafted in our studio using morning-fresh garden roses, fluffy peonies, and organic eucalyptus. Complete with our signature calligraphed note card and wax seal stamp.
+type WorkspaceMode = 'carousel' | 'covers' | 'assets_type' | 'motion';
+type CarouselSidebarTab = 'templates' | 'content';
+type StageViewMode = 'editor' | 'instagram' | 'grid';
+type AssetBrowserTab = 'photography' | FloralIllustrationCategory;
 
-📅 Pre-Order Window: Active Now
-💐 Batch Size: Only 50 Bouquets Available
-🎁 Includes: Gold Foil Accent & Care Guide Card`,
-    cta: '👇 Click the link in our bio to reserve your delivery slot before our batch sells out!',
-    hashtags: '#gvfloral #luxuryflorist #flowerpreorder #botanicalatelier #boutiqueflorist #handcraftedblooms #floraldesign #luxurygifting',
-    bestSlide: 'Pair with Slide 1 (Hero) or Slide 6 (CTA)',
-  },
-  {
-    id: 'preorder-2',
-    category: 'preorder',
-    categoryLabel: 'Pre-Order Launch',
-    title: '🌿 The Botanical Collection Announcement',
-    tone: 'Elegant & Exclusive',
-    hook: 'A love note written in fresh petals. Introducing our newest 6-slide seasonal collection menu. 🕊️',
-    body: `We’ve curated the rarest varieties from local botanical growers to bring you a sensory experience unlike any other. Whether sending love across town or elevating your home space, every stem tells a story.
-
-✨ Standard & Deluxe Sizes Available
-✨ Custom Printed Satin Ribbons
-✨ White-Glove Temperature Controlled Delivery`,
-    cta: 'Tap our bio link or DM us "BLOOM" for direct ordering assistance!',
-    hashtags: '#botanicalcollection #freshblooms #floristsofig #luxurygifting #flowerlovers #seasonalblooms #carouselpost',
-    bestSlide: 'Pair with Slide 1 or Slide 3 (Menu)',
-  },
-  {
-    id: 'wedding-1',
-    category: 'wedding',
-    categoryLabel: 'Wedding Couture',
-    title: '💍 Editorial Bridal & Bespoke Wedding Florals',
-    tone: 'Vogue Romantic',
-    hook: 'Every love story deserves a floral signature as unique as your vows. 🕊️✨',
-    body: `From romantic garden rose centerpieces and lush cascading arches to custom calligraphed ribbon wraps — we design bespoke floral environments tailored to your dream aesthetic.
-
-✨ Currently Booking 2024/2025 Weddings & Events
-🌿 Custom Color Palette Matching & Moodboards
-💌 Private Studio Tasting & Consultation Available`,
-    cta: 'DM us "WEDDING" or visit the link in bio to schedule your private bridal consultation.',
-    hashtags: '#weddingflorist #bridalbouquets #vogueweddings #luxuryweddingdecor #floralcouture #brideandgroom #botanicalwedding #weddinginspiration',
-    bestSlide: 'Pair with Slide 1 or Slide 3',
-  },
-  {
-    id: 'wedding-2',
-    category: 'wedding',
-    categoryLabel: 'Wedding Couture',
-    title: '🌸 Custom Monogram & Ribbon Details for Brides',
-    tone: 'Artisan High-End',
-    hook: 'The details that make guests stop and marvel. Explore our artisan wedding details. 🎀',
-    body: `Our wedding arrangements feature hand-stamped wax seals, custom embroidered initial ribbons, and premium imported stem varieties. Elevate your ceremony with pure floral magic.`,
-    cta: 'Save this post for your wedding moodboard and tag your wedding planner below! 👇',
-    hashtags: '#weddingdetails #bridalflowers #customribbon #monogramwaxseal #weddingmoodboard #luxurywedding',
-    bestSlide: 'Pair with Slide 4 (Add-Ons)',
-  },
-  {
-    id: 'care-1',
-    category: 'care',
-    categoryLabel: 'Flower Care Tips',
-    title: '🌿 5 Secret Rituals for 14-Day Fresh Blooms',
-    tone: 'Educational & Value-Driven',
-    hook: 'How to make your luxury bouquet last twice as long (Florist Secrets Revealed 👇)',
-    body: `1. ✂️ Trim stems at a 45° angle under lukewarm water upon arrival.
-2. 🏺 Sanitize your glass vase as thoroughly as fine dinnerware.
-3. 💧 Refresh water every 48 hours and add fresh flower food.
-4. 🍎 Keep away from direct sunlight, drafts, and ripening fruit.
-5. 🌸 Gently pinch away outer guard petals to unlock full bloom expansion.`,
-    cta: 'Save this post so your next bouquet stays fresh for weeks! Which tip surprised you most?',
-    hashtags: '#flowercare #floristtips #freshblooms #flowerlongevity #botanicalhacks #flowerarranging #homedecor #flowerlover',
-    bestSlide: 'Pair with Slide 5 (Care Guide)',
-  },
-  {
-    id: 'care-2',
-    category: 'care',
-    categoryLabel: 'Flower Care Tips',
-    title: '💧 Hydration & Stem Trimming Masterclass',
-    tone: 'Expert & Friendly',
-    hook: 'Did you know stem trimming at an angle increases water intake by 300%? 💧',
-    body: `Water tension inside stem capillaries requires fresh diagonal cuts. Always use clean shears — dull household scissors crush stem veins! Swipe through our 6-slide care breakdown for expert florist maintenance.`,
-    cta: 'Share this with a flower lover who needs fresh blooms in their life!',
-    hashtags: '#flowercaretips #floristsecrets #botanicalcare #flowerhacks #houseofblooms',
-    bestSlide: 'Pair with Slide 5',
-  },
-  {
-    id: 'reviews-1',
-    category: 'reviews',
-    categoryLabel: 'Client Love & Proof',
-    title: '⭐ 5-Star Showcase & Client Love Notes',
-    tone: 'Trust-Building & Authentic',
-    hook: '"The 50-rose luxury arrangement took my breath away. Lasted 16 full days!" — Sarah M. ⭐⭐⭐⭐⭐',
-    body: `Nothing fills our hearts more than reading your reviews and seeing your unboxing posts! Swipe through to explore real client photo highlights and testimonials.
-
-✨ 100% Stem Freshness Guarantee
-🚚 White-Glove Metro Delivery
-🎀 Hand-Stamped Wax Seal Accents`,
-    cta: 'Read 100+ verified 5-star reviews on our studio site. DM "LOVE" for 10% off your next order!',
-    hashtags: '#clientreviews #socialproof #customerappreciation #luxuryflorist #5starrating #happyclients #flowerlovers',
-    bestSlide: 'Pair with Slide 2 or Slide 6',
-  },
-  {
-    id: 'reviews-2',
-    category: 'reviews',
-    categoryLabel: 'Client Love & Proof',
-    title: '💌 Why 1,000+ Clients Trust GV Floral Studio',
-    tone: 'Warm & Professional',
-    hook: 'From anniversary surprises to dream weddings — hear why our clients come back season after season. 💐',
-    body: `We hand-select every individual bloom each morning and treat every bouquet as a work of fine art. Thank you for letting us be a part of your life’s sweetest moments!`,
-    cta: 'Tag us in your bouquet unboxing photos to be featured on our main feed!',
-    hashtags: '#gvfloral #floristproof #5starflorist #happycustomers #boutiqueflorist',
-    bestSlide: 'Pair with Slide 2 or Slide 6',
-  },
-  {
-    id: 'behind-1',
-    category: 'behind',
-    categoryLabel: 'Behind the Scenes',
-    title: '🛠️ Inside the Atelier: 4 AM Stem Selection',
-    tone: 'Artisan Storytelling',
-    hook: '4:00 AM market runs. Hand-selected Dutch peonies. Hours of meticulous stem preps. 🛠️🌸',
-    body: `Behind every carousel post is hours of quiet artisan dedication. We source only the top 1% of fresh blooms each morning, ensuring unmatched petal count, stem strength, and fragrance depth.
-
-Swipe to see our step-by-step arrangement workflow from conditioning stems to pouring custom wax seals.`,
-    cta: 'Tell us in the comments: What is your absolute favorite flower variety?',
-    hashtags: '#behindthescenes #floriststudio #artisanflorist #flowerfarm #craftsmanship #botanicaldesign #floristry',
-    bestSlide: 'Pair with Slide 2 (Steps) or Slide 4 (Add-Ons)',
-  },
-  {
-    id: 'gifting-1',
-    category: 'gifting',
-    categoryLabel: 'Luxury Gifting',
-    title: '🎁 The Ultimate Sensory Botanical Gift',
-    tone: 'Premium & Gifting Focus',
-    hook: 'Forget ordinary gifts. Give a sensory botanical experience they will remember forever. 🎁✨',
-    body: `Featuring garden-fresh roses, gold crown initial accents, hand-dyed chiffon ribbons, and custom calligraphed notes. The ultimate expression of love, gratitude, or celebration.
-
-📦 Same-Day Local Delivery Available
-💳 Seamless Checkout in Bio
-🏷️ Luxury Velvet & Parchment Packaging`,
-    cta: 'Explore our full collection menu at the link in bio!',
-    hashtags: '#luxurygifting #giftideas #flowergram #sensorydesign #holidayblooms #romanticgift #floristart',
-    bestSlide: 'Pair with Slide 1 or Slide 4',
-  },
-  {
-    id: 'quotes-1',
-    category: 'quotes',
-    categoryLabel: 'Aesthetic Quotes',
-    title: '🌸 Poetic Botanical Moodboard & Quote',
-    tone: 'Poetic & Atmospheric',
-    hook: '"To plant a garden is to believe in tomorrow." — Audrey Hepburn 🌸✨',
-    body: `A gentle reminder to pause, breathe in the fragrance of fresh petals, and admire the quiet beauty of nature. Swipe through our editorial moodboard carousel for today’s floral inspiration.
-
-Crafted with love in our botanical studio.`,
-    cta: 'Share this post with someone who needs a touch of beauty today. 🤍',
-    hashtags: '#botanicalquote #flowerpoetry #aestheticfeed #editorialflorist #floralmoodboard #naturebeauty',
-    bestSlide: 'Pair with Slide 1',
-  },
-  {
-    id: 'promo-1',
-    category: 'promo',
-    categoryLabel: 'VIP Flash Offer',
-    title: '⚡ VIP Atelier Exclusive 15% OFF Code',
-    tone: 'Urgent & High-Converting',
-    hook: '⚡ VIP EXCLUSIVE: Enjoy 15% OFF your luxury bouquet order with code: CODE_PLACEHOLDER',
-    body: `As a thank-you to our cherished social community, we’re unlocking 15% OFF all custom bouquet orders placed this week!
-
-🎟️ Code: CODE_PLACEHOLDER
-⏳ Offer Valid: Limited to first 30 orders
-💐 Applies to: All 6-Slide Collection Menus & Add-Ons`,
-    cta: 'Apply code CODE_PLACEHOLDER at checkout via bio link or DM us your bouquet choice!',
-    hashtags: '#floralsale #flowerdiscount #exclusiveoffer #luxuryflowers #vipdeals #bloomlovers',
-    bestSlide: 'Pair with Slide 6 (CTA)',
-  },
-];
-
-const HASHTAG_PACKS = [
-  {
-    id: 'luxury_florist',
-    title: '🌿 Luxury Florist & Botanical',
-    desc: 'High-reach tags for boutique florists and botanical art',
-    tags: '#luxuryflorist #botanicalatelier #floristry #flowerart #freshblooms #boutiqueflorist #floraldesign #gardenroses #peonymagic #flowerdelivery #botanicalstyle #bloomology #petalsandperks #flowersofinstgram #bloombatch #floristlife',
-  },
-  {
-    id: 'wedding_bridal',
-    title: '💍 Wedding & Bridal Couture',
-    desc: 'Target brides, event planners, and luxury wedding aesthetic',
-    tags: '#weddingflorist #bridalbouquet #vogueweddings #luxurywedding #floralcouture #weddingflowers #brideinspiration #chicwedding #weddingdecor #bridalblooms #ceremonyflorals #weddingmoodboard #weddingdetails',
-  },
-  {
-    id: 'instagram_growth',
-    title: '📱 Instagram Carousel & Marketing',
-    desc: 'Target carousel lovers, aesthetic feeds, and engagement boost',
-    tags: '#instagramcarousel #carouselpost #socialmediatips #contentcreator #floristsofig #smallbusinessgrowth #aestheticfeed #brandidentity #canvatemplate #carouseldesign #igmarketing #designinspiration',
-  },
-  {
-    id: 'gifting_romance',
-    title: '🎁 Gifting & Celebrations',
-    desc: 'Target gift shoppers, romantic gestures, and anniversary orders',
-    tags: '#luxurygifting #romanticgift #flowersurprise #anniversarygift #giftideasforher #custombouquets #waxsealdetails #floristlove #sentimentalgift #celebrateinstyle #handcraftedgift',
-  },
-];
-
-const REELS_VOICEOVER_SCRIPT = [
-  { slide: 1, text: '🎙️ "Stop scrolling! Here is our brand new limited-edition botanical collection menu..."' },
-  { slide: 2, text: '🎙️ "Here is how seamless ordering works in 5 simple steps..."' },
-  { slide: 3, text: '🎙️ "Check out our two signature arrangement tiers, from classic stem counts to luxury garden roses..."' },
-  { slide: 4, text: '🎙️ "Don\'t forget our artisan add-ons like wax seals, calligraphed ribbons, and gold crown pins..."' },
-  { slide: 5, text: '🎙️ "Plus, here are our 6 golden rules to make your flowers last up to 2 full weeks at home..."' },
-  { slide: 6, text: '🎙️ "Tap the link in our bio right now to claim your delivery slot before this batch sells out!"' },
-];
-
-const ALL_FLOWER_DESIGNS: FlowerDesignType[] = [
-  'luxury_bouquet',
-  'rose_peony_duo',
-  'wildflower_meadow',
-  'golden_anemone',
-  'vintage_ranunculus',
-  'minimal_eucalyptus',
-  'royal_dahlia_cascade',
-  'cherry_blossom_branch',
-  'french_lavender_field',
-  'tropical_orchid_paradise',
-  'boho_pampas_sunflower',
-  'tuscan_olive_citrus',
-  'hydrangea_cloud_cluster',
-  'gothic_crimson_rose',
-  'magnolia_grace_bloom',
-  'lotus_zen_sanctuary',
-  'poppy_scarlet_joy',
-  'peony_blush_ribbon',
-  'autumn_marigold_wreath',
-  'blue_delphinium_spire',
-  'wisteria_waterfall',
-  'sweet_pea_pastel',
-  'protea_king_exotic',
-  'camellia_blossom_crown',
-  'tulip_dutch_garden',
-  'carnation_lace_vintage',
-  'jasmine_star_garland',
-  'sunflower_sunset_burst',
-  'iris_royal_amethyst',
-  'hibiscus_coral_flame',
-  'daffodil_golden_spring',
-  'azalea_pink_cluster',
-  'forget_me_not_blue',
-  'bird_of_paradise_sun',
-  'violet_velvet_wreath',
-  'eucalyptus_cotton_pod',
-  'gardenia_ivory_silk',
-  'dahlia_peach_sorbet',
-  'aster_purple_meadow',
-  'anemone_blush_ribbon',
-  'alstroemeria_honey_spray',
-  'freesia_yellow_breeze',
-  'buttercup_golden_glow',
-  'cornflower_sapphire_crown',
-  'hellebore_winter_rose',
-  'blossom_gold_filigree',
-];
-
-const getRandomFlowerDesign = (): FlowerDesignType => {
-  const randomIndex = Math.floor(Math.random() * ALL_FLOWER_DESIGNS.length);
-  return ALL_FLOWER_DESIGNS[randomIndex];
+const SLIDE_TITLES: Record<number, string> = {
+  1: 'Cover Announcement',
+  2: 'Rose Collection Menu / Guide',
+  3: 'Personalization & Add-Ons',
+  4: 'Preorder Policies',
+  5: 'How to Order & Payments',
+  6: 'Final Call to Order',
+  7: 'Important Information',
 };
 
 export default function App() {
-  // Application States
   const [carouselData, setCarouselData] = useState<CarouselData>(DEFAULT_CAROUSEL_DATA);
   const [brandColors, setBrandColors] = useState<BrandColors>(DEFAULT_BRAND_COLORS);
   const [preferences, setPreferences] = useState<StylePreferences>(DEFAULT_STYLE_PREFERENCES);
-  const [activeSlide, setActiveSlide] = useState<number>(1);
-  const [aspectRatio, setAspectRatio] = useState<'1:1' | '4:5'>('1:1');
-  const [activeTab, setActiveTab] = useState<'templates' | 'content' | 'typography' | 'palette' | 'textures'>('templates');
-  const [viewMode, setViewMode] = useState<'editor' | 'instagram' | 'grid'>('editor');
-  
-  // Campaign Studio Search & Filter states
-  const [presetSearch, setPresetSearch] = useState<string>('');
-  const [presetFilter, setPresetFilter] = useState<string>('all');
-  const [themePackFilter, setThemePackFilter] = useState<string>('all');
+  const [brandAssets, setBrandAssets] = useState<BrandAssetsState>(() => loadBrandAssets());
+  const [activePreset, setActivePreset] = useState<CampaignPreset>(VALENTINES_PRESETS[0]);
 
-  // Export engine states
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('carousel');
+  const [activeSlide, setActiveSlide] = useState<1 | 2 | 3 | 4 | 5 | 6 | 7>(1);
+  const [aspectRatio, setAspectRatio] = useState<SlideAspectRatio>('4:5');
+  const [sidebarTab, setSidebarTab] = useState<CarouselSidebarTab>('templates');
+  const [assetTab, setAssetTab] = useState<AssetBrowserTab>('photography');
+  const [viewMode, setViewMode] = useState<StageViewMode>('editor');
+  const [mobileFramePreview, setMobileFramePreview] = useState<boolean>(false);
+  const [showCompanionDrawer, setShowCompanionDrawer] = useState<boolean>(false);
+
+  const [selectedCategory, setSelectedCategory] = useState<string>('birthday_special');
+  const [presetSearch, setPresetSearch] = useState<string>('');
+
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportSlideId, setExportSlideId] = useState<number>(1);
   const [exportProgress, setExportProgress] = useState<string>('');
-  const [showExportModal, setShowExportModal] = useState<boolean>(false);
-
-  // Feedback notifications
   const [notification, setNotification] = useState<string | null>(null);
+  const [showTextureModal, setShowTextureModal] = useState<boolean>(false);
+  const [showCollectionModal, setShowCollectionModal] = useState<boolean>(false);
 
-  // Social Media Companion Suite States
-  const [companionTab, setCompanionTab] = useState<'captions' | 'hashtags' | 'reels' | 'timing' | 'alttext' | 'planner'>('captions');
-  const [selectedCaptionCategory, setSelectedCaptionCategory] = useState<string>('all');
-  const [captionSearchQuery, setCaptionSearchQuery] = useState<string>('');
-  const [customDiscountCode, setCustomDiscountCode] = useState<string>('ATELIER15');
+  const handleSelectTexture = (textureId: string, opacity: number) => {
+    setPreferences((prev) => ({
+      ...prev,
+      activeTextureId: textureId === 'none' ? undefined : textureId,
+      textureOpacity: opacity,
+    }));
+    triggerNotification(textureId === 'none' ? 'Removed texture' : 'Applied texture preset');
+  };
 
-  // Pro Companion States
-  const [selectedPlatform, setSelectedPlatform] = useState<'instagram' | 'linkedin' | 'pinterest' | 'tiktok' | 'threads' | 'twitter'>('instagram');
-  const [selectedTone, setSelectedTone] = useState<'editorial' | 'aspirational' | 'educational' | 'casual' | 'sales'>('editorial');
-  const [selectedCtaPreset, setSelectedCtaPreset] = useState<string>('📲 Click the link in our bio to claim your delivery slot!');
-  const [checklist, setChecklist] = useState<Record<string, boolean>>({
-    aspect: true,
-    alttext: false,
-    hashtags: false,
-    audio: false,
-    cta: false,
-    location: false,
-  });
+  const handleApplyCampaignCollection = (col: CampaignCollection) => {
+    const updatedPhotos: Record<number, PhotoPlacement> = { ...preferences.slidePhotos };
+    col.photos.forEach((photoId, idx) => {
+      const slideNum = (idx + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      updatedPhotos[slideNum] = {
+        photoId,
+        scale: 1,
+        posX: 50,
+        posY: 50,
+      };
+    });
+    const updatedIlls = { ...preferences.slideIllustrations };
+    for (let i = 1; i <= 7; i++) {
+      updatedIlls[i] = {
+        ...(updatedIlls[i] || { mode: 'photo_plus_illustration', scale: 1, posX: 50, posY: 50, opacity: 80, tone: 'crimson' }),
+        illustrationId: col.illustrationId,
+      };
+    }
+    setPreferences((prev) => ({
+      ...prev,
+      slidePhotos: updatedPhotos,
+      slideIllustrations: updatedIlls,
+    }));
+    triggerNotification(`Applied collection: ${col.name}`);
+  };
+
+  const handleApplyArtDirection = (preset: ArtDirectionPreset) => {
+    const theme = BRAND_THEMES.find((t) => t.id === preset.themeId) || BRAND_THEMES[0];
+    setBrandColors(theme.colors);
+    const typo = resolveTypographyPreset(preset.typographyId);
+    const col = CAMPAIGN_COLLECTIONS.find((c) => c.id === preset.collectionId) || CAMPAIGN_COLLECTIONS[0];
+    
+    const updatedPhotos: Record<number, PhotoPlacement> = {};
+    col.photos.forEach((photoId, idx) => {
+      const slideNum = (idx + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      updatedPhotos[slideNum] = {
+        photoId,
+        scale: 1,
+        posX: 50,
+        posY: 50,
+      };
+    });
+    const updatedIlls: Record<number, IllustrationPlacement> = {};
+    for (let i = 1; i <= 7; i++) {
+      updatedIlls[i] = {
+        illustrationId: col.illustrationId,
+        mode: 'photo_plus_illustration',
+        scale: 1,
+        posX: 50,
+        posY: 50,
+        opacity: 85,
+        tone: 'crimson',
+      };
+    }
+
+    setPreferences((prev) => ({
+      ...prev,
+      themeId: preset.themeId,
+      typographyPresetId: typo.id,
+      serifFont: typo.serifFont,
+      sansFont: typo.sansFont,
+      scriptFont: typo.scriptFont,
+      headingWeight: typo.headingWeight,
+      bodyWeight: typo.bodyWeight,
+      headingItalic: Boolean(typo.headingItalic),
+      headingUppercase: Boolean(typo.headingUppercase),
+      activeTextureId: preset.textureId,
+      textureOpacity: 50,
+      slidePhotos: updatedPhotos,
+      slideIllustrations: updatedIlls,
+    }));
+    triggerNotification(`Applied Art Direction: ${preset.name}`);
+  };
+
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const customPhotoInputRef = useRef<HTMLInputElement>(null);
+
+  const slideCount = carouselData.isValentinesCampaign ? 7 : 6;
+  const slideIndices = Array.from(
+    { length: slideCount },
+    (_, i) => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7
+  );
 
   const triggerNotification = (msg: string) => {
     setNotification(msg);
-    setTimeout(() => setNotification(null), 3000);
+    setTimeout(() => setNotification(null), 3200);
   };
 
-  // Helper to randomize flower centerpiece
-  const handleRandomizeFlowerDesign = () => {
-    const randomFlower = getRandomFlowerDesign();
-    setPreferences((prev) => ({ ...prev, flowerDesign: randomFlower }));
-    triggerNotification(`Randomized Flower Centerpiece!`);
-  };
-
-  // Helper to apply Campaign Presets with automatic random flower selection
-  const applyCampaignPreset = (preset: CampaignPreset) => {
-    setCarouselData(preset.data);
-    const randomFlower = getRandomFlowerDesign();
-    setPreferences((prev) => ({
-      ...prev,
-      flowerDesign: randomFlower,
-    }));
-    if (preset.themeId) {
-      const theme = TEMPLATE_THEMES.find((t) => t.id === preset.themeId);
-      if (theme) applyTemplateTheme(theme, randomFlower);
-    }
-    if (preset.typographyPresetId) {
-      const topo = TYPOGRAPHY_PRESETS.find((t) => t.id === preset.typographyPresetId);
-      if (topo) applyTypographyPreset(topo);
-    }
-    triggerNotification(`Loaded "${preset.name}" Campaign with fresh random flower!`);
-  };
-
-  // Helper to apply Template Themes with automatic random flower selection
-  const applyTemplateTheme = (theme: TemplateTheme, flowerOverride?: FlowerDesignType) => {
+  const applyTemplateTheme = (theme: TemplateTheme) => {
     setBrandColors(theme.colors);
-    const randomFlower = flowerOverride || getRandomFlowerDesign();
+    const matchedTypo = resolveTypographyPreset(theme.typographyId);
     setPreferences((prev) => ({
       ...prev,
       themeId: theme.id,
-      flowerDesign: randomFlower,
-      paperOpacity: theme.preferences?.paperOpacity ?? prev.paperOpacity,
-      watercolorOpacity: theme.preferences?.watercolorOpacity ?? prev.watercolorOpacity,
-      goldFlecksDensity: theme.preferences?.goldFlecksDensity ?? prev.goldFlecksDensity,
-      shadowOpacity: theme.preferences?.shadowOpacity ?? prev.shadowOpacity,
-      borderWidth: theme.preferences?.borderWidth ?? prev.borderWidth,
-      showDeckledEdge: theme.preferences?.showDeckledEdge ?? prev.showDeckledEdge,
+      typographyPresetId: matchedTypo.id,
+      serifFont: matchedTypo.serifFont,
+      sansFont: matchedTypo.sansFont,
+      scriptFont: matchedTypo.scriptFont,
+      headingWeight: matchedTypo.headingWeight,
+      bodyWeight: matchedTypo.bodyWeight,
+      headingItalic: Boolean(matchedTypo.headingItalic),
+      headingUppercase: Boolean(matchedTypo.headingUppercase),
+      letterSpacingEm: matchedTypo.letterSpacingEm ?? 0.01,
+      lineHeight: matchedTypo.lineHeight ?? 1.0,
     }));
-    triggerNotification(`Applied "${theme.name}" Theme + Random Flower Centerpiece!`);
+    triggerNotification(`Applied ${theme.name} theme`);
   };
 
-  // Helper to apply Typography Presets
   const applyTypographyPreset = (preset: TypographyPreset) => {
     setPreferences((prev) => ({
       ...prev,
       typographyPresetId: preset.id,
-      scriptFont: preset.scriptFont,
       serifFont: preset.serifFont,
       sansFont: preset.sansFont,
+      scriptFont: preset.scriptFont,
+      headingWeight: preset.headingWeight,
+      bodyWeight: preset.bodyWeight,
+      headingItalic: Boolean(preset.headingItalic),
+      headingUppercase: Boolean(preset.headingUppercase),
+      letterSpacingEm: preset.letterSpacingEm ?? 0.01,
+      lineHeight: preset.lineHeight ?? 1.0,
     }));
-    triggerNotification(`Applied "${preset.name}" Typography`);
+    triggerNotification(`Applied ${preset.name} pairing`);
   };
 
-  // Reset function to return to brand default guidelines
-  const handleResetToGuidelines = () => {
-    setCarouselData(DEFAULT_CAROUSEL_DATA);
-    setBrandColors(DEFAULT_BRAND_COLORS);
-    setPreferences(DEFAULT_STYLE_PREFERENCES);
-    triggerNotification("Reset to default atelier guidelines");
-  };
+  const applyCampaignPreset = (preset: CampaignPreset) => {
+    setActivePreset(preset);
+    setCarouselData(preset.data);
+    const theme = BRAND_THEMES.find((t) => t.id === preset.themeId) || BRAND_THEMES[0];
+    setBrandColors(theme.colors);
+    const typo = resolveTypographyPreset(preset.typographyId);
 
-  // Advanced High Resolution Exporter using html-to-image (JPEG focus)
-  const executeHighResDownload = async (slideId: number, format: 'jpeg' | 'svg' = 'jpeg') => {
-    setExportSlideId(slideId);
-    setIsExporting(true);
-    setExportProgress('Preparing high-res vector canvas...');
-    
-    // Give state a tick to mount and render the hidden high-res node
-    setTimeout(async () => {
-      try {
-        const targetNode = document.getElementById('high-res-capture-node');
-        if (!targetNode) {
-          throw new Error('High-resolution rendering target not found');
-        }
-
-        setExportProgress('Rendering 3000x3000px pixel-crisp JPEG...');
-        
-        // Wait for web fonts and assets to render cleanly
-        await new Promise((resolve) => setTimeout(resolve, 600));
-
-        // Setup capture dimensions (Strictly 3000x3000px for 1:1, or proportional 2400x3000px for 4:5 portrait)
-        const targetWidth = aspectRatio === '1:1' ? 3000 : 2400;
-        const targetHeight = 3000;
-
-        const options = {
-          width: targetWidth,
-          height: targetHeight,
-          style: {
-            transform: 'scale(1)',
-            transformOrigin: 'top left',
-            width: `${targetWidth}px`,
-            height: `${targetHeight}px`,
-            borderRadius: '0px',
-            boxShadow: 'none',
-          },
-          quality: 0.98,
-          pixelRatio: 1,
+    setPreferences((prev) => {
+      const updatedPhotos: Record<number, PhotoPlacement> = { ...prev.slidePhotos };
+      for (let i = 1; i <= 7; i++) {
+        const mappedId =
+          preset.slidePhotos?.[i as 1 | 2 | 3 | 4 | 5 | 6 | 7] || preset.defaultPhotoId;
+        updatedPhotos[i] = {
+          photoId: mappedId,
+          scale: 1,
+          posX: 50,
+          posY: 50,
         };
-
-        let dataUrl = '';
-        if (format === 'jpeg') {
-          dataUrl = await toJpeg(targetNode, options);
-        } else {
-          dataUrl = await toSvg(targetNode, options);
-        }
-
-        const link = document.createElement('a');
-        const fileExt = format === 'jpeg' ? 'jpg' : format;
-        link.download = `gv_floral_carousel_slide_${slideId}_${aspectRatio.replace(':', '_')}.${fileExt}`;
-        link.href = dataUrl;
-        link.click();
-
-        triggerNotification(`Slide ${slideId} exported as JPEG (${targetWidth}x3000px)!`);
-      } catch (err: any) {
-        console.error('High-res export failed', err);
-        triggerNotification(`Export error: ${err?.message || 'Unknown failure'}`);
-      } finally {
-        setIsExporting(false);
-        setExportProgress('');
       }
-    }, 400);
+      return {
+        ...prev,
+        themeId: preset.themeId,
+        layoutArchetype: preset.layoutArchetype,
+        typographyPresetId: typo.id,
+        serifFont: typo.serifFont,
+        sansFont: typo.sansFont,
+        scriptFont: typo.scriptFont,
+        headingWeight: typo.headingWeight,
+        bodyWeight: typo.bodyWeight,
+        headingItalic: Boolean(typo.headingItalic),
+        headingUppercase: Boolean(typo.headingUppercase),
+        letterSpacingEm: typo.letterSpacingEm ?? 0.01,
+        lineHeight: typo.lineHeight ?? 1.0,
+        slidePhotos: updatedPhotos,
+      };
+    });
+    setActiveSlide(1);
+    triggerNotification(`Loaded "${preset.name}"`);
   };
 
-  const handleExportAllSlides = async () => {
-    setShowExportModal(true);
-    try {
-      for (let i = 1; i <= 6; i++) {
-        setExportProgress(`Exporting slide ${i} of 6 as high-res JPEG...`);
-        setExportSlideId(i);
-        setIsExporting(true);
-        await new Promise((r) => setTimeout(r, 800)); // wait for redraw
-        
-        const targetNode = document.getElementById('high-res-capture-node');
-        if (targetNode) {
-          const targetWidth = aspectRatio === '1:1' ? 3000 : 2400;
-          const targetHeight = 3000;
-          const options = {
-            width: targetWidth,
-            height: targetHeight,
-            style: {
-              width: `${targetWidth}px`,
-              height: `${targetHeight}px`,
-              borderRadius: '0px',
-              boxShadow: 'none',
-            },
-            quality: 0.98,
-            pixelRatio: 1,
-          };
-          const dataUrl = await toJpeg(targetNode, options);
-          const link = document.createElement('a');
-          link.download = `gv_floral_carousel_slide_${i}_${aspectRatio.replace(':', '_')}.jpg`;
-          link.href = dataUrl;
-          link.click();
-        }
+  const handleResetToDefaults = () => {
+    applyCampaignPreset(VALENTINES_PRESETS[0]);
+    setAspectRatio('4:5');
+    triggerNotification("Restored Valentine's Day 2027 Studio Defaults");
+  };
+
+  const handleUploadMasterLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      if (typeof reader.result === 'string') {
+        const transparentDataUrl = await processTransparentLogo(reader.result);
+        const next: BrandAssetsState = {
+          masterLogoUrl: transparentDataUrl,
+          logoFileName: file.name,
+          isDefaultLogo: false,
+        };
+        setBrandAssets(next);
+        saveBrandAssets(next);
+        triggerNotification(`Updated & processed transparent master logo (${file.name})`);
       }
-      triggerNotification("All 6 slides exported as high-resolution JPEGs!");
-    } catch (err) {
-      console.error(err);
-      triggerNotification("Error batch exporting slides");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleRestoreOfficialLogo = () => {
+    setBrandAssets(DEFAULT_BRAND_ASSETS);
+    saveBrandAssets(DEFAULT_BRAND_ASSETS);
+    triggerNotification('Restored official Grace & Vine PNG logo');
+  };
+
+  const handleClearLogoAsset = () => {
+    const cleared: BrandAssetsState = {
+      masterLogoUrl: null,
+      logoFileName: '',
+      isDefaultLogo: false,
+    };
+    setBrandAssets(cleared);
+    saveBrandAssets(cleared);
+    triggerNotification('Cleared master logo — upload prompt active on slides');
+  };
+
+  const updateCurrentSlidePhoto = (patch: Partial<PhotoPlacement>) => {
+    setPreferences((prev) => {
+      const existing = prev.slidePhotos[activeSlide] || {
+        photoId: 'roses_crimson_velvet',
+        scale: 1,
+        posX: 50,
+        posY: 50,
+      };
+      return {
+        ...prev,
+        slidePhotos: {
+          ...prev.slidePhotos,
+          [activeSlide]: { ...existing, ...patch },
+        },
+      };
+    });
+  };
+
+  const updateCurrentSlideIllustration = (patch: Partial<IllustrationPlacement>) => {
+    setPreferences((prev) => {
+      const existing = prev.slideIllustrations?.[activeSlide] || {
+        illustrationId: 'none',
+        mode: 'photo_plus_illustration',
+        scale: 0.9,
+        posX: 84,
+        posY: 78,
+        opacity: 75,
+        tone: 'crimson',
+      };
+      return {
+        ...prev,
+        slideIllustrations: {
+          ...prev.slideIllustrations,
+          [activeSlide]: { ...existing, ...patch },
+        },
+      };
+    });
+  };
+
+  const handleUploadSlidePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateCurrentSlidePhoto({
+          photoId: 'custom',
+          customDataUrl: reader.result,
+          scale: 1,
+          posX: 50,
+          posY: 50,
+        });
+        triggerNotification(`Applied custom photograph to Slide ${activeSlide}`);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const getExportDimensions = () => {
+    if (aspectRatio === '9:16') return { width: 2160, height: 3840 };
+    if (aspectRatio === '1:1') return { width: 2400, height: 2400 };
+    return { width: 2160, height: 2700 };
+  };
+
+  const captureSlidePng = async (slideNum: number): Promise<string> => {
+    setExportSlideId(slideNum);
+    setIsExporting(true);
+    await document.fonts.ready;
+    await new Promise((r) => setTimeout(r, 480));
+    const targetNode = document.getElementById('high-res-capture-node');
+    if (!targetNode) throw new Error('High-resolution capture canvas unavailable');
+
+    const { width, height } = getExportDimensions();
+    return toPng(targetNode, {
+      width,
+      height,
+      pixelRatio: 1,
+      style: {
+        transform: 'scale(1)',
+        transformOrigin: 'top left',
+        width: `${width}px`,
+        height: `${height}px`,
+        borderRadius: '0px',
+        boxShadow: 'none',
+      },
+    });
+  };
+
+  const handleExportSinglePng = async (slideNum: number) => {
+    try {
+      setExportProgress(`Rendering Slide ${slideNum} high-res PNG...`);
+      const dataUrl = await captureSlidePng(slideNum);
+      const link = document.createElement('a');
+      link.download = `grace_and_vine_slide_${slideNum}_${aspectRatio.replace(':', 'x')}.png`;
+      link.href = dataUrl;
+      link.click();
+      triggerNotification(`Exported Slide ${slideNum} PNG`);
+    } catch (err: any) {
+      triggerNotification(`PNG export error: ${err?.message || 'Failed'}`);
     } finally {
       setIsExporting(false);
       setExportProgress('');
-      setShowExportModal(false);
     }
   };
 
-  // Font display names helper
-  const fontNames: Record<string, string> = {
-    greatvibes: 'Great Vibes',
-    allura: 'Allura Script',
-    pinyon: 'Pinyon Script',
-    alex: 'Alex Brush',
-    tangerine: 'Tangerine',
-    parisienne: 'Parisienne',
-    italianno: 'Italianno',
-    sacramento: 'Sacramento',
-    whisper: 'Whisper',
-    playfair: 'Playfair Display',
-    cormorant: 'Cormorant Garamond',
-    cinzel: 'Cinzel Decorative',
-    prata: 'Prata',
-    bodoni: 'Bodoni Moda',
-    marcellus: 'Marcellus',
-    lora: 'Lora Serif',
-    dmsans: 'DM Sans',
-    poppins: 'Poppins',
-    montserrat: 'Montserrat',
-    tenor: 'Tenor Sans',
-    jakarta: 'Plus Jakarta Sans',
+  const handleExportAllPngs = async () => {
+    try {
+      for (let i = 1; i <= slideCount; i++) {
+        setExportProgress(`Exporting Slide ${i} of ${slideCount} (PNG)...`);
+        const dataUrl = await captureSlidePng(i);
+        const link = document.createElement('a');
+        link.download = `grace_and_vine_slide_${i}_${aspectRatio.replace(':', 'x')}.png`;
+        link.href = dataUrl;
+        link.click();
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      triggerNotification(`Exported all ${slideCount} high-resolution PNG slides`);
+    } catch (err: any) {
+      triggerNotification(`Batch PNG error: ${err?.message || 'Failed'}`);
+    } finally {
+      setIsExporting(false);
+      setExportProgress('');
+    }
   };
 
+  const handleExportPdf = async () => {
+    try {
+      const { width, height } = getExportDimensions();
+      const orientation = width > height ? 'landscape' : 'portrait';
+      const pdf = new jsPDF({
+        orientation,
+        unit: 'px',
+        format: [width, height],
+        compress: true,
+      });
+
+      for (let i = 1; i <= slideCount; i++) {
+        setExportProgress(`Building PDF Lookbook: Slide ${i} of ${slideCount}...`);
+        const dataUrl = await captureSlidePng(i);
+        if (i > 1) pdf.addPage([width, height], orientation);
+        pdf.addImage(dataUrl, 'PNG', 0, 0, width, height, undefined, 'FAST');
+      }
+
+      const filename = carouselData.isValentinesCampaign
+        ? `Grace_and_Vine_Valentines_Preorder_2027_${aspectRatio.replace(':', 'x')}.pdf`
+        : `Grace_and_Vine_Carousel_${aspectRatio.replace(':', 'x')}.pdf`;
+
+      pdf.save(filename);
+      triggerNotification(`Exported ${slideCount}-page PDF Lookbook`);
+    } catch (err: any) {
+      triggerNotification(`PDF export error: ${err?.message || 'Failed'}`);
+    } finally {
+      setIsExporting(false);
+      setExportProgress('');
+    }
+  };
+
+  const handleUpdateAllFooters = (nextHandle: string) => {
+    setCarouselData((prev) => ({
+      ...prev,
+      slide1: { ...prev.slide1, footer: nextHandle },
+      slide2: { ...prev.slide2, footer: nextHandle },
+      slide3: { ...prev.slide3, footer: nextHandle },
+      slide4: { ...prev.slide4, footer: nextHandle },
+      slide5: { ...prev.slide5, footer: nextHandle },
+      slide6: { ...prev.slide6, footer: nextHandle },
+      slide7: { ...prev.slide7, footer: nextHandle },
+    }));
+  };
+
+  const categoryTemplates = getTemplatesByCategory(selectedCategory as any).filter((t) => {
+    if (!presetSearch.trim()) return true;
+    const q = presetSearch.toLowerCase();
+    return t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
+  });
+
+  const activePhotoPlacement = preferences.slidePhotos[activeSlide] || {
+    photoId: 'roses_crimson_velvet',
+    scale: 1,
+    posX: 50,
+    posY: 50,
+  };
+
+  const activeIllustrationPlacement = preferences.slideIllustrations?.[activeSlide] || {
+    illustrationId: 'none',
+    mode: 'photo_plus_illustration',
+    scale: 0.9,
+    posX: 84,
+    posY: 78,
+    opacity: 75,
+    tone: 'crimson',
+  };
+
+  const stageAspectClass =
+    aspectRatio === '9:16'
+      ? 'aspect-[9/16] max-w-[360px]'
+      : aspectRatio === '1:1'
+      ? 'aspect-square max-w-[500px]'
+      : 'aspect-[4/5] max-w-[440px]';
+
+  const headingFontMeta =
+    STUDIO_FONT_FAMILIES.find((f) => f.id === preferences.serifFont) ||
+    STUDIO_FONT_FAMILIES[0];
+
   return (
-    <div className="min-h-screen bg-[#F3ECE0] text-brand-softblack font-sans flex flex-col antialiased selection:bg-brand-rose selection:text-white" id="main-studio-root">
-      
-      {/* 1. Global Exquisite Header Banner */}
-      <header className="border-b bg-white/90 backdrop-blur-md px-6 py-3 flex flex-col md:flex-row justify-between items-center gap-4 z-40 sticky top-0" id="header-bar">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-full bg-[#8B5E57] text-[#FFFDF8] flex items-center justify-center shadow-md">
-            <Compass className="w-5 h-5" />
+    <div
+      className="min-h-screen bg-[#FAF6F0] text-[#361318] font-sans flex flex-col antialiased selection:bg-[#C46D53] selection:text-white"
+      id="main-studio-root"
+    >
+      {/* Hidden File Inputs */}
+      <input
+        ref={logoInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="hidden"
+        onChange={handleUploadMasterLogo}
+      />
+      <input
+        ref={customPhotoInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={handleUploadSlidePhoto}
+      />
+
+      {/* 3-Zone Studio Top Bar */}
+      <header className="border-b border-[#D9C2B6] bg-[#FAF6F0]/95 backdrop-blur-md px-4 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+        {/* Zone 1: Brand Emblem & Title */}
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="w-9 h-9 rounded-sm bg-white border border-[#D9C2B6] flex items-center justify-center p-1 overflow-hidden shrink-0">
+            {brandAssets.masterLogoUrl ? (
+              <img
+                src={brandAssets.masterLogoUrl}
+                alt={BRAND_INFO.name}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <GvMonogram colors={brandColors} sizeCqw={8} className="w-7 h-7" />
+            )}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-serif italic font-medium tracking-wide text-brand-cocoa text-xl">GV Floral</span>
-              <span className="text-xs py-0.5 px-2 rounded-full font-semibold uppercase tracking-widest bg-brand-blush/30 text-brand-cocoa flex items-center gap-1">
-                <Crown className="w-3 h-3 text-amber-600" /> Full Content Studio
-              </span>
-            </div>
-            <p className="text-xs text-gray-500 font-medium">6-Slide Carousel Studio • 20 Typography Presets • 5 Style Recipes • 46 Flower Centerpieces • 175 Campaign Presets</p>
+            <h1 className="font-serif font-semibold text-[#5D1F28] text-lg leading-none whitespace-nowrap">
+              {BRAND_INFO.name}
+            </h1>
+            <p className="text-[11px] text-[#6D4548] mt-0.5 whitespace-nowrap">
+              Creative Floral Atelier
+            </p>
           </div>
         </div>
 
-        {/* Studio Presets / Meta Actions */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Reset Button */}
+        {/* Zone 2: Studio Workspace Navigation */}
+        <nav
+          aria-label="Studio Workspaces"
+          className="flex items-center bg-[#F4EDE3] rounded-md p-0.5 border border-[#D9C2B6] overflow-x-auto max-w-full"
+        >
+          {(
+            [
+              { id: 'carousel', label: 'Carousel Studio', icon: Wand2 },
+              { id: 'covers', label: 'Cover Studio (20)', icon: Layout },
+              { id: 'assets_type', label: 'Assets & Type', icon: Type },
+              { id: 'motion', label: '40s Motion Video', icon: Film },
+            ] as { id: WorkspaceMode; label: string; icon: React.ComponentType<any> }[]
+          ).map((navItem) => {
+            const Icon = navItem.icon;
+            const active = workspaceMode === navItem.id;
+            return (
+              <button
+                key={navItem.id}
+                type="button"
+                onClick={() => {
+                  setWorkspaceMode(navItem.id);
+                  if (navItem.id === 'covers') setActiveSlide(1);
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                  active
+                    ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                    : 'text-[#6D4548] hover:text-[#5D1F28]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{navItem.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Format, Companion 2.0 Drawer & Primary Export */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {workspaceMode !== 'motion' && (
+            <>
+              <div className="flex items-center bg-[#F4EDE3] rounded p-0.5 border border-[#D9C2B6]">
+                {(
+                  [
+                    { id: '4:5', label: '4:5' },
+                    { id: '9:16', label: '9:16' },
+                    { id: '1:1', label: '1:1' },
+                  ] as { id: SlideAspectRatio; label: string }[]
+                ).map((fmt) => (
+                  <button
+                    key={fmt.id}
+                    type="button"
+                    onClick={() => {
+                      setAspectRatio(fmt.id);
+                      triggerNotification(`Switched format to ${fmt.label}`);
+                    }}
+                    className={`px-2 py-1 text-xs font-semibold rounded whitespace-nowrap cursor-pointer ${
+                      aspectRatio === fmt.id
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'text-[#6D4548] hover:text-[#5D1F28]'
+                    }`}
+                  >
+                    {fmt.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowTextureModal(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#F4EDE3] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#B8965A]" />
+                Textures
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCollectionModal(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#F4EDE3] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Wand2 className="w-3.5 h-3.5 text-[#C46D53]" />
+                Art Direction
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCompanionDrawer(!showCompanionDrawer)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                  showCompanionDrawer
+                    ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                    : 'bg-white text-[#5D1F28] border-[#D9C2B6]'
+                }`}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Social 2.0
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportAllPngs}
+                disabled={isExporting}
+                className="flex items-center gap-1.5 bg-white border border-[#5D1F28] text-[#5D1F28] px-2.5 py-1.5 rounded text-xs font-semibold hover:bg-[#F4EDE3] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                PNGs ({slideCount})
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={isExporting}
+                className="flex items-center gap-1.5 bg-[#5D1F28] text-[#FAF6F0] px-3 py-1.5 rounded text-xs font-semibold hover:bg-[#48151E] whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                Export PDF
+              </button>
+            </>
+          )}
+
           <button
-            onClick={handleResetToGuidelines}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-blush text-brand-cocoa font-medium text-xs hover:bg-brand-cream transition-all duration-200"
-            title="Reset text & colors back to default guidelines"
-            id="btn-reset"
+            type="button"
+            onClick={handleResetToDefaults}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-medium hover:bg-[#F4EDE3] whitespace-nowrap shrink-0 cursor-pointer"
+            title="Restore Valentine's 2027 Defaults"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Defaults
-          </button>
-
-          {/* Aspect Ratio Selector */}
-          <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border" id="aspect-ratio-toggle">
-            <button
-              onClick={() => { setAspectRatio('1:1'); triggerNotification("Switched to Square (3000x3000px)") }}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-all duration-200 ${
-                aspectRatio === '1:1' ? 'bg-white shadow-xs text-brand-cocoa' : 'text-gray-500'
-              }`}
-            >
-              Square 1:1
-            </button>
-            <button
-              onClick={() => { setAspectRatio('4:5'); triggerNotification("Switched to Portrait (2400x3000px)") }}
-              className={`px-3 py-1 text-xs font-semibold rounded-md transition-all duration-200 ${
-                aspectRatio === '4:5' ? 'bg-white shadow-xs text-brand-cocoa' : 'text-gray-500'
-              }`}
-            >
-              Portrait 4:5
-            </button>
-          </div>
-
-          {/* View Modes */}
-          <div className="flex items-center bg-gray-100 rounded-lg p-0.5 border" id="view-mode-toggle">
-            <button
-              onClick={() => setViewMode('editor')}
-              className={`p-1.5 rounded-md transition-all ${
-                viewMode === 'editor' ? 'bg-white shadow-xs text-brand-cocoa' : 'text-gray-500'
-              }`}
-              title="Studio Workspace Canvas"
-            >
-              <Layers className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('instagram')}
-              className={`p-1.5 rounded-md transition-all ${
-                viewMode === 'instagram' ? 'bg-white shadow-xs text-brand-cocoa' : 'text-gray-500'
-              }`}
-              title="Instagram Live Feed Preview"
-            >
-              <Instagram className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-all ${
-                viewMode === 'grid' ? 'bg-white shadow-xs text-brand-cocoa' : 'text-gray-500'
-              }`}
-              title="All 6 Slides Grid Overview"
-            >
-              <Grid className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* High-Resolution Exporter Trigger (JPEG) */}
-          <button
-            onClick={handleExportAllSlides}
-            className="flex items-center gap-2 bg-gradient-to-r from-brand-cocoa to-brand-terracotta text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-md hover:opacity-90 transition-all cursor-pointer"
-            id="btn-export-all"
-          >
-            <Download className="w-4 h-4" />
-            Export Carousel (JPEG 3000px)
+            Reset
           </button>
         </div>
       </header>
 
-      {/* Main Studio Body Container */}
-      <div className="flex-grow flex flex-col lg:flex-row relative" id="studio-body">
-
-        {/* A. Left Sidebar: Studio Creative Control Panel */}
-        <aside className="w-full lg:w-[440px] bg-white border-r border-gray-200 flex flex-col shrink-0 overflow-y-auto max-h-[calc(100vh-70px)]" id="left-sidebar">
-          {/* Tab Selection Navigation */}
-          <div className="flex border-b text-xs font-medium sticky top-0 bg-white z-20 shadow-xs">
-            <button
-              onClick={() => setActiveTab('templates')}
-              className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                activeTab === 'templates' ? 'border-brand-cocoa text-brand-cocoa font-bold bg-brand-cream/20' : 'border-transparent text-gray-500 hover:text-brand-cocoa'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1">
-                <Wand2 className="w-4 h-4" />
-                <span>Templates</span>
-              </div>
-            </button>
-            <button
-              onClick={() => setActiveTab('content')}
-              className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                activeTab === 'content' ? 'border-brand-cocoa text-brand-cocoa font-bold bg-brand-cream/20' : 'border-transparent text-gray-500 hover:text-brand-cocoa'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1">
-                <FileText className="w-4 h-4" />
-                <span>Content</span>
-              </div>
-            </button>
-            <button
-              onClick={() => setActiveTab('typography')}
-              className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                activeTab === 'typography' ? 'border-brand-cocoa text-brand-cocoa font-bold bg-brand-cream/20' : 'border-transparent text-gray-500 hover:text-brand-cocoa'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1">
-                <Type className="w-4 h-4" />
-                <span>Typography</span>
-              </div>
-            </button>
-            <button
-              onClick={() => setActiveTab('palette')}
-              className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                activeTab === 'palette' ? 'border-brand-cocoa text-brand-cocoa font-bold bg-brand-cream/20' : 'border-transparent text-gray-500 hover:text-brand-cocoa'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1">
-                <Palette className="w-4 h-4" />
-                <span>Palette</span>
-              </div>
-            </button>
-            <button
-              onClick={() => setActiveTab('textures')}
-              className={`flex-1 py-3 text-center border-b-2 transition-all ${
-                activeTab === 'textures' ? 'border-brand-cocoa text-brand-cocoa font-bold bg-brand-cream/20' : 'border-transparent text-gray-500 hover:text-brand-cocoa'
-              }`}
-            >
-              <div className="flex flex-col items-center gap-1">
-                <Settings className="w-4 h-4" />
-                <span>Atelier</span>
-              </div>
-            </button>
-          </div>
-
-          {/* Tab Content Container */}
-          <div className="p-6 flex-grow flex flex-col gap-6" id="sidebar-controls">
-
-            {/* TAB 1: CAMPAIGN PRESETS & 10 TEMPLATE THEMES */}
-            {activeTab === 'templates' && (
-              <div className="flex flex-col gap-6">
-                
-                {/* 1. Campaign Presets Studio */}
-                <div className="flex flex-col gap-3">
-                  <div className="border-b pb-2 flex justify-between items-center">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-serif italic font-medium text-brand-cocoa text-lg">Campaign Preset Studio</span>
-                        <span className="text-[10px] bg-brand-terracotta text-white px-2.5 py-0.5 rounded-full font-bold">{CAMPAIGN_PRESETS.length} Campaigns</span>
-                      </div>
-                      <p className="text-xs text-gray-500">Dedicated 35-campaign content packs for each of the 5 visual template themes</p>
-                    </div>
-                    <BookOpen className="w-4 h-4 text-brand-cocoa opacity-60" />
-                  </div>
-
-                  {/* Template Theme Content Pack Filter Bar */}
-                  <div className="flex flex-col gap-1.5 bg-brand-cream/30 p-2.5 rounded-xl border border-brand-blush/40">
-                    <span className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider flex items-center justify-between">
-                      <span>📦 Filter Content Pack by Template Theme:</span>
-                      <span className="text-brand-terracotta font-mono font-bold">35 Per Pack</span>
-                    </span>
-                    <div className="grid grid-cols-3 gap-1 text-[10px]">
-                      {[
-                        { id: 'all', label: `✨ All Packs (${CAMPAIGN_PRESETS.length})` },
-                        { id: 'pressed_rose', label: `🌸 Pressed Rose (35)` },
-                        { id: 'sage_minimalist', label: `🌿 Sage Leaf (35)` },
-                        { id: 'terracotta_leaf', label: `🍁 Terracotta (35)` },
-                        { id: 'charcoal_ink', label: `🖤 Charcoal Ink (35)` },
-                        { id: 'velvet_berry', label: `👑 Velvet Berry (35)` },
-                      ].map((tp) => (
-                        <button
-                          key={tp.id}
-                          onClick={() => setThemePackFilter(tp.id)}
-                          className={`py-1 px-1.5 rounded-lg font-medium transition-all text-center cursor-pointer ${
-                            themePackFilter === tp.id
-                              ? 'bg-brand-cocoa text-white font-bold shadow-xs'
-                              : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
-                          }`}
-                        >
-                          {tp.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Search Bar */}
-                  <div className="relative">
-                    <input
-                      type="text"
-                      placeholder={`Search ${CAMPAIGN_PRESETS.length} campaign presets across all templates...`}
-                      className="w-full px-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-brand-cocoa focus:border-brand-cocoa bg-gray-50"
-                      value={presetSearch}
-                      onChange={(e) => setPresetSearch(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Category Filter Badges with Exact Live Counts */}
-                  <div className="flex flex-wrap gap-1 text-[11px]">
-                    {[
-                      { id: 'all', label: `All Topics (${CAMPAIGN_PRESETS.filter(p => themePackFilter === 'all' || p.themeId === themePackFilter).length})` },
-                      { id: 'Birthday Special', label: `Birthday 🎉 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Birthday Special').length})` },
-                      { id: 'Romantic Date', label: `Romantic 💕 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Romantic Date').length})` },
-                      { id: 'Wedding & Atelier', label: `Wedding 💍 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Wedding & Atelier').length})` },
-                      { id: 'Weekly Quote', label: `Quotes ✨ (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Weekly Quote').length})` },
-                      { id: 'Holiday Special', label: `Holidays 🎁 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Holiday Special').length})` },
-                      { id: 'New Drop', label: `Drops 🌿 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'New Drop').length})` },
-                      { id: 'Floriography', label: `Floriography 📖 (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Floriography').length})` },
-                      { id: 'Flora Care', label: `Care ✂️ (${CAMPAIGN_PRESETS.filter(p => (themePackFilter === 'all' || p.themeId === themePackFilter) && p.badge === 'Flora Care').length})` },
-                    ].map((cat) => (
+      {/* DEDICATED MOTION STUDIO WORKSPACE */}
+      {workspaceMode === 'motion' ? (
+        <MotionStudio
+          brandAssets={brandAssets}
+          preferences={preferences}
+          triggerNotification={triggerNotification}
+        />
+      ) : (
+        /* MAIN SPLIT DESIGN STUDIO BODY (Carousel / Cover Studio / Assets & Type) */
+        <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+          {/* LEFT WORKSPACE SIDEBAR */}
+          <aside className="w-full lg:w-[430px] bg-white border-r border-[#D9C2B6] flex flex-col shrink-0 lg:max-h-[calc(100vh-58px)] overflow-y-auto">
+            {workspaceMode === 'carousel' && (
+              <>
+                <div className="flex border-b border-[#D9C2B6] text-xs font-medium sticky top-0 bg-white z-20">
+                  {[
+                    { id: 'templates', label: 'Library & Themes', icon: Wand2 },
+                    { id: 'content', label: 'Slide Editor (1–7)', icon: FileText },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = sidebarTab === tab.id;
+                    return (
                       <button
-                        key={cat.id}
-                        onClick={() => setPresetFilter(cat.id)}
-                        className={`px-2 py-0.5 rounded-md font-medium text-[10px] transition-all ${
-                          presetFilter === cat.id
-                            ? 'bg-brand-cocoa text-white font-bold shadow-sm'
-                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSidebarTab(tab.id as CarouselSidebarTab)}
+                        className={`flex-1 py-2.5 flex items-center justify-center gap-2 border-b-2 cursor-pointer transition-all ${
+                          active
+                            ? 'border-[#5D1F28] text-[#5D1F28] font-semibold bg-[#FAF6F0]'
+                            : 'border-transparent text-[#6D4548] hover:text-[#5D1F28]'
                         }`}
                       >
-                        {cat.label}
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tab.label}</span>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
+                </div>
 
-                  {/* 175 Presets Scrollable Grid */}
-                  <div className="grid grid-cols-1 gap-2 max-h-[420px] overflow-y-auto pr-1">
-                    {CAMPAIGN_PRESETS.filter((p) => {
-                      const matchesSearch =
-                        p.name.toLowerCase().includes(presetSearch.toLowerCase()) ||
-                        p.badge.toLowerCase().includes(presetSearch.toLowerCase()) ||
-                        p.description.toLowerCase().includes(presetSearch.toLowerCase()) ||
-                        p.title.toLowerCase().includes(presetSearch.toLowerCase());
-                      const matchesCategory = presetFilter === 'all' || p.badge.toLowerCase().includes(presetFilter.toLowerCase());
-                      const matchesThemePack = themePackFilter === 'all' || p.themeId === themePackFilter;
-                      return matchesSearch && matchesCategory && matchesThemePack;
-                    }).map((preset, idx) => (
-                      <button
-                        key={preset.id}
-                        onClick={() => applyCampaignPreset(preset)}
-                        className="p-3 rounded-xl border border-gray-200 bg-gray-50 hover:bg-white hover:border-brand-rose hover:shadow-md transition-all text-left flex flex-col gap-1 group"
-                      >
-                        <div className="flex justify-between items-center gap-2">
-                          <span className="font-bold text-xs text-brand-cocoa group-hover:text-brand-terracotta line-clamp-1">
-                            {idx + 1}. {preset.name}
+                <div className="p-5 flex flex-col gap-6">
+                  {sidebarTab === 'templates' && (
+                    <div className="flex flex-col gap-6">
+                      {/* Valentine's Day 2027 Flagship Preorder */}
+                      <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#B8965A]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-serif font-semibold text-[#5D1F28] text-base">
+                            Valentine&apos;s Day Preorder 2027
                           </span>
-                          <span className="text-[9px] bg-brand-cream/80 text-brand-cocoa px-2 py-0.5 rounded-full font-medium shrink-0">
-                            {preset.badge}
+                          <span className="text-[11px] font-semibold text-[#C46D53]">
+                            7 Slides
                           </span>
                         </div>
-                        <p className="text-[11px] text-gray-500 leading-tight line-clamp-2">{preset.description}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 2. 5 Creative Visual Template Themes / Style Recipes */}
-                <div className="flex flex-col gap-3">
-                  <div className="border-b pb-2 flex justify-between items-center">
-                    <div>
-                      <span className="font-serif italic font-medium text-brand-cocoa text-lg">5 Template Themes</span>
-                      <p className="text-xs text-gray-500">Pick a visual aesthetic & filter its 35-campaign pack</p>
-                    </div>
-                    <Layout className="w-4 h-4 text-brand-cocoa opacity-60" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {TEMPLATE_THEMES.map((theme) => {
-                      const isSelected = preferences.themeId === theme.id;
-                      return (
-                        <div
-                          key={theme.id}
-                          className={`p-3 rounded-xl border text-left flex flex-col gap-2 transition-all ${
-                            isSelected
-                              ? 'border-brand-cocoa bg-brand-cream/30 ring-2 ring-brand-cocoa/20 shadow-sm'
-                              : 'border-gray-200 bg-white hover:border-brand-blush hover:shadow-xs'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-gray-800 truncate">{theme.name}</span>
-                            {isSelected && <Check className="w-3.5 h-3.5 text-brand-cocoa shrink-0" />}
-                          </div>
-                          {/* Color Palette Preview Swatches */}
-                          <div className="flex items-center gap-1">
-                            <div className="w-4 h-4 rounded-full border border-gray-200 shadow-xs" style={{ backgroundColor: theme.colors.bgOverride || theme.colors.offwhite || '#FFFDF8' }} />
-                            <div className="w-4 h-4 rounded-full border border-gray-200 shadow-xs" style={{ backgroundColor: theme.colors.cocoa }} />
-                            <div className="w-4 h-4 rounded-full border border-gray-200 shadow-xs" style={{ backgroundColor: theme.colors.rose }} />
-                            <div className="w-4 h-4 rounded-full border border-gray-200 shadow-xs" style={{ backgroundColor: theme.colors.sage }} />
-                          </div>
-                          
-                          {/* Actions: Apply Theme & Load 35-Campaign Pack */}
-                          <div className="flex items-center gap-1 pt-1 border-t border-gray-100">
-                            <button
-                              onClick={() => applyTemplateTheme(theme)}
-                              className="flex-1 text-[10px] bg-brand-cocoa text-white py-1 rounded font-medium hover:bg-brand-softblack transition-colors"
-                            >
-                              Apply Theme
-                            </button>
-                            <button
-                              onClick={() => {
-                                applyTemplateTheme(theme);
-                                setThemePackFilter(theme.id);
-                                triggerNotification(`Loaded 35 ${theme.name} Campaign Presets!`);
-                              }}
-                              className="text-[10px] bg-brand-cream text-brand-cocoa border border-brand-blush px-1.5 py-1 rounded font-bold hover:bg-brand-rose hover:text-white transition-colors"
-                              title="Browse 35 campaigns crafted for this template"
-                            >
-                              📦 Pack (35)
-                            </button>
-                          </div>
+                        <p className="text-[11px] text-[#6D4548] leading-snug">
+                          6 main preorder slides + Slide 7 Separate Important Information notice (January 3–31, 2027).
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {VALENTINES_PRESETS.map((vp) => {
+                            const active = activePreset?.id === vp.id;
+                            return (
+                              <button
+                                key={vp.id}
+                                type="button"
+                                onClick={() => applyCampaignPreset(vp)}
+                                className={`p-2 rounded border text-left text-[11px] font-semibold cursor-pointer transition-all ${
+                                  active
+                                    ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                                    : 'bg-white text-[#5D1F28] border-[#D9C2B6] hover:border-[#5D1F28]'
+                                }`}
+                              >
+                                {vp.themeId === 'tuscan_terracotta'
+                                  ? 'Theme A · Terracotta'
+                                  : 'Theme B · Sunset'}
+                              </button>
+                            );
+                          })}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                      </section>
 
-              </div>
-            )}
+                      {/* Strictly TWO Brand Themes */}
+                      <section className="flex flex-col gap-2.5">
+                        <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1.5">
+                          <span className="font-serif font-semibold text-[#5D1F28] text-base">
+                            Two Brand Themes
+                          </span>
+                          <span className="text-[10px] uppercase tracking-wider text-[#6D4548]">
+                            Tuscan Direction
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2.5">
+                          {THEMES_LIST.map((theme) => {
+                            const isSelected = preferences.themeId === theme.id;
+                            return (
+                              <button
+                                key={theme.id}
+                                type="button"
+                                onClick={() => applyTemplateTheme(theme)}
+                                className={`p-3 rounded-md border text-left flex flex-col gap-2 cursor-pointer transition-all ${
+                                  isSelected
+                                    ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28]'
+                                    : 'border-[#D9C2B6] bg-white hover:border-[#C46D53]'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div>
+                                    <span className="text-xs font-semibold text-[#5D1F28] block">
+                                      {theme.name}
+                                    </span>
+                                    <span className="text-[10px] text-[#6D4548]">
+                                      {theme.subtitle}
+                                    </span>
+                                  </div>
+                                  {isSelected && <Check className="w-4 h-4 text-[#5D1F28]" />}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  {[
+                                    theme.colors.terracotta,
+                                    theme.colors.deepAccent,
+                                    theme.colors.mutedAccent,
+                                    theme.colors.primarySurface,
+                                    theme.colors.metallicAccent,
+                                  ].map((hex, i) => (
+                                    <span
+                                      key={i}
+                                      className="w-5 h-5 rounded-sm border border-[#D9C2B6]"
+                                      style={{ backgroundColor: hex }}
+                                    />
+                                  ))}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
 
-            {/* TAB 2: TEXT CONTENT EDITOR */}
-            {activeTab === 'content' && (
-              <div className="flex flex-col gap-5">
-                <div className="flex justify-between items-center pb-2 border-b">
-                  <span className="font-serif italic font-medium text-brand-cocoa text-lg">Slide Content Editor</span>
-                  <span className="text-[10px] text-gray-400">6 Slides Studio</span>
-                </div>
-
-                {/* SLIDE 1 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 1: Hero Cover</span>
-                    <button onClick={() => setActiveSlide(1)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-
-                  {/* Flower Centerpiece Design Selector */}
-                  <div className="bg-white p-2.5 rounded-lg border border-brand-blush/60 flex flex-col gap-1.5">
-                    <div className="flex justify-between items-center">
-                      <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-wider flex items-center gap-1">
-                        🌸 Slide 1 Flower Design
-                      </label>
-                      <button
-                        onClick={handleRandomizeFlowerDesign}
-                        className="text-[10px] bg-brand-cream text-brand-cocoa font-bold px-2 py-0.5 rounded border border-brand-blush hover:bg-brand-blush/40 transition-all flex items-center gap-1 cursor-pointer"
-                        title="Randomly Pick From 46 Flowers"
-                      >
-                        <Shuffle className="w-3 h-3 text-brand-rose" />
-                        🎲 Shuffle (46)
-                      </button>
-                    </div>
-                    <select
-                      className="w-full text-xs p-2 rounded-md border border-gray-200 bg-gray-50 font-medium text-gray-800 focus:outline-brand-rose"
-                      value={preferences.flowerDesign || 'luxury_bouquet'}
-                      onChange={(e) => {
-                        setPreferences({ ...preferences, flowerDesign: e.target.value as any });
-                        triggerNotification("Updated Slide 1 Flower Design!");
-                      }}
-                    >
-                      <optgroup label="Signature Atelier Classics">
-                        <option value="luxury_bouquet">💐 Grand Atelier Bouquet (Roses, Peonies, Anemone & Ranunculus)</option>
-                        <option value="rose_peony_duo">🌹 Romantic Rose & Peony Garland (Classic Pink & Cream Petals)</option>
-                        <option value="wildflower_meadow">🌼 Wildflower Meadow & Chamomile (Butter Daisies & Lavender)</option>
-                        <option value="golden_anemone">🌸 Modern Anemone & Gold Ginkgo (Dark Center & Gold Fan)</option>
-                        <option value="vintage_ranunculus">🌺 Vintage Ranunculus Crown (Concentric Spirals & Peony)</option>
-                        <option value="minimal_eucalyptus">🌿 Minimalist Eucalyptus & White Rose (Clean Spray)</option>
-                      </optgroup>
-                      <optgroup label="Royal & Luxury Floral Collections">
-                        <option value="royal_dahlia_cascade">👑 Royal Velvet Dahlia & Cascading Ferns</option>
-                        <option value="gothic_crimson_rose">🍷 Gothic Crimson Rose & Velvet Berry Sprigs</option>
-                        <option value="camellia_blossom_crown">👑 Royal Pink Camellia Crown & Gold Filigree</option>
-                        <option value="peony_blush_ribbon">🎀 Triple Coral Peony & Flowing Silk Ribbon</option>
-                        <option value="carnation_lace_vintage">🧵 Heritage Ruffled Carnation & Fine Lace</option>
-                        <option value="violet_velvet_wreath">💜 Velvet Violet Wreath & Antique Filigree</option>
-                        <option value="gardenia_ivory_silk">🤍 Gardenia Ivory Silk & Velvet Leaves</option>
-                        <option value="cornflower_sapphire_crown">👑 Sapphire Cornflower & Pearl Crown</option>
-                        <option value="blossom_gold_filigree">✨ Golden Blossom & Fine Arch Filigree</option>
-                      </optgroup>
-                      <optgroup label="Botanical Meadow & Country Gardens">
-                        <option value="french_lavender_field">🌾 Provencal Lavender Field & White Daisies</option>
-                        <option value="boho_pampas_sunflower">🌻 Boho Pampas Grass & Golden Sunflower</option>
-                        <option value="poppy_scarlet_joy">🌺 Wild Scarlet Poppy & Wheat Stalks</option>
-                        <option value="autumn_marigold_wreath">🍁 Harvest Golden Marigold & Dried Botanicals</option>
-                        <option value="blue_delphinium_spire">🪻 Sky Blue Delphinium Spire & White Cosmos</option>
-                        <option value="tulip_dutch_garden">🌷 Spring Dutch Tulip Garden & Fresh Stem Spray</option>
-                        <option value="sweet_pea_pastel">🌸 Pastel Sweet Pea Tendrils & Baby Petals</option>
-                        <option value="jasmine_star_garland">⭐️ Jasmine Star Garland & Sweet Buds</option>
-                        <option value="forget_me_not_blue">💙 Sky Blue Forget-Me-Not & Soft Ferns</option>
-                        <option value="aster_purple_meadow">🪻 Purple Meadow Aster & Wild Thistle</option>
-                        <option value="buttercup_golden_glow">🌼 Buttercup Golden Glow & Wild Moss</option>
-                        <option value="alstroemeria_honey_spray">🍯 Golden Honey Alstroemeria Spray</option>
-                        <option value="freesia_yellow_breeze">💛 Yellow Freesia & Spring Breeze</option>
-                        <option value="daffodil_golden_spring">🌼 Golden Spring Daffodil & Morning Dew</option>
-                      </optgroup>
-                      <optgroup label="Exotic & Tropical Botanicals">
-                        <option value="tropical_orchid_paradise">🌴 Phalaenopsis Orchid Paradise & Palm Leaf</option>
-                        <option value="magnolia_grace_bloom">🤍 Southern White Magnolia & Golden Stamen</option>
-                        <option value="lotus_zen_sanctuary">🪷 Sacred Lotus Sanctuary & Water Lily Pad</option>
-                        <option value="protea_king_exotic">🪸 Blush King Protea & Silver Dollar Leaves</option>
-                        <option value="wisteria_waterfall">🍇 Hanging Violet Wisteria Waterfall & Vines</option>
-                        <option value="tuscan_olive_citrus">🍋 Tuscan Olive Branch & Sweet Lemon Blossom</option>
-                        <option value="hibiscus_coral_flame">🌺 Coral Flame Hibiscus & Island Breeze</option>
-                        <option value="bird_of_paradise_sun">🦜 Bird of Paradise & Exotic Sun Fan</option>
-                      </optgroup>
-                      <optgroup label="Soft Pastel & Seasonal Blooms">
-                        <option value="cherry_blossom_branch">🌸 Spring Cherry Blossom & Sakura Petals</option>
-                        <option value="hydrangea_cloud_cluster">🫐 Blue Hydrangea Cloud & Fluffy Cluster</option>
-                        <option value="sunflower_sunset_burst">🌻 Golden Sunflower & Sunset Rays</option>
-                        <option value="iris_royal_amethyst">🪻 Royal Iris & Velvet Amethyst</option>
-                        <option value="azalea_pink_cluster">🌸 Pink Azalea Cluster & Soft Petal Cloud</option>
-                        <option value="eucalyptus_cotton_pod">🌿 Silver Eucalyptus & Fluffy Cotton Pod</option>
-                        <option value="dahlia_peach_sorbet">🍑 Peach Sorbet Dahlia & Golden Berries</option>
-                        <option value="anemone_blush_ribbon">🎀 Blush Anemone & Flowing Chiffon Ribbon</option>
-                        <option value="hellebore_winter_rose">❄️ Winter Hellebore Rose & Frost Leaves</option>
-                      </optgroup>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline (Script)</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm focus:outline-brand-rose focus:border-brand-rose"
-                      value={carouselData.slide1.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide1: { ...carouselData.slide1, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Subheading (Serif)</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm focus:outline-brand-rose focus:border-brand-rose"
-                      value={carouselData.slide1.subheading}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide1: { ...carouselData.slide1, subheading: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Date / Start</label>
-                      <input
-                        type="text"
-                        className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                        value={carouselData.slide1.preOrderStart}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide1: { ...carouselData.slide1, preOrderStart: e.target.value }
-                        })}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Date / End</label>
-                      <input
-                        type="text"
-                        className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                        value={carouselData.slide1.preOrderEnd}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide1: { ...carouselData.slide1, preOrderEnd: e.target.value }
-                        })}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* SLIDE 2 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 2: Ordering / Steps</span>
-                    <button onClick={() => setActiveSlide(2)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                      value={carouselData.slide2.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide2: { ...carouselData.slide2, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block">Steps List</label>
-                    {carouselData.slide2.steps.map((step, idx) => (
-                      <div key={step.id} className="flex gap-2 items-center">
-                        <select
-                          className="px-1 py-1.5 bg-white border rounded text-xs shrink-0"
-                          value={step.icon}
-                          onChange={(e) => {
-                            const newSteps = [...carouselData.slide2.steps];
-                            newSteps[idx].icon = e.target.value as any;
-                            setCarouselData({
-                              ...carouselData,
-                              slide2: { ...carouselData.slide2, steps: newSteps }
-                            });
-                          }}
-                        >
-                          <option value="document">📄 Doc</option>
-                          <option value="clock">🕐 Clock</option>
-                          <option value="percentage">% Pct</option>
-                          <option value="credit">💳 Card</option>
-                          <option value="heart">❤️ Heart</option>
-                        </select>
-                        <input
-                          type="text"
-                          className="flex-grow px-2 py-1 bg-white border rounded text-xs"
-                          value={step.text}
-                          onChange={(e) => {
-                            const newSteps = [...carouselData.slide2.steps];
-                            newSteps[idx].text = e.target.value;
-                            setCarouselData({
-                              ...carouselData,
-                              slide2: { ...carouselData.slide2, steps: newSteps }
-                            });
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SLIDE 3 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 3: Bouquet Menu</span>
-                    <button onClick={() => setActiveSlide(3)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                      value={carouselData.slide3.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide3: { ...carouselData.slide3, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-400 block mb-1">Left Card Title</label>
-                      <input
-                        type="text"
-                        className="w-full px-2 py-1 bg-white border rounded text-xs"
-                        value={carouselData.slide3.leftTitle}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide3: { ...carouselData.slide3, leftTitle: e.target.value }
-                        })}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-400 block mb-1">Right Card Title</label>
-                      <input
-                        type="text"
-                        className="w-full px-2 py-1 bg-white border rounded text-xs"
-                        value={carouselData.slide3.rightTitle}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide3: { ...carouselData.slide3, rightTitle: e.target.value }
-                        })}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-400 block mb-1">Left Card Items (Comma separated)</label>
-                    <textarea
-                      className="w-full p-2 bg-white border rounded text-xs h-16"
-                      value={carouselData.slide3.leftItems.join(', ')}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide3: { ...carouselData.slide3, leftItems: e.target.value.split(',').map(s => s.trim()) }
-                      })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-400 block mb-1">Right Card Items (Comma separated)</label>
-                    <textarea
-                      className="w-full p-2 bg-white border rounded text-xs h-16"
-                      value={carouselData.slide3.rightItems.join(', ')}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide3: { ...carouselData.slide3, rightItems: e.target.value.split(',').map(s => s.trim()) }
-                      })}
-                    />
-                  </div>
-                </div>
-
-                {/* SLIDE 4 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 4: Add-Ons Grid</span>
-                    <button onClick={() => setActiveSlide(4)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                      value={carouselData.slide4.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide4: { ...carouselData.slide4, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Add-Ons Pills</label>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {carouselData.slide4.items.map((item, idx) => (
-                        <input
-                          key={idx}
-                          type="text"
-                          className="px-2 py-1 bg-white border rounded text-xs"
-                          value={item}
-                          onChange={(e) => {
-                            const newItems = [...carouselData.slide4.items];
-                            newItems[idx] = e.target.value;
-                            setCarouselData({
-                              ...carouselData,
-                              slide4: { ...carouselData.slide4, items: newItems }
-                            });
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* SLIDE 5 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 5: Flower Care Tips</span>
-                    <button onClick={() => setActiveSlide(5)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                      value={carouselData.slide5.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide5: { ...carouselData.slide5, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Care Tips List</label>
-                    <div className="flex flex-col gap-1.5">
-                      {carouselData.slide5.items.map((item, idx) => (
-                        <input
-                          key={idx}
-                          type="text"
-                          className="px-2 py-1 bg-white border rounded text-xs w-full"
-                          value={item}
-                          onChange={(e) => {
-                            const newItems = [...carouselData.slide5.items];
-                            newItems[idx] = e.target.value;
-                            setCarouselData({
-                              ...carouselData,
-                              slide5: { ...carouselData.slide5, items: newItems }
-                            });
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* SLIDE 6 FORM */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-semibold text-brand-cocoa uppercase tracking-wider">Slide 6: Booking CTA</span>
-                    <button onClick={() => setActiveSlide(6)} className="text-[10px] text-brand-terracotta hover:underline font-bold">Focus Stage</button>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider block mb-1">Headline</label>
-                    <input
-                      type="text"
-                      className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                      value={carouselData.slide6.headline}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide6: { ...carouselData.slide6, headline: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-400 block mb-1">Left Card Title</label>
-                      <input
-                        type="text"
-                        className="w-full px-2 py-1 bg-white border rounded text-xs"
-                        value={carouselData.slide6.leftTitle}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide6: { ...carouselData.slide6, leftTitle: e.target.value }
-                        })}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-semibold text-gray-400 block mb-1">Right Card Title</label>
-                      <input
-                        type="text"
-                        className="w-full px-2 py-1 bg-white border rounded text-xs"
-                        value={carouselData.slide6.rightTitle}
-                        onChange={(e) => setCarouselData({
-                          ...carouselData,
-                          slide6: { ...carouselData.slide6, rightTitle: e.target.value }
-                        })}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-400 block mb-1">Left Card Items</label>
-                    <textarea
-                      className="w-full p-2 bg-white border rounded text-xs h-16"
-                      value={carouselData.slide6.leftItems.join(', ')}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide6: { ...carouselData.slide6, leftItems: e.target.value.split(',').map(s => s.trim()) }
-                      })}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-400 block mb-1">Right Card Items</label>
-                    <textarea
-                      className="w-full p-2 bg-white border rounded text-xs h-16"
-                      value={carouselData.slide6.rightItems.join(', ')}
-                      onChange={(e) => setCarouselData({
-                        ...carouselData,
-                        slide6: { ...carouselData.slide6, rightItems: e.target.value.split(',').map(s => s.trim()) }
-                      })}
-                    />
-                  </div>
-                </div>
-
-                {/* UNIFORM FOOTER */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-widest block">Uniform Brand Handle (@)</label>
-                  <input
-                    type="text"
-                    className="w-full px-3 py-1.5 bg-white border rounded-lg text-sm"
-                    value={carouselData.slide1.footer}
-                    onChange={(e) => setCarouselData({
-                      ...carouselData,
-                      slide1: { ...carouselData.slide1, footer: e.target.value },
-                      slide2: { ...carouselData.slide2, footer: e.target.value },
-                      slide3: { ...carouselData.slide3, footer: e.target.value },
-                      slide4: { ...carouselData.slide4, footer: e.target.value },
-                      slide5: { ...carouselData.slide5, footer: e.target.value },
-                      slide6: { ...carouselData.slide6, footer: e.target.value },
-                    })}
-                  />
-                </div>
-
-              </div>
-            )}
-
-            {/* TAB 3: 20 TYPOGRAPHY STYLES */}
-            {activeTab === 'typography' && (
-              <div className="flex flex-col gap-5">
-                <div className="border-b pb-2">
-                  <span className="font-serif italic font-medium text-brand-cocoa text-lg">20 Typography Presets</span>
-                  <p className="text-xs text-gray-500 mt-1">Select from 20 magazine-grade font combinations or customize individually.</p>
-                </div>
-
-                {/* Grid of 20 Typography Presets */}
-                <div className="flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-widest block">Curated Font Pairings (20 Options)</label>
-                  <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto pr-1">
-                    {TYPOGRAPHY_PRESETS.map((topo) => {
-                      const isSelected = preferences.typographyPresetId === topo.id;
-                      return (
-                        <button
-                          key={topo.id}
-                          onClick={() => applyTypographyPreset(topo)}
-                          className={`p-2.5 rounded-xl border text-left flex justify-between items-center transition-all ${
-                            isSelected
-                              ? 'border-brand-cocoa bg-brand-cream/40 ring-1 ring-brand-cocoa shadow-xs font-semibold'
-                              : 'border-gray-200 bg-white hover:border-brand-blush'
-                          }`}
-                        >
-                          <div>
-                            <span className="text-xs font-bold text-brand-cocoa block">{topo.name}</span>
-                            <span className="text-[10px] text-gray-500 block">
-                              {fontNames[topo.scriptFont]} + {fontNames[topo.serifFont]}
+                      {/* Official Master PNG Logo */}
+                      <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#D9C2B6]">
+                        <div className="flex items-center justify-between">
+                          <span className="font-serif font-semibold text-[#5D1F28] text-base">
+                            Official Master Logo PNG
+                          </span>
+                          <span className="text-[10px] text-[#6D4548] font-medium">
+                            {brandAssets.masterLogoUrl ? 'Active Top-Locked' : 'Missing'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 bg-white p-2 rounded border border-[#D9C2B6]">
+                          {brandAssets.masterLogoUrl ? (
+                            <img
+                              src={brandAssets.masterLogoUrl}
+                              alt={BRAND_INFO.name}
+                              className="w-12 h-12 object-contain shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 border border-dashed border-[#5D1F28] flex items-center justify-center text-[9px] text-[#5D1F28] text-center p-1">
+                              Missing
+                            </div>
+                          )}
+                          <div className="text-[11px] min-w-0 flex-1">
+                            <span className="font-semibold text-[#361318] block truncate">
+                              {brandAssets.logoFileName || 'No logo file loaded'}
+                            </span>
+                            <span className="text-[10px] text-[#6D4548]">
+                              Original PNG proportions locked on all exports
                             </span>
                           </div>
-                          {isSelected && <Check className="w-4 h-4 text-brand-cocoa shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => logoInputRef.current?.click()}
+                            className="flex-1 flex items-center justify-center gap-1.5 bg-[#5D1F28] text-[#FAF6F0] py-1.5 px-2.5 rounded text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Upload className="w-3.5 h-3.5" />
+                            Upload PNG
+                          </button>
+                          {!brandAssets.isDefaultLogo && (
+                            <button
+                              type="button"
+                              onClick={handleRestoreOfficialLogo}
+                              className="py-1.5 px-2.5 rounded border border-[#D9C2B6] bg-white text-[11px] font-medium text-[#5D1F28] cursor-pointer"
+                            >
+                              Restore Master
+                            </button>
+                          )}
+                          {brandAssets.masterLogoUrl && (
+                            <button
+                              type="button"
+                              onClick={handleClearLogoAsset}
+                              className="py-1.5 px-2 rounded border border-[#D9C2B6] bg-white text-[10px] text-[#6D4548] cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </section>
 
-                {/* Individual Script Font Selector */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-widest block">Script Headline Font</label>
-                  <select
-                    className="w-full p-2 bg-white border rounded-lg text-xs"
-                    value={preferences.scriptFont}
-                    onChange={(e) => setPreferences({ ...preferences, scriptFont: e.target.value as ScriptFontType })}
-                  >
-                    <option value="greatvibes">Great Vibes (Classic Luxury)</option>
-                    <option value="allura">Allura (Flowing Editorial)</option>
-                    <option value="pinyon">Pinyon Script (Royal High-End)</option>
-                    <option value="alex">Alex Brush (Calligraphic)</option>
-                    <option value="tangerine">Tangerine (Graceful Slanted)</option>
-                    <option value="parisienne">Parisienne (Parisian Chic)</option>
-                    <option value="italianno">Italianno (Fine Penmanship)</option>
-                    <option value="sacramento">Sacramento (Modern Monoline)</option>
-                    <option value="whisper">Whisper (Airy Delicacy)</option>
-                  </select>
-                </div>
+                      {/* 8 Curated Categories × 5 Templates = 40 Templates */}
+                      <section className="flex flex-col gap-3">
+                        <div className="border-b border-[#D9C2B6] pb-1.5">
+                          <span className="font-serif font-semibold text-[#5D1F28] text-base block">
+                            Curated Category Library
+                          </span>
+                          <span className="text-[10px] text-[#6D4548]">
+                            {CURATED_CATEGORY_PRESETS.length} distinct templates · 5 per category
+                          </span>
+                        </div>
 
-                {/* Individual Serif Font Selector */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-widest block">Serif Sub-header & Body Font</label>
-                  <select
-                    className="w-full p-2 bg-white border rounded-lg text-xs"
-                    value={preferences.serifFont}
-                    onChange={(e) => setPreferences({ ...preferences, serifFont: e.target.value as SerifFontType })}
-                  >
-                    <option value="playfair">Playfair Display (Vogue Editorial)</option>
-                    <option value="cormorant">Cormorant Garamond (Fine Botanical)</option>
-                    <option value="cinzel">Cinzel (Sculpted Classical)</option>
-                    <option value="prata">Prata (High-Contrast Chic)</option>
-                    <option value="bodoni">Bodoni Moda (Haute Couture)</option>
-                    <option value="marcellus">Marcellus (Architectural Serif)</option>
-                    <option value="lora">Lora (Contemporary Literary)</option>
-                  </select>
-                </div>
-
-                {/* Individual Sans Font Selector */}
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-100 flex flex-col gap-2">
-                  <label className="text-[10px] font-bold text-brand-cocoa uppercase tracking-widest block">Sans-Serif Secondary Font</label>
-                  <select
-                    className="w-full p-2 bg-white border rounded-lg text-xs"
-                    value={preferences.sansFont}
-                    onChange={(e) => setPreferences({ ...preferences, sansFont: e.target.value as SansFontType })}
-                  >
-                    <option value="dmsans">DM Sans (Clean Geometric)</option>
-                    <option value="poppins">Poppins (Modern Friendly)</option>
-                    <option value="montserrat">Montserrat (Editorial Caps)</option>
-                    <option value="tenor">Tenor Sans (Refined Fashion)</option>
-                    <option value="jakarta">Plus Jakarta Sans (Crisp Clean)</option>
-                  </select>
-                </div>
-
-              </div>
-            )}
-
-            {/* TAB 4: BRAND COLOR PALETTE */}
-            {activeTab === 'palette' && (
-              <div className="flex flex-col gap-5">
-                <div className="border-b pb-2">
-                  <span className="font-serif italic font-medium text-brand-cocoa text-lg">Palette Fine-Tuning</span>
-                  <p className="text-xs text-gray-500 mt-1">Adjust individual color tokens across the carousel.</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3" id="swatches-grid">
-                  {Object.entries(brandColors).map(([name, hex]) => (
-                    <div key={name} className="p-2 bg-gray-50 rounded-xl border border-gray-100 flex items-center gap-3">
-                      <div className="relative">
                         <input
-                          type="color"
-                          id={`color-${name}`}
-                          className="w-9 h-9 rounded-full border border-gray-300 cursor-pointer overflow-hidden opacity-0 absolute inset-0 z-10"
-                          value={hex}
-                          onChange={(e) => setBrandColors({
-                            ...brandColors,
-                            [name]: e.target.value
+                          type="text"
+                          placeholder="Filter templates in active category..."
+                          className="w-full px-3 py-1.5 text-xs bg-[#FAF6F0] border border-[#D9C2B6] rounded"
+                          value={presetSearch}
+                          onChange={(e) => setPresetSearch(e.target.value)}
+                        />
+
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                          {TEMPLATE_CATEGORIES.map((cat) => {
+                            const active = selectedCategory === cat.id;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => setSelectedCategory(cat.id)}
+                                className={`py-1.5 px-2 rounded text-left font-medium cursor-pointer flex items-center justify-between ${
+                                  active
+                                    ? 'bg-[#5D1F28] text-[#FAF6F0] font-semibold'
+                                    : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+                                }`}
+                              >
+                                <span className="truncate">{cat.name}</span>
+                                <span className="text-[10px] opacity-80 shrink-0">5</span>
+                              </button>
+                            );
                           })}
-                        />
-                        <div
-                          className="w-9 h-9 rounded-full border border-gray-200 shadow-inner flex items-center justify-center text-xs text-white"
-                          style={{ backgroundColor: hex }}
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <label htmlFor={`color-${name}`} className="text-[10px] font-bold text-gray-500 uppercase tracking-wide block truncate">{name}</label>
-                        <span className="text-[11px] font-mono font-medium block text-brand-cocoa uppercase">{hex}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                        </div>
 
-                <div className="p-4 rounded-xl bg-brand-cream/30 border border-brand-blush/40 flex flex-col gap-2">
-                  <span className="text-xs font-semibold text-brand-cocoa flex items-center gap-1">
-                    <Info className="w-3.5 h-3.5" /> Color Usage Rules
-                  </span>
-                  <p className="text-[11px] text-gray-600 leading-normal">
-                    You can switch themes in the <strong>Templates</strong> tab, or tweak individual swatches here to match your custom bouquet collections.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 5: ATELIER TEXTURES & GRAPHICS */}
-            {activeTab === 'textures' && (
-              <div className="flex flex-col gap-6">
-                <div className="border-b pb-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-brand-rose" />
-                    <span className="font-serif italic font-medium text-brand-cocoa text-xl">GV Atelier Craft Studio</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Fine art artisan controls for cotton paper texture, watercolor washes, gold foil, wax seals, and botanical accents.
-                  </p>
-                </div>
-
-                {/* 1-Click Luxury Atelier Recipes (20 Crazy Designs) */}
-                <div className="bg-brand-cream/30 p-3.5 rounded-xl border border-brand-blush/40 flex flex-col gap-2.5">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-brand-cocoa tracking-wider uppercase flex items-center gap-1.5">
-                      ✨ 20 Luxury Atelier Aesthetic Recipes
-                    </span>
-                    <span className="text-[10px] bg-brand-terracotta text-white px-2 py-0.5 rounded-full font-bold">20 Recipes</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 max-h-[280px] overflow-y-auto pr-1">
-                    {[
-                      {
-                        name: '👑 Royal Ecuadorian Gold',
-                        desc: 'Crown seal, satin bow, gold filigree & double foil',
-                        prefs: { goldFlecksDensity: 18, waxSeal: 'gold_crown', ribbonTie: 'double_satin_bow', cornerMotif: 'gold_filigree', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 3, showDeckledEdge: true }
-                      },
-                      {
-                        name: '🕊️ Parisian Wedding Parlor',
-                        desc: 'Monogram seal, chiffon ribbon & rose peony vignette',
-                        prefs: { goldFlecksDensity: 12, waxSeal: 'atelier_monogram', ribbonTie: 'raw_edge_chiffon', cornerMotif: 'rose_peony', frameStyle: 'standard', paperOpacity: 15, borderWidth: 3, showDeckledEdge: true }
-                      },
-                      {
-                        name: '🌿 Botanical Herbarium Press',
-                        desc: 'Sage leaf seal, eucalyptus sprigs & organic wash',
-                        prefs: { goldFlecksDensity: 6, waxSeal: 'sage_leaf', ribbonTie: 'none', cornerMotif: 'eucalyptus_wild', frameStyle: 'standard', paperOpacity: 8, watercolorOpacity: 45, borderWidth: 2 }
-                      },
-                      {
-                        name: '🍷 Tuscan Sunset Romance',
-                        desc: 'Vintage Fleur seal, gold thread lace & Tuscan arch',
-                        prefs: { goldFlecksDensity: 8, waxSeal: 'vintage_fleur', ribbonTie: 'gold_thread_lace', cornerMotif: 'tuscan_arch', frameStyle: 'standard', paperOpacity: 10, borderWidth: 4 }
-                      },
-                      {
-                        name: '💎 Velvet Renaissance',
-                        desc: 'Rose seal, double satin bow & deep card shadows',
-                        prefs: { goldFlecksDensity: 15, waxSeal: 'botanical_rose', ribbonTie: 'double_satin_bow', cornerMotif: 'rose_peony', frameStyle: 'standard', paperOpacity: 14, shadowOpacity: 30, borderWidth: 3 }
-                      },
-                      {
-                        name: '🌅 Golden Hour Goddess',
-                        desc: 'Crown seal, metallic lace & gold filigree corners',
-                        prefs: { goldFlecksDensity: 20, waxSeal: 'gold_crown', ribbonTie: 'gold_thread_lace', cornerMotif: 'gold_filigree', frameStyle: 'double_gold_inset', paperOpacity: 10, borderWidth: 3 }
-                      },
-                      {
-                        name: '🌌 Midnight Orchid Gala',
-                        desc: 'Monogram seal, chiffon ribbon & Tuscan arch header',
-                        prefs: { goldFlecksDensity: 14, waxSeal: 'atelier_monogram', ribbonTie: 'raw_edge_chiffon', cornerMotif: 'tuscan_arch', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 3 }
-                      },
-                      {
-                        name: '🌸 Cherry Blossom Atelier',
-                        desc: 'Rose seal, satin bow & soft blush watercolor wash',
-                        prefs: { goldFlecksDensity: 10, waxSeal: 'botanical_rose', ribbonTie: 'double_satin_bow', cornerMotif: 'rose_peony', frameStyle: 'standard', watercolorOpacity: 55, borderWidth: 2 }
-                      },
-                      {
-                        name: '📜 Deckled Antique Parchment',
-                        desc: 'Vintage Fleur seal, gold lace & hand-cut deckled edge',
-                        prefs: { goldFlecksDensity: 7, waxSeal: 'vintage_fleur', ribbonTie: 'gold_thread_lace', cornerMotif: 'eucalyptus_wild', frameStyle: 'standard', showDeckledEdge: true, paperOpacity: 18, borderWidth: 3 }
-                      },
-                      {
-                        name: '👑 Duchess of Cambridge',
-                        desc: 'Crown seal, satin bow, gold filigree & double foil line',
-                        prefs: { goldFlecksDensity: 16, waxSeal: 'gold_crown', ribbonTie: 'double_satin_bow', cornerMotif: 'gold_filigree', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 4 }
-                      },
-                      {
-                        name: '🌾 Boho Meadow Sprig',
-                        desc: 'Sage leaf seal, wild eucalyptus sprigs & subtle grain',
-                        prefs: { goldFlecksDensity: 5, waxSeal: 'sage_leaf', ribbonTie: 'none', cornerMotif: 'eucalyptus_wild', frameStyle: 'standard', paperOpacity: 12, watercolorOpacity: 30, borderWidth: 2 }
-                      },
-                      {
-                        name: '🥂 Champagne & Peonies',
-                        desc: 'Monogram seal, chiffon ribbon & rose peony vignette',
-                        prefs: { goldFlecksDensity: 12, waxSeal: 'atelier_monogram', ribbonTie: 'raw_edge_chiffon', cornerMotif: 'rose_peony', frameStyle: 'standard', paperOpacity: 10, watercolorOpacity: 40, borderWidth: 3 }
-                      },
-                      {
-                        name: '⚜️ Versailles Imperial Gold',
-                        desc: 'Fleur seal, double satin bow & 20 gold foil flecks',
-                        prefs: { goldFlecksDensity: 20, waxSeal: 'vintage_fleur', ribbonTie: 'double_satin_bow', cornerMotif: 'gold_filigree', frameStyle: 'double_gold_inset', paperOpacity: 14, borderWidth: 4 }
-                      },
-                      {
-                        name: '🖤 Charcoal Ink Minimalist',
-                        desc: 'Monogram seal, no ribbon & high cotton paper grain',
-                        prefs: { goldFlecksDensity: 4, waxSeal: 'atelier_monogram', ribbonTie: 'none', cornerMotif: 'none', frameStyle: 'standard', paperOpacity: 25, shadowOpacity: 20, borderWidth: 2 }
-                      },
-                      {
-                        name: '🌿 Ecuadorian Rain Forest',
-                        desc: 'Sage leaf seal, chiffon ribbon & eucalyptus corners',
-                        prefs: { goldFlecksDensity: 8, waxSeal: 'sage_leaf', ribbonTie: 'raw_edge_chiffon', cornerMotif: 'eucalyptus_wild', frameStyle: 'standard', paperOpacity: 10, watercolorOpacity: 50, borderWidth: 3 }
-                      },
-                      {
-                        name: '💍 Bridal Atelier Couture',
-                        desc: 'Rose seal, satin bow, rose peony & double gold inset',
-                        prefs: { goldFlecksDensity: 15, waxSeal: 'botanical_rose', ribbonTie: 'double_satin_bow', cornerMotif: 'rose_peony', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 3 }
-                      },
-                      {
-                        name: '✨ Golden Filigree Baroque',
-                        desc: 'Crown seal, metallic gold lace & filigree corners',
-                        prefs: { goldFlecksDensity: 18, waxSeal: 'gold_crown', ribbonTie: 'gold_thread_lace', cornerMotif: 'gold_filigree', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 4 }
-                      },
-                      {
-                        name: '🎀 Coquette Rosebud',
-                        desc: 'Rose seal, double satin bow & rose peony vignette',
-                        prefs: { goldFlecksDensity: 10, waxSeal: 'botanical_rose', ribbonTie: 'double_satin_bow', cornerMotif: 'rose_peony', frameStyle: 'standard', paperOpacity: 10, watercolorOpacity: 45, borderWidth: 2 }
-                      },
-                      {
-                        name: '🏛️ Venetian Palace Arch',
-                        desc: 'Vintage Fleur seal, gold lace & Tuscan arch header',
-                        prefs: { goldFlecksDensity: 14, waxSeal: 'vintage_fleur', ribbonTie: 'gold_thread_lace', cornerMotif: 'tuscan_arch', frameStyle: 'double_gold_inset', paperOpacity: 12, borderWidth: 3 }
-                      },
-                      {
-                        name: '🎨 Masterpiece Painterly Wash',
-                        desc: 'Monogram seal, chiffon ribbon & 70% watercolor wash',
-                        prefs: { goldFlecksDensity: 12, waxSeal: 'atelier_monogram', ribbonTie: 'raw_edge_chiffon', cornerMotif: 'rose_peony', frameStyle: 'standard', watercolorOpacity: 70, paperOpacity: 15, borderWidth: 3 }
-                      },
-                    ].map((recipe, rIdx) => (
-                      <button
-                        key={rIdx}
-                        onClick={() => {
-                          setPreferences({
-                            ...preferences,
-                            ...recipe.prefs,
-                          });
-                          triggerNotification(`Applied '${recipe.name}' Recipe!`);
-                        }}
-                        className="p-2 text-left bg-white rounded-lg border hover:border-brand-rose transition-all text-xs flex flex-col gap-0.5 group shadow-2xs hover:shadow-xs"
-                      >
-                        <span className="font-bold text-brand-cocoa group-hover:text-brand-terracotta transition-colors">{recipe.name}</span>
-                        <span className="text-[10px] text-gray-500 line-clamp-1">{recipe.desc}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Artisan Wax Seals & Ribbon Section */}
-                <div className="p-4 bg-gray-50 rounded-xl border flex flex-col gap-4">
-                  <span className="text-xs font-bold text-brand-cocoa tracking-wider uppercase">
-                    👑 Artisan Wax Seals & Ribbon Accents
-                  </span>
-
-                  {/* Wax Seal Selector */}
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-gray-600">Wax Seal Stamp Motif</label>
-                    <select
-                      className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium text-gray-800"
-                      value={preferences.waxSeal || 'botanical_rose'}
-                      onChange={(e) => setPreferences({ ...preferences, waxSeal: e.target.value as any })}
-                    >
-                      <option value="botanical_rose">🌹 Signature Botanical Rose Seal</option>
-                      <option value="atelier_monogram">✍️ Monogram Atelier Stamp</option>
-                      <option value="gold_crown">👑 Royal Crown Stamp</option>
-                      <option value="vintage_fleur">⚜️ Vintage Fleur-de-Lis Seal</option>
-                      <option value="sage_leaf">🌿 Sage Eucalyptus Leaf Seal</option>
-                      <option value="none">🚫 No Wax Seal</option>
-                    </select>
-                  </div>
-
-                  {/* Custom Monogram Text Input if monogram selected */}
-                  {(preferences.waxSeal === 'atelier_monogram' || !preferences.waxSeal) && (
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-semibold text-gray-600">Seal Monogram / Watermark Text</label>
-                      <input
-                        type="text"
-                        className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium"
-                        value={preferences.atelierMonogram || 'GV ATELIER'}
-                        onChange={(e) => setPreferences({ ...preferences, atelierMonogram: e.target.value })}
-                        placeholder="e.g. GV ATELIER, EST. 2024"
-                      />
+                        <div className="flex flex-col gap-2">
+                          {categoryTemplates.map((preset) => {
+                            const isLoaded = activePreset?.id === preset.id;
+                            const thumb = FLORAL_PHOTO_LIST.find(
+                              (f) => f.id === preset.defaultPhotoId
+                            );
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => applyCampaignPreset(preset)}
+                                className={`p-2.5 rounded-md border text-left flex items-center gap-3 cursor-pointer transition-all ${
+                                  isLoaded
+                                    ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28]'
+                                    : 'border-[#D9C2B6] bg-white hover:border-[#C46D53]'
+                                }`}
+                              >
+                                {thumb && (
+                                  <img
+                                    src={thumb.src}
+                                    alt={thumb.title}
+                                    className="w-12 h-14 object-cover rounded-sm shrink-0 border border-[#D9C2B6]"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <span className="text-xs font-semibold text-[#5D1F28] block truncate">
+                                    {preset.name}
+                                  </span>
+                                  <span className="text-[10px] text-[#C46D53] font-medium block">
+                                    {LAYOUT_ARCHETYPE_LABELS[preset.layoutArchetype]?.name}
+                                  </span>
+                                  <span className="text-[10px] text-[#6D4548] line-clamp-1 mt-0.5">
+                                    {preset.description}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
                     </div>
                   )}
 
-                  {/* Ribbon Tie Accent */}
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-gray-600">Silk Ribbon & Lace Tie Accent</label>
-                    <select
-                      className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium text-gray-800"
-                      value={preferences.ribbonTie || 'none'}
-                      onChange={(e) => setPreferences({ ...preferences, ribbonTie: e.target.value as any })}
-                    >
-                      <option value="none">🚫 No Ribbon Tie</option>
-                      <option value="double_satin_bow">🎀 Flowing Double Satin Bow</option>
-                      <option value="raw_edge_chiffon">🌸 Hand-Dyed Chiffon Ribbon Header</option>
-                      <option value="gold_thread_lace">✨ Metallic Gold Thread Lace</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Botanical Corner Vector Motifs & Inset Framing */}
-                <div className="p-4 bg-gray-50 rounded-xl border flex flex-col gap-4">
-                  <span className="text-xs font-bold text-brand-cocoa tracking-wider uppercase">
-                    🌿 Botanical Artwork & Flower Centerpieces
-                  </span>
-
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex justify-between items-center">
-                      <label className="text-xs font-semibold text-gray-600">Slide 1 Flower Centerpiece Design (46 Options)</label>
-                      <button
-                        onClick={handleRandomizeFlowerDesign}
-                        className="text-[10px] bg-brand-cream text-brand-cocoa font-bold px-2 py-0.5 rounded border border-brand-blush hover:bg-brand-blush/40 transition-all flex items-center gap-1 cursor-pointer"
-                        title="Randomly Pick From 46 Flowers"
-                      >
-                        <Shuffle className="w-3 h-3 text-brand-rose" />
-                        🎲 Shuffle (46)
-                      </button>
-                    </div>
-                    <select
-                      className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium text-gray-800"
-                      value={preferences.flowerDesign || 'luxury_bouquet'}
-                      onChange={(e) => setPreferences({ ...preferences, flowerDesign: e.target.value as any })}
-                    >
-                      <optgroup label="Signature Atelier Classics">
-                        <option value="luxury_bouquet">💐 Grand Atelier Bouquet (Roses, Peonies, Anemone & Ranunculus)</option>
-                        <option value="rose_peony_duo">🌹 Romantic Rose & Peony Garland (Classic Pink & Cream Petals)</option>
-                        <option value="wildflower_meadow">🌼 Wildflower Meadow & Chamomile (Butter Daisies & Lavender)</option>
-                        <option value="golden_anemone">🌸 Modern Anemone & Gold Ginkgo (Dark Center & Gold Fan)</option>
-                        <option value="vintage_ranunculus">🌺 Vintage Ranunculus Crown (Concentric Spirals & Peony)</option>
-                        <option value="minimal_eucalyptus">🌿 Minimalist Eucalyptus & White Rose (Clean Spray)</option>
-                      </optgroup>
-                      <optgroup label="Royal & Luxury Floral Collections">
-                        <option value="royal_dahlia_cascade">👑 Royal Velvet Dahlia & Cascading Ferns</option>
-                        <option value="gothic_crimson_rose">🍷 Gothic Crimson Rose & Velvet Berry Sprigs</option>
-                        <option value="camellia_blossom_crown">👑 Royal Pink Camellia Crown & Gold Filigree</option>
-                        <option value="peony_blush_ribbon">🎀 Triple Coral Peony & Flowing Silk Ribbon</option>
-                        <option value="carnation_lace_vintage">🧵 Heritage Ruffled Carnation & Fine Lace</option>
-                        <option value="violet_velvet_wreath">💜 Velvet Violet Wreath & Antique Filigree</option>
-                        <option value="gardenia_ivory_silk">🤍 Gardenia Ivory Silk & Velvet Leaves</option>
-                        <option value="cornflower_sapphire_crown">👑 Sapphire Cornflower & Pearl Crown</option>
-                        <option value="blossom_gold_filigree">✨ Golden Blossom & Fine Arch Filigree</option>
-                      </optgroup>
-                      <optgroup label="Botanical Meadow & Country Gardens">
-                        <option value="french_lavender_field">🌾 Provencal Lavender Field & White Daisies</option>
-                        <option value="boho_pampas_sunflower">🌻 Boho Pampas Grass & Golden Sunflower</option>
-                        <option value="poppy_scarlet_joy">🌺 Wild Scarlet Poppy & Wheat Stalks</option>
-                        <option value="autumn_marigold_wreath">🍁 Harvest Golden Marigold & Dried Botanicals</option>
-                        <option value="blue_delphinium_spire">🪻 Sky Blue Delphinium Spire & White Cosmos</option>
-                        <option value="tulip_dutch_garden">🌷 Spring Dutch Tulip Garden & Fresh Stem Spray</option>
-                        <option value="sweet_pea_pastel">🌸 Pastel Sweet Pea Tendrils & Baby Petals</option>
-                        <option value="jasmine_star_garland">⭐️ Jasmine Star Garland & Sweet Buds</option>
-                        <option value="forget_me_not_blue">💙 Sky Blue Forget-Me-Not & Soft Ferns</option>
-                        <option value="aster_purple_meadow">🪻 Purple Meadow Aster & Wild Thistle</option>
-                        <option value="buttercup_golden_glow">🌼 Buttercup Golden Glow & Wild Moss</option>
-                        <option value="alstroemeria_honey_spray">🍯 Golden Honey Alstroemeria Spray</option>
-                        <option value="freesia_yellow_breeze">💛 Yellow Freesia & Spring Breeze</option>
-                        <option value="daffodil_golden_spring">🌼 Golden Spring Daffodil & Morning Dew</option>
-                      </optgroup>
-                      <optgroup label="Exotic & Tropical Botanicals">
-                        <option value="tropical_orchid_paradise">🌴 Phalaenopsis Orchid Paradise & Palm Leaf</option>
-                        <option value="magnolia_grace_bloom">🤍 Southern White Magnolia & Golden Stamen</option>
-                        <option value="lotus_zen_sanctuary">🪷 Sacred Lotus Sanctuary & Water Lily Pad</option>
-                        <option value="protea_king_exotic">🪸 Blush King Protea & Silver Dollar Leaves</option>
-                        <option value="wisteria_waterfall">🍇 Hanging Violet Wisteria Waterfall & Vines</option>
-                        <option value="tuscan_olive_citrus">🍋 Tuscan Olive Branch & Sweet Lemon Blossom</option>
-                        <option value="hibiscus_coral_flame">🌺 Coral Flame Hibiscus & Island Breeze</option>
-                        <option value="bird_of_paradise_sun">🦜 Bird of Paradise & Exotic Sun Fan</option>
-                      </optgroup>
-                      <optgroup label="Soft Pastel & Seasonal Blooms">
-                        <option value="cherry_blossom_branch">🌸 Spring Cherry Blossom & Sakura Petals</option>
-                        <option value="hydrangea_cloud_cluster">🫐 Blue Hydrangea Cloud & Fluffy Cluster</option>
-                        <option value="sunflower_sunset_burst">🌻 Golden Sunflower & Sunset Rays</option>
-                        <option value="iris_royal_amethyst">🪻 Royal Iris & Velvet Amethyst</option>
-                        <option value="azalea_pink_cluster">🌸 Pink Azalea Cluster & Soft Petal Cloud</option>
-                        <option value="eucalyptus_cotton_pod">🌿 Silver Eucalyptus & Fluffy Cotton Pod</option>
-                        <option value="dahlia_peach_sorbet">🍑 Peach Sorbet Dahlia & Golden Berries</option>
-                        <option value="anemone_blush_ribbon">🎀 Blush Anemone & Flowing Chiffon Ribbon</option>
-                        <option value="hellebore_winter_rose">❄️ Winter Hellebore Rose & Frost Leaves</option>
-                      </optgroup>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-gray-600">Corner Vector Illustration</label>
-                    <select
-                      className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium text-gray-800"
-                      value={preferences.cornerMotif || 'rose_peony'}
-                      onChange={(e) => setPreferences({ ...preferences, cornerMotif: e.target.value as any })}
-                    >
-                      <option value="rose_peony">🌹 Rose & Peony Corner Vignette</option>
-                      <option value="eucalyptus_wild">🌿 Wild Eucalyptus Sprigs</option>
-                      <option value="gold_filigree">✨ Gold Filigree Corner Ornaments</option>
-                      <option value="tuscan_arch">🏛️ Tuscan Floral Arch Header</option>
-                      <option value="none">🚫 Minimalist (No Corner Motifs)</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-semibold text-gray-600">Frame Inset Style</label>
-                    <select
-                      className="w-full text-xs p-2 rounded-lg border border-gray-200 bg-white font-medium text-gray-800"
-                      value={preferences.frameStyle || 'standard'}
-                      onChange={(e) => setPreferences({ ...preferences, frameStyle: e.target.value as any })}
-                    >
-                      <option value="standard">🖼️ Signature Stationers Frame</option>
-                      <option value="double_gold_inset">✨ Double Gold Foil Inset Line</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Texture Sliders Stack & Fine-Tuning */}
-                <div className="flex flex-col gap-4">
-                  <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-brand-cocoa tracking-wider uppercase">
-                      🎨 Fine Art Paper & Texture Fine-Tuning
-                    </span>
-                    <button
-                      onClick={() => {
-                        setPreferences({
-                          ...preferences,
-                          paperOpacity: 10,
-                          watercolorOpacity: 25,
-                          goldFlecksDensity: 12,
-                          shadowOpacity: 15,
-                          borderWidth: 3,
-                          showDeckledEdge: true,
-                        });
-                        triggerNotification("Reset texture settings to Atelier Defaults!");
+                  {sidebarTab === 'content' && (
+                    <SlideEditorAccordion
+                      carouselData={carouselData}
+                      setCarouselData={setCarouselData}
+                      activeSlide={activeSlide}
+                      slideCount={slideCount}
+                      onFocusSlide={(id) => {
+                        setActiveSlide(id);
+                        setViewMode('editor');
                       }}
-                      className="text-[10px] text-brand-terracotta hover:underline font-bold"
-                    >
-                      Reset Defaults
-                    </button>
-                  </div>
-
-                  {/* Deckled Edge Hand-Cut Paper Toggle */}
-                  <div className="p-3 bg-gray-50 rounded-xl border flex justify-between items-center">
-                    <div>
-                      <label className="text-xs font-semibold text-gray-700 block">Deckled Hand-Torn Edge</label>
-                      <span className="text-[10px] text-gray-400">Authentic cotton rag deckled paper border</span>
-                    </div>
-                    <button
-                      onClick={() => setPreferences({ ...preferences, showDeckledEdge: !preferences.showDeckledEdge })}
-                      className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                        preferences.showDeckledEdge
-                          ? 'bg-brand-cocoa text-white shadow-xs'
-                          : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
-                      }`}
-                    >
-                      {preferences.showDeckledEdge ? 'ON' : 'OFF'}
-                    </button>
-                  </div>
-
-                  {/* Cotton paper grain opacity */}
-                  <div className="p-3 bg-gray-50 rounded-xl border">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-gray-600">Cotton Paper Fiber Grain</label>
-                      <span className="text-xs font-mono font-bold text-brand-cocoa">{preferences.paperOpacity}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="30"
-                      className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-cocoa"
-                      value={preferences.paperOpacity}
-                      onChange={(e) => setPreferences({ ...preferences, paperOpacity: Number(e.target.value) })}
+                      onUpdateAllFooters={handleUpdateAllFooters}
                     />
-                  </div>
-
-                  {/* Watercolor wash intensity */}
-                  <div className="p-3 bg-gray-50 rounded-xl border">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-gray-600">Watercolor Blend Wash</label>
-                      <span className="text-xs font-mono font-bold text-brand-cocoa">{preferences.watercolorOpacity}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="5"
-                      max="75"
-                      className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-cocoa"
-                      value={preferences.watercolorOpacity}
-                      onChange={(e) => setPreferences({ ...preferences, watercolorOpacity: Number(e.target.value) })}
-                    />
-                  </div>
-
-                  {/* Gold flecks count */}
-                  <div className="p-3 bg-gray-50 rounded-xl border">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-gray-600">Gold Foil Flecks Density</label>
-                      <span className="text-xs font-mono font-bold text-brand-cocoa">{preferences.goldFlecksDensity} flecks</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="20"
-                      className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-cocoa"
-                      value={preferences.goldFlecksDensity}
-                      onChange={(e) => setPreferences({ ...preferences, goldFlecksDensity: Number(e.target.value) })}
-                    />
-                  </div>
-
-                  {/* Drop shadows depth */}
-                  <div className="p-3 bg-gray-50 rounded-xl border">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-gray-600">Card Depth Shadow Layer</label>
-                      <span className="text-xs font-mono font-bold text-brand-cocoa">{Math.round(preferences.shadowOpacity / 5)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="50"
-                      className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-cocoa"
-                      value={preferences.shadowOpacity}
-                      onChange={(e) => setPreferences({ ...preferences, shadowOpacity: Number(e.target.value) })}
-                    />
-                  </div>
-
-                  {/* Border width */}
-                  <div className="p-3 bg-gray-50 rounded-xl border">
-                    <div className="flex justify-between items-center mb-1">
-                      <label className="text-xs font-semibold text-gray-600">Border Frame Thickness</label>
-                      <span className="text-xs font-mono font-bold text-brand-cocoa">{preferences.borderWidth}px</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="8"
-                      className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-cocoa"
-                      value={preferences.borderWidth}
-                      onChange={(e) => setPreferences({ ...preferences, borderWidth: Number(e.target.value) })}
-                    />
-                  </div>
+                  )}
                 </div>
+              </>
+            )}
+
+            {/* WORKSPACE 2: COVER LAYOUT STUDIO (20 COMPOSITIONS) */}
+            {workspaceMode === 'covers' && (
+              <div className="p-5">
+                <CoverLayoutStudio
+                  selectedArchetype={preferences.layoutArchetype}
+                  colors={brandColors}
+                  onSelectArchetype={(arch) => {
+                    setPreferences((prev) => ({ ...prev, layoutArchetype: arch }));
+                    setActiveSlide(1);
+                    setViewMode('editor');
+                    triggerNotification(
+                      `Applied "${LAYOUT_ARCHETYPE_LABELS[arch]?.name}" layout`
+                    );
+                  }}
+                />
               </div>
             )}
 
-          </div>
-        </aside>
+            {/* WORKSPACE 3: UNIFIED ASSETS & TYPOGRAPHY STUDIO */}
+            {workspaceMode === 'assets_type' && (
+              <div className="p-5 flex flex-col gap-6 text-xs">
+                {/* Target Slide Switcher */}
+                <div className="flex flex-col gap-2 bg-[#FAF6F0] p-3 rounded border border-[#D9C2B6]">
+                  <span className="font-semibold text-[#5D1F28]">
+                    Target Slide for Visual Media: Slide {activeSlide} of {slideCount}
+                  </span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {slideIndices.map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => setActiveSlide(num)}
+                        className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                          activeSlide === num
+                            ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                            : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                        }`}
+                      >
+                        S{num}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-        {/* B. Middle Column: Dynamic Canvas Stage */}
-        <main className="flex-grow flex flex-col items-center p-6 md:p-8 justify-center gap-6 relative" id="canvas-stage">
-          
-          {/* Zoom & Slide Navigation Bar */}
-          <div className="flex items-center justify-between w-full max-w-[500px]" id="canvas-actions-bar">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Slide focus:</span>
-              <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-lg shadow-xs border">
-                {[1, 2, 3, 4, 5, 6].map((id) => (
+                {/* Unified Floral Asset Browser (Photography + 22 Illustrations) */}
+                <section className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1.5">
+                    <span className="font-serif font-semibold text-[#5D1F28] text-base flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 text-[#C46D53]" />
+                      Floral Media &amp; Illustrations
+                    </span>
+                    <span className="text-[10px] text-[#6D4548]">
+                      12 Photos · {FLORAL_ILLUSTRATIONS.length} Vectors
+                    </span>
+                  </div>
+
+                  {/* Asset Category Tabs */}
+                  <div className="grid grid-cols-2 gap-1 bg-[#F4EDE3] p-1 rounded border border-[#D9C2B6] text-[10px] font-semibold">
+                    {(
+                      [
+                        { id: 'photography', label: 'Photography (12)' },
+                        { id: 'illustrations', label: 'Illustrations (16)' },
+                        { id: 'decorative', label: 'Decorative (4)' },
+                        { id: 'petals_overlays', label: 'Petals & Overlays (2)' },
+                      ] as { id: AssetBrowserTab; label: string }[]
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setAssetTab(t.id)}
+                        className={`py-1.5 px-2 rounded cursor-pointer ${
+                          assetTab === t.id
+                            ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                            : 'text-[#6D4548] hover:text-[#5D1F28]'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {assetTab === 'photography' ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-2">
+                        {FLORAL_PHOTO_LIST.map((photo) => {
+                          const selected = activePhotoPlacement.photoId === photo.id;
+                          return (
+                            <button
+                              key={photo.id}
+                              type="button"
+                              onClick={() => {
+                                updateCurrentSlidePhoto({
+                                  photoId: photo.id,
+                                  scale: 1,
+                                  posX: 50,
+                                  posY: 50,
+                                });
+                                if (activeIllustrationPlacement.mode === 'illustration_only') {
+                                  updateCurrentSlideIllustration({ mode: 'photo_plus_illustration' });
+                                }
+                              }}
+                              className={`rounded border overflow-hidden text-left cursor-pointer ${
+                                selected
+                                  ? 'border-[#5D1F28] ring-2 ring-[#5D1F28]/30'
+                                  : 'border-[#D9C2B6] hover:border-[#C46D53]'
+                              }`}
+                            >
+                              <img
+                                src={photo.src}
+                                alt={photo.alt}
+                                className="w-full h-20 object-cover"
+                              />
+                              <div className="p-1.5 bg-white">
+                                <span className="text-[11px] font-semibold text-[#5D1F28] block truncate">
+                                  {photo.title}
+                                </span>
+                                <span className="text-[9px] text-[#6D4548] line-clamp-1">
+                                  {photo.tags.slice(0, 3).join(' · ')}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => customPhotoInputRef.current?.click()}
+                        className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded border border-[#5D1F28] bg-[#FAF6F0] text-[#5D1F28] font-semibold cursor-pointer hover:bg-[#F4EDE3]"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Upload Custom Bouquet Photo (Slide {activeSlide})
+                      </button>
+
+                      {/* Crop / Zoom / Scrim */}
+                      <div className="p-3 rounded bg-[#FAF6F0] border border-[#D9C2B6] flex flex-col gap-2.5">
+                        <div className="flex justify-between items-center">
+                          <span className="font-semibold text-[#5D1F28]">
+                            Photo Crop &amp; Scrim
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCurrentSlidePhoto({ scale: 1, posX: 50, posY: 50 })
+                            }
+                            className="text-[10px] text-[#C46D53] font-semibold cursor-pointer"
+                          >
+                            Center
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <span className="text-[10px] text-[#6D4548] block">
+                              Zoom ({activePhotoPlacement.scale.toFixed(2)}x)
+                            </span>
+                            <input
+                              type="range"
+                              min={0.9}
+                              max={1.8}
+                              step={0.05}
+                              value={activePhotoPlacement.scale}
+                              onChange={(e) =>
+                                updateCurrentSlidePhoto({ scale: parseFloat(e.target.value) })
+                              }
+                              className="w-full accent-[#5D1F28]"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-[#6D4548] block">
+                              Scrim ({preferences.scrimIntensity}%)
+                            </span>
+                            <input
+                              type="range"
+                              min={25}
+                              max={80}
+                              step={1}
+                              value={preferences.scrimIntensity}
+                              onChange={(e) =>
+                                setPreferences((p) => ({
+                                  ...p,
+                                  scrimIntensity: parseInt(e.target.value, 10),
+                                }))
+                              }
+                              className="w-full accent-[#5D1F28]"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    /* Illustrated Botanical & Ornament Collections */
+                    <div className="flex flex-col gap-3">
+                      <div className="bg-[#FAF6F0] p-2.5 rounded border border-[#D9C2B6] flex flex-col gap-2">
+                        <span className="font-semibold text-[#5D1F28]">
+                          Display Mode (Slide {activeSlide})
+                        </span>
+                        <div className="grid grid-cols-3 gap-1 text-[10px] font-semibold">
+                          {(
+                            [
+                              { id: 'photo_plus_illustration', label: 'Photo + Overlay' },
+                              { id: 'illustration_only', label: 'Illustration Only' },
+                              { id: 'photo_only', label: 'Photo Only' },
+                            ] as const
+                          ).map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => updateCurrentSlideIllustration({ mode: m.id })}
+                              className={`py-1.5 px-1 rounded cursor-pointer ${
+                                activeIllustrationPlacement.mode === m.id
+                                  ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                  : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {FLORAL_ILLUSTRATIONS.filter((ill) => ill.category === assetTab).map(
+                          (ill) => {
+                            const selected =
+                              activeIllustrationPlacement.illustrationId === ill.id;
+                            return (
+                              <button
+                                key={ill.id}
+                                type="button"
+                                onClick={() =>
+                                  updateCurrentSlideIllustration({
+                                    illustrationId: ill.id,
+                                    mode:
+                                      activeIllustrationPlacement.mode === 'photo_only'
+                                        ? 'photo_plus_illustration'
+                                        : activeIllustrationPlacement.mode,
+                                  })
+                                }
+                                className={`p-2 rounded border text-left flex flex-col gap-1.5 cursor-pointer ${
+                                  selected
+                                    ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28]'
+                                    : 'border-[#D9C2B6] bg-white hover:border-[#C46D53]'
+                                }`}
+                              >
+                                <div className="w-full h-16 bg-[#FAF6F0] rounded-xs flex items-center justify-center p-1">
+                                  <FloralIllustrationGraphic
+                                    id={ill.id}
+                                    tone={activeIllustrationPlacement.tone}
+                                    className="h-full w-auto"
+                                  />
+                                </div>
+                                <span className="text-[11px] font-semibold text-[#5D1F28] truncate">
+                                  {ill.title}
+                                </span>
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+
+                      {activeIllustrationPlacement.illustrationId !== 'none' && (
+                        <div className="p-3 rounded bg-[#FAF6F0] border border-[#D9C2B6] flex flex-col gap-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-[#5D1F28]">
+                              Illustration Placement &amp; Tone
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateCurrentSlideIllustration({ illustrationId: 'none' })
+                              }
+                              className="text-[10px] text-[#C46D53] font-semibold cursor-pointer"
+                            >
+                              Remove Overlay
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-1 text-[10px] font-semibold">
+                            {(['crimson', 'burgundy', 'gold', 'ivory'] as const).map((toneOpt) => (
+                              <button
+                                key={toneOpt}
+                                type="button"
+                                onClick={() =>
+                                  updateCurrentSlideIllustration({ tone: toneOpt })
+                                }
+                                className={`py-1 rounded capitalize cursor-pointer ${
+                                  activeIllustrationPlacement.tone === toneOpt
+                                    ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                    : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
+                                }`}
+                              >
+                                {toneOpt}
+                              </button>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <span className="text-[10px] text-[#6D4548]">
+                                Scale ({activeIllustrationPlacement.scale.toFixed(2)}x)
+                              </span>
+                              <input
+                                type="range"
+                                min={0.4}
+                                max={1.8}
+                                step={0.05}
+                                value={activeIllustrationPlacement.scale}
+                                onChange={(e) =>
+                                  updateCurrentSlideIllustration({
+                                    scale: parseFloat(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[#5D1F28]"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-[#6D4548]">
+                                Opacity ({activeIllustrationPlacement.opacity}%)
+                              </span>
+                              <input
+                                type="range"
+                                min={15}
+                                max={100}
+                                step={5}
+                                value={activeIllustrationPlacement.opacity}
+                                onChange={(e) =>
+                                  updateCurrentSlideIllustration({
+                                    opacity: parseInt(e.target.value, 10),
+                                  })
+                                }
+                                className="w-full accent-[#5D1F28]"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-[#6D4548]">
+                                Horizontal ({activeIllustrationPlacement.posX}%)
+                              </span>
+                              <input
+                                type="range"
+                                min={5}
+                                max={95}
+                                value={activeIllustrationPlacement.posX}
+                                onChange={(e) =>
+                                  updateCurrentSlideIllustration({
+                                    posX: parseInt(e.target.value, 10),
+                                  })
+                                }
+                                className="w-full accent-[#5D1F28]"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-[#6D4548]">
+                                Vertical ({activeIllustrationPlacement.posY}%)
+                              </span>
+                              <input
+                                type="range"
+                                min={10}
+                                max={92}
+                                value={activeIllustrationPlacement.posY}
+                                onChange={(e) =>
+                                  updateCurrentSlideIllustration({
+                                    posY: parseInt(e.target.value, 10),
+                                  })
+                                }
+                                className="w-full accent-[#5D1F28]"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                {/* Phase 2: 5 Professional Font Families + Live Specimen & Granular Controls */}
+                <section className="flex flex-col gap-3 border-t border-[#D9C2B6] pt-4">
+                  <span className="font-serif font-semibold text-[#5D1F28] text-base flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#C46D53]" />
+                    Five Studio Fonts &amp; Live Specimen
+                  </span>
+
+                  {/* Live Typography Preview Specimen */}
+                  <div
+                    className="p-4 rounded border flex flex-col gap-1.5"
+                    style={{
+                      backgroundColor: brandColors.primarySurface,
+                      borderColor: brandColors.metallicAccent,
+                    }}
+                  >
+                    <span className="text-[10px] uppercase tracking-widest text-[#6D4548]">
+                      Live Type Preview
+                    </span>
+                    <p
+                      style={{
+                        fontFamily: resolveFontCss(preferences.serifFont),
+                        fontWeight: preferences.headingWeight,
+                        fontStyle: preferences.headingItalic ? 'italic' : 'normal',
+                        textTransform: preferences.headingUppercase ? 'uppercase' : 'none',
+                        letterSpacing: `${preferences.letterSpacingEm}em`,
+                        lineHeight: preferences.lineHeight,
+                        fontSize: '24px',
+                        color: brandColors.deepAccent,
+                      }}
+                    >
+                      {carouselData.slide1.headline}
+                    </p>
+                    <p
+                      style={{
+                        fontFamily: resolveFontCss(preferences.sansFont),
+                        fontWeight: preferences.bodyWeight,
+                        fontSize: '12px',
+                        color: brandColors.inkPrimary,
+                      }}
+                    >
+                      {carouselData.slide1.subheading}
+                    </p>
+                  </div>
+
+                  {/* A-E Ready-Made Font Pairings */}
+                  <div className="flex flex-col gap-1.5">
+                    {TYPOGRAPHY_PRESETS.map((tp) => {
+                      const active = preferences.typographyPresetId === tp.id;
+                      return (
+                        <button
+                          key={tp.id}
+                          type="button"
+                          onClick={() => applyTypographyPreset(tp)}
+                          className={`p-2 rounded border text-left cursor-pointer ${
+                            active
+                              ? 'border-[#5D1F28] bg-[#FAF6F0]'
+                              : 'border-[#D9C2B6] bg-white'
+                          }`}
+                        >
+                          <span className="font-semibold text-[#5D1F28] block">{tp.name}</span>
+                          <span className="text-[10px] text-[#6D4548]">{tp.description}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Family, Weight, Italic, Caps, Spacing Controls */}
+                  <div className="bg-[#FAF6F0] p-3 rounded border border-[#D9C2B6] flex flex-col gap-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
+                          Heading Font
+                        </label>
+                        <select
+                          className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
+                          value={preferences.serifFont}
+                          onChange={(e) => {
+                            const nextFont = e.target.value as SerifFontType;
+                            const meta = STUDIO_FONT_FAMILIES.find((f) => f.id === nextFont);
+                            setPreferences((p) => ({
+                              ...p,
+                              serifFont: nextFont,
+                              headingWeight: meta?.weights.includes(p.headingWeight)
+                                ? p.headingWeight
+                                : meta?.weights[meta.weights.length - 1] || 600,
+                              headingItalic: meta?.supportsItalic ? p.headingItalic : false,
+                            }));
+                          }}
+                        >
+                          <option value="cormorant">Cormorant Garamond</option>
+                          <option value="playfair">Playfair Display</option>
+                          <option value="bodoni">Bodoni Moda</option>
+                          <option value="manrope">Manrope Bold/ExtraBold</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
+                          Body Font
+                        </label>
+                        <select
+                          className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
+                          value={preferences.sansFont}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              sansFont: e.target.value as SansFontType,
+                            }))
+                          }
+                        >
+                          <option value="dmsans">DM Sans</option>
+                          <option value="manrope">Manrope</option>
+                          <option value="cormorant">Cormorant Garamond</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
+                          Heading Weight
+                        </label>
+                        <select
+                          className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
+                          value={preferences.headingWeight}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              headingWeight: parseInt(e.target.value, 10),
+                            }))
+                          }
+                        >
+                          {headingFontMeta.weights.map((w) => (
+                            <option key={w} value={w}>
+                              {w}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
+                          Script Accent
+                        </label>
+                        <select
+                          className="w-full p-1.5 bg-white border border-[#D9C2B6] rounded"
+                          value={preferences.scriptFont}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              scriptFont: e.target.value as ScriptFontType,
+                            }))
+                          }
+                        >
+                          <option value="greatvibes">Great Vibes</option>
+                          <option value="allura">Allura</option>
+                          <option value="pinyon">Pinyon Script</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 pt-1">
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={!headingFontMeta.supportsItalic}
+                          checked={preferences.headingItalic}
+                          onChange={(e) =>
+                            setPreferences((p) => ({ ...p, headingItalic: e.target.checked }))
+                          }
+                          className="accent-[#5D1F28]"
+                        />
+                        <span>Italic Heading</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={preferences.headingUppercase}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              headingUppercase: e.target.checked,
+                            }))
+                          }
+                          className="accent-[#5D1F28]"
+                        />
+                        <span>Uppercase</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-[#6D4548]">
+                          Tracking ({preferences.letterSpacingEm.toFixed(2)}em)
+                        </span>
+                        <input
+                          type="range"
+                          min={-0.04}
+                          max={0.2}
+                          step={0.01}
+                          value={preferences.letterSpacingEm}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              letterSpacingEm: parseFloat(e.target.value),
+                            }))
+                          }
+                          className="w-full accent-[#5D1F28]"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#6D4548]">
+                          Line Height ({preferences.lineHeight.toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={0.88}
+                          max={1.35}
+                          step={0.02}
+                          value={preferences.lineHeight}
+                          onChange={(e) =>
+                            setPreferences((p) => ({
+                              ...p,
+                              lineHeight: parseFloat(e.target.value),
+                            }))
+                          }
+                          className="w-full accent-[#5D1F28]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-[#6D4548]">
+                        Top PNG Logo Height ({preferences.logoHeightCqw.toFixed(1)}cqw)
+                      </span>
+                      <input
+                        type="range"
+                        min={LOGO_GUIDELINES.minHeightCqw}
+                        max={LOGO_GUIDELINES.maxHeightCqw}
+                        step={0.5}
+                        value={preferences.logoHeightCqw}
+                        onChange={(e) =>
+                          setPreferences((p) => ({
+                            ...p,
+                            logoHeightCqw: parseFloat(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-[#5D1F28]"
+                      />
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+          </aside>
+
+          {/* CENTER WORKSPACE: LIVE SLIDE STAGE */}
+          <main className="flex-1 flex flex-col items-center justify-between p-5 md:p-8 bg-[#F4EDE3] overflow-y-auto relative">
+            <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {slideIndices.map((num) => (
                   <button
-                    key={id}
-                    onClick={() => setActiveSlide(id)}
-                    className={`w-7 h-7 rounded-md font-serif font-bold text-xs transition-all ${
-                      activeSlide === id
-                        ? 'bg-brand-cocoa text-[#FFFDF8] scale-110 shadow-sm'
-                        : 'text-gray-400 hover:text-brand-cocoa hover:bg-gray-50'
+                    key={num}
+                    type="button"
+                    onClick={() => setActiveSlide(num)}
+                    className={`px-3 py-1.5 rounded text-xs font-semibold transition-all cursor-pointer ${
+                      activeSlide === num
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'bg-white text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
                     }`}
                   >
-                    {id}
+                    Slide {num}
                   </button>
                 ))}
               </div>
-            </div>
 
-            {/* Quick Single-Slide High-Res Export button (JPEG) */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => executeHighResDownload(activeSlide, 'jpeg')}
-                className="flex items-center gap-1.5 bg-white text-brand-cocoa hover:bg-brand-cream border border-brand-blush px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs transition-all cursor-pointer"
-                title={`Export Slide ${activeSlide} in JPEG format`}
-              >
-                <Download className="w-3.5 h-3.5" />
-                Export Slide {activeSlide} (JPEG)
-              </button>
-            </div>
-          </div>
-
-          {/* Active Canvas Stage based on View Mode */}
-          <div className="w-full flex-grow flex items-center justify-center min-h-[380px] py-4" id="view-mode-container">
-            
-            {/* VIEW MODE 1: STUDIO WORKSPACE */}
-            {viewMode === 'editor' && (
-              <div className="flex flex-col items-center justify-center w-full max-w-[480px]">
-                <div className="relative w-full">
-                  {/* Surrounding measurements */}
-                  <div className="absolute -top-6 left-0 right-0 flex justify-between text-[9px] font-mono text-gray-400 border-b pb-1 select-none pointer-events-none">
-                    <span>X: 0px</span>
-                    <span>3000px High-Res Master</span>
-                    <span>X: 3000px</span>
-                  </div>
-                  <div className="absolute -left-6 top-0 bottom-0 flex flex-col justify-between text-[9px] font-mono text-gray-400 border-r pr-1 select-none pointer-events-none">
-                    <span>Y: 0px</span>
-                    <span className="transform -rotate-90">3000px</span>
-                    <span>Y: 3000px</span>
-                  </div>
-
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={`${activeSlide}-${aspectRatio}`}
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <SlideRenderer
-                        slideId={activeSlide}
-                        data={carouselData}
-                        preferences={preferences}
-                        colors={brandColors}
-                        aspectRatio={aspectRatio}
-                      />
-                    </motion.div>
-                  </AnimatePresence>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-white rounded p-0.5 border border-[#D9C2B6]">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('editor')}
+                    title="Stage Editor"
+                    className={`p-1.5 rounded cursor-pointer ${
+                      viewMode === 'editor' ? 'bg-[#FAF6F0] text-[#5D1F28]' : 'text-[#6D4548]'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('instagram')}
+                    title="Instagram Feed View"
+                    className={`p-1.5 rounded cursor-pointer ${
+                      viewMode === 'instagram'
+                        ? 'bg-[#FAF6F0] text-[#5D1F28]'
+                        : 'text-[#6D4548]'
+                    }`}
+                  >
+                    <Instagram className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    title="Grid Overview"
+                    className={`p-1.5 rounded cursor-pointer ${
+                      viewMode === 'grid' ? 'bg-[#FAF6F0] text-[#5D1F28]' : 'text-[#6D4548]'
+                    }`}
+                  >
+                    <Grid className="w-3.5 h-3.5" />
+                  </button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFramePreview(!mobileFramePreview)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer ${
+                    mobileFramePreview
+                      ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                      : 'bg-white text-[#5D1F28] border-[#D9C2B6]'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" />
+                  Mobile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleExportSinglePng(activeSlide)}
+                  disabled={isExporting}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white border border-[#5D1F28] text-[#5D1F28] text-xs font-semibold hover:bg-[#FAF6F0] cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  PNG S{activeSlide}
+                </button>
               </div>
-            )}
+            </div>
 
-            {/* VIEW MODE 2: INSTAGRAM FEED LIVE SIMULATOR */}
-            {viewMode === 'instagram' && (
-              <div className="w-full max-w-[390px] bg-white rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col select-none" id="phone-mockup">
-                {/* Status Bar */}
-                <div className="px-5 py-2.5 bg-gray-50 flex justify-between items-center text-xs font-semibold text-gray-500 border-b">
-                  <span>9:41</span>
-                  <div className="flex items-center gap-1">
-                    <div className="w-3.5 h-2 bg-gray-500 rounded-xs" />
-                    <div className="w-2 h-2 rounded-full bg-gray-500" />
-                  </div>
-                </div>
-
-                {/* Profile Header */}
-                <div className="p-3 flex items-center justify-between border-b">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-rose to-brand-butter p-0.5 shadow-sm">
-                      <div className="w-full h-full rounded-full bg-[#FFFDF8] border flex items-center justify-center font-serif text-[10px] font-bold text-brand-cocoa">GV</div>
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-gray-900 block leading-tight">gvfloral</span>
-                      <span className="text-[9px] text-gray-400 block">Botanical Atelier</span>
-                    </div>
-                  </div>
-                  <button className="text-gray-400 text-lg font-bold">•••</button>
-                </div>
-
-                {/* Simulated Swipe Carousel Stage */}
-                <div className="relative w-full aspect-square md:aspect-[4/5] bg-gray-100 flex items-center justify-center">
+            {viewMode === 'editor' && (
+              <div className="flex-1 w-full flex flex-col items-center justify-center my-2">
+                <div
+                  className={`w-full mx-auto transition-all duration-300 ${
+                    mobileFramePreview ? 'max-w-[340px]' : stageAspectClass
+                  }`}
+                >
                   <SlideRenderer
                     slideId={activeSlide}
                     data={carouselData}
                     preferences={preferences}
                     colors={brandColors}
+                    brandAssets={brandAssets}
                     aspectRatio={aspectRatio}
-                    className="rounded-none shadow-none"
+                    onRequestUploadLogo={() => logoInputRef.current?.click()}
                   />
-
-                  {/* Left / Right Carousel swiper triggers */}
-                  {activeSlide > 1 && (
-                    <button
-                      onClick={() => setActiveSlide(activeSlide - 1)}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/70 backdrop-blur-md rounded-full flex items-center justify-center text-brand-cocoa shadow-md hover:bg-white transition-all"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                  )}
-                  {activeSlide < 6 && (
-                    <button
-                      onClick={() => setActiveSlide(activeSlide + 1)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-white/70 backdrop-blur-md rounded-full flex items-center justify-center text-brand-cocoa shadow-md hover:bg-white transition-all"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  )}
                 </div>
-
-                {/* Interaction icons */}
-                <div className="p-3 flex justify-between items-center text-gray-800">
-                  <div className="flex items-center gap-3">
-                    <svg className="w-5 h-5 hover:text-red-500 cursor-pointer transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                    <svg className="w-5 h-5 cursor-pointer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                    <svg className="w-5 h-5 cursor-pointer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                  </div>
-                  {/* Indicators dots */}
-                  <div className="flex items-center gap-1 bg-gray-50 px-2 py-1 rounded-full border border-gray-100">
-                    {[1, 2, 3, 4, 5, 6].map((id) => (
-                      <div
-                        key={id}
-                        className={`rounded-full transition-all duration-300 ${
-                          activeSlide === id ? 'w-2 h-2 bg-brand-rose' : 'w-1 h-1 bg-gray-300'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <svg className="w-5 h-5 cursor-pointer" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <div className="mt-3 text-xs font-medium text-[#6D4548]">
+                  Slide {activeSlide} of {slideCount} · {SLIDE_TITLES[activeSlide]} · {aspectRatio}
+                  {activeSlide === 1 &&
+                    ` · ${LAYOUT_ARCHETYPE_LABELS[preferences.layoutArchetype]?.name}`}
                 </div>
+              </div>
+            )}
 
-                {/* Mock description */}
-                <div className="px-3 pb-4 text-xs">
-                  <p className="font-bold mb-1">Liked by vogueweddings and 4,821 others</p>
-                  <p className="leading-relaxed">
-                    <span className="font-bold mr-2">gvfloral</span>
-                    {carouselData.slide1.headline} ✨ {carouselData.slide1.subheading}... <span className="text-gray-400 cursor-pointer">more</span>
+            {viewMode === 'instagram' && (
+              <div className="w-full max-w-[400px] bg-white rounded-xl border border-[#D9C2B6] shadow-md overflow-hidden my-auto">
+                <div className="px-4 py-3 flex items-center justify-between border-b border-gray-100">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-[#5D1F28] flex items-center justify-center text-xs font-semibold text-[#FAF6F0]">
+                      GV
+                    </div>
+                    <div>
+                      <span className="font-semibold text-xs block text-gray-900">gvfloral</span>
+                      <span className="text-[10px] text-gray-500 block">Grace &amp; Vine Floral</span>
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono text-gray-500">
+                    {activeSlide}/{slideCount}
+                  </span>
+                </div>
+                <SlideRenderer
+                  slideId={activeSlide}
+                  data={carouselData}
+                  preferences={preferences}
+                  colors={brandColors}
+                  brandAssets={brandAssets}
+                  aspectRatio={aspectRatio === '9:16' ? '4:5' : aspectRatio}
+                  onRequestUploadLogo={() => logoInputRef.current?.click()}
+                  className="rounded-none shadow-none"
+                />
+                <div className="p-4 text-xs text-gray-800 space-y-1">
+                  <p>
+                    <span className="font-semibold mr-1.5">gvfloral</span>
+                    {carouselData.slide1.headline}
+                    {carouselData.slide1.subHeadline
+                      ? ` — ${carouselData.slide1.subHeadline}`
+                      : ''}
+                    . {carouselData.slide1.subheading} ({carouselData.slide1.preOrderStart})
                   </p>
                 </div>
               </div>
             )}
 
-            {/* VIEW MODE 3: ALL 6 SLIDES CONTINUITY GRID */}
             {viewMode === 'grid' && (
-              <div className="w-full max-w-5xl overflow-x-auto px-4 py-2 flex gap-6 snap-x snap-mandatory" id="continuity-grid">
-                {[1, 2, 3, 4, 5, 6].map((id) => (
-                  <div key={id} className="w-[280px] sm:w-[320px] shrink-0 snap-center flex flex-col gap-2">
-                    <div className="flex justify-between items-center px-1">
-                      <span className="text-xs font-serif font-semibold italic text-brand-cocoa">Slide {id}</span>
+              <div className="w-full max-w-6xl grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 py-4">
+                {slideIndices.map((num) => (
+                  <div key={num} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#5D1F28]">
+                      <span>
+                        Slide {num} · {SLIDE_TITLES[num]}
+                      </span>
                       <button
-                        onClick={() => executeHighResDownload(id, 'jpeg')}
-                        className="text-[10px] text-brand-cocoa hover:underline font-bold"
+                        type="button"
+                        onClick={() => {
+                          setActiveSlide(num);
+                          setViewMode('editor');
+                        }}
+                        className="text-[11px] text-[#C46D53] hover:underline cursor-pointer"
                       >
-                        JPEG Export
+                        Edit
                       </button>
                     </div>
                     <SlideRenderer
-                      slideId={id}
+                      slideId={num}
                       data={carouselData}
                       preferences={preferences}
                       colors={brandColors}
+                      brandAssets={brandAssets}
                       aspectRatio={aspectRatio}
+                      onRequestUploadLogo={() => logoInputRef.current?.click()}
                     />
                   </div>
                 ))}
               </div>
             )}
+          </main>
 
-          </div>
-
-          {/* Info overlay notice */}
-          <div className="flex gap-4 items-center bg-white/80 backdrop-blur-md px-4 py-2.5 rounded-xl border max-w-[500px]">
-            <span className="flex-shrink-0 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <p className="text-[11px] text-gray-500 leading-normal">
-              <span className="font-semibold text-brand-cocoa uppercase tracking-wider block mb-0.5">High-Resolution Vector Renderer</span>
-              All exports are formatted to exact 3000x3000px specifications as crisp JPEGs, ready for Instagram.
-            </p>
-          </div>
-        </main>
-
-        {/* C. Right Sidebar: Social Media Marketing Companion Pro Suite */}
-        <aside className="w-full lg:w-[380px] bg-white border-l border-gray-200 p-4 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-70px)] z-10 shrink-0" id="right-sidebar">
-          <SocialMediaCompanionSuite
-            carouselData={carouselData}
-            preferences={preferences}
-            brandColors={brandColors}
-            activePreset={carouselData.slide1.headline}
-            currentSlideId={activeSlide}
-            onSelectSlide={(slideId) => setActiveSlide(slideId)}
-            triggerNotification={triggerNotification}
-            aspectRatio={aspectRatio}
-          />
-        </aside>
-
-      </div>
-
-      {/* D. Floating Notifications Toast */}
-      <AnimatePresence>
-        {notification && (
-          <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 bg-brand-softblack text-brand-offwhite px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 z-50 text-xs border border-white/10"
-            id="toast-notification"
-          >
-            <div className="w-2 h-2 rounded-full bg-brand-rose animate-ping" />
-            <span className="font-medium tracking-wide">{notification}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* E. HIDDEN RENDERER NODE FOR 3000x3000px PREMIUM VECTOR HIGH-RES EXPORT */}
-      <div className="absolute -left-[9999px] -top-[9999px] overflow-hidden" id="high-res-capture-stage">
-        {isExporting && (
-          <div
-            style={{
-              width: aspectRatio === '1:1' ? '3000px' : '2400px',
-              height: '3000px',
-              position: 'relative',
-            }}
-            id="high-res-capture-node"
-          >
-            <div className="w-full h-full text-[24px]">
-              <SlideRenderer
-                slideId={exportSlideId}
-                data={carouselData}
+          {/* RIGHT COMPANION 2.0 DRAWER */}
+          {showCompanionDrawer && (
+            <aside className="w-full lg:w-[370px] bg-white border-l border-[#D9C2B6] p-5 lg:max-h-[calc(100vh-58px)] overflow-y-auto shrink-0">
+              <SocialMediaCompanionSuite
+                carouselData={carouselData}
                 preferences={preferences}
-                colors={brandColors}
+                brandColors={brandColors}
+                brandAssets={brandAssets}
+                activePreset={activePreset}
+                currentSlideId={activeSlide}
+                slideCount={slideCount}
+                onSelectSlide={setActiveSlide}
+                triggerNotification={triggerNotification}
                 aspectRatio={aspectRatio}
-                className="rounded-none shadow-none"
-                isHighRes={true}
+                onRequestUploadLogo={() => logoInputRef.current?.click()}
               />
-            </div>
-          </div>
-        )}
+            </aside>
+          )}
+        </div>
+      )}
+
+      {/* Offscreen High-Resolution Export Canvas */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          left: '-10000px',
+          top: '0px',
+          pointerEvents: 'none',
+          opacity: isExporting ? 1 : 0,
+        }}
+      >
+        <div id="high-res-capture-node">
+          <SlideRenderer
+            slideId={exportSlideId}
+            data={carouselData}
+            preferences={preferences}
+            colors={brandColors}
+            brandAssets={brandAssets}
+            aspectRatio={aspectRatio}
+            isHighRes
+          />
+        </div>
       </div>
 
-      {/* F. Export Progress Modal Backdrop overlay */}
-      {showExportModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-[#FFFDF8] rounded-2xl max-w-md w-full p-6 text-center shadow-2xl border border-brand-blush/40 flex flex-col items-center gap-4">
-            <div className="p-3.5 rounded-full bg-brand-cream text-brand-cocoa">
-              <Sparkles className="w-6 h-6 animate-spin" />
-            </div>
-            <div>
-              <h3 className="font-serif italic text-lg font-bold text-brand-cocoa">JPEG High-Res Render Engine</h3>
-              <p className="text-xs text-gray-500 mt-1">Generating 3000x3000px high-resolution JPEG carousel slides.</p>
-            </div>
-            <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-brand-cocoa h-full rounded-full animate-pulse" style={{ width: '100%' }} />
-            </div>
-            <span className="text-xs font-mono font-semibold text-brand-cocoa">{exportProgress}</span>
-            <p className="text-[10px] text-gray-400">Your high-resolution JPEG downloads will complete automatically in sequence.</p>
+      {/* Texture Studio Modal */}
+      {showTextureModal && (
+        <TextureStudio
+          colors={brandColors}
+          activeTextureId={preferences.activeTextureId || 'none'}
+          textureOpacity={preferences.textureOpacity || 50}
+          onSelectTexture={handleSelectTexture}
+          onClose={() => setShowTextureModal(false)}
+        />
+      )}
+
+      {/* Campaign Collections & Art Direction Modal */}
+      {showCollectionModal && (
+        <CampaignCollectionsModal
+          colors={brandColors}
+          onApplyCollection={handleApplyCampaignCollection}
+          onApplyArtDirection={handleApplyArtDirection}
+          onClose={() => setShowCollectionModal(false)}
+        />
+      )}
+
+      {/* Export Progress Overlay */}
+      {isExporting && (
+        <div className="fixed inset-0 bg-[#2E0E14]/65 backdrop-blur-xs flex items-center justify-center z-50">
+          <div className="bg-[#FAF6F0] border border-[#B8965A] rounded-md px-6 py-5 max-w-sm w-full text-center shadow-xl">
+            <h3 className="font-serif text-xl font-semibold text-[#5D1F28]">
+              Preparing Studio Export
+            </h3>
+            <p className="text-xs text-[#6D4548] mt-1.5">{exportProgress}</p>
           </div>
         </div>
       )}
 
+      {/* Toast Notification */}
+      {notification && (
+        <div className="fixed bottom-5 right-5 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2.5 rounded-md shadow-lg text-xs font-medium z-50 border border-[#B8965A]">
+          {notification}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,334 @@
+import {
+  BrandAssetsState,
+  BrandColors,
+  StudioFontId,
+  StylePreferences,
+  TemplateTheme,
+  TypographyPreset,
+} from '../types';
+
+export const OFFICIAL_MASTER_LOGO_PATH =
+  '/assets/aistudio/file_000000009ce48246b8121d182dbf2461_0eed71de.png';
+
+export const BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v2';
+
+export const BRAND_INFO = {
+  name: 'Grace & Vine Floral',
+  monogram: 'GV',
+  tagline: 'Rooted in Grace',
+  handle: '@gvfloral',
+  studioTitle: 'Grace & Vine Floral · Botanical Atelier',
+};
+
+export const LOGO_GUIDELINES = {
+  minClearSpaceCqw: 2.2,
+  defaultHeightCqw: 12.5,
+  minHeightCqw: 9.0,
+  maxHeightCqw: 17.5,
+  position: 'TOP_CENTER_LOCKED' as const,
+};
+
+export const DEFAULT_BRAND_ASSETS: BrandAssetsState = {
+  masterLogoUrl: OFFICIAL_MASTER_LOGO_PATH,
+  logoFileName: 'grace-and-vine-master-logo.png',
+  isDefaultLogo: true,
+};
+
+export function loadBrandAssets(): BrandAssetsState {
+  try {
+    const raw = localStorage.getItem(BRAND_STORAGE_KEY);
+    if (!raw) return DEFAULT_BRAND_ASSETS;
+    const parsed = JSON.parse(raw) as BrandAssetsState;
+    return {
+      masterLogoUrl: parsed.masterLogoUrl === undefined ? OFFICIAL_MASTER_LOGO_PATH : parsed.masterLogoUrl,
+      logoFileName: parsed.logoFileName || 'grace-and-vine-master-logo.png',
+      isDefaultLogo: Boolean(parsed.isDefaultLogo),
+    };
+  } catch {
+    return DEFAULT_BRAND_ASSETS;
+  }
+}
+
+export function saveBrandAssets(state: BrandAssetsState): void {
+  try {
+    localStorage.setItem(BRAND_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota warnings on large custom PNGs
+  }
+}
+
+export const TUSCAN_TERRACOTTA_COLORS: BrandColors = {
+  primarySurface: '#FAF6F0',   // Warm ivory
+  secondarySurface: '#F4EDE3', // Soft ivory-linen card
+  deepAccent: '#5D1F28',       // Deep burgundy
+  terracotta: '#C46D53',       // Warm terracotta
+  mutedAccent: '#E2B4B2',      // Muted blush
+  metallicAccent: '#B8965A',   // Subtle antique gold
+  inkPrimary: '#361318',       // Deep burgundy ink for high contrast
+  inkMuted: '#6D4548',         // Muted warm burgundy-taupe
+  borderHairline: '#D9C2B6',
+  blush: '#E2B4B2',
+  rose: '#C46D53',
+  watercolor: '#F2E5DD',
+  candy: '#F5E4DF',
+  mint: '#B8965A',
+  sage: '#B8965A',
+  seafoam: '#EDE3D7',
+  butter: '#B8965A',
+  cream: '#F4EDE3',
+  offwhite: '#FAF6F0',
+  cocoa: '#5D1F28',
+  softblack: '#361318',
+};
+
+export const TUSCAN_SUNSET_COLORS: BrandColors = {
+  primarySurface: '#FDF8F0',   // Warm cream
+  secondarySurface: '#F9ECE2', // Soft cream-peach card
+  deepAccent: '#48151E',       // Richer burgundy
+  terracotta: '#F1C3AF',       // Soft peach
+  mutedAccent: '#C88A8E',      // Dusty rose
+  metallicAccent: '#9E744B',   // Muted bronze
+  inkPrimary: '#2E0E14',       // Deep sunset burgundy ink
+  inkMuted: '#6A4044',         // Soft rose-bronze body text
+  borderHairline: '#DEC4B8',
+  blush: '#F1C3AF',
+  rose: '#C88A8E',
+  watercolor: '#F8E3D9',
+  candy: '#F6DBD4',
+  mint: '#9E744B',
+  sage: '#9E744B',
+  seafoam: '#F2E5DC',
+  butter: '#9E744B',
+  cream: '#F9ECE2',
+  offwhite: '#FDF8F0',
+  cocoa: '#48151E',
+  softblack: '#2E0E14',
+};
+
+// Strictly TWO approved Tuscan themes
+export const BRAND_THEMES: TemplateTheme[] = [
+  {
+    id: 'tuscan_terracotta',
+    name: 'Tuscan Terracotta',
+    subtitle: 'Theme A · Warm Terracotta, Deep Burgundy & Ivory',
+    description:
+      'Sun-warmed terracotta paired with deep burgundy typography, muted blush softness, warm ivory parchment, and subtle antique gold hairlines.',
+    typographyId: 'luxury_editorial',
+    colors: TUSCAN_TERRACOTTA_COLORS,
+  },
+  {
+    id: 'tuscan_sunset',
+    name: 'Tuscan Sunset',
+    subtitle: 'Theme B · Richer Burgundy, Dusty Rose & Soft Peach',
+    description:
+      'Richer dusk burgundy grounded by dusty rose blooms, soft peach light, warm cream surfaces, and muted bronze details.',
+    typographyId: 'modern_romance',
+    colors: TUSCAN_SUNSET_COLORS,
+  },
+];
+
+// Phase 2: Five Professional Font Families + Supported Weights
+export interface StudioFontMeta {
+  id: StudioFontId;
+  name: string;
+  cssFamily: string;
+  classification: string;
+  weights: number[];
+  supportsItalic: boolean;
+  specimen: string;
+}
+
+export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
+  {
+    id: 'cormorant',
+    name: 'Cormorant Garamond',
+    cssFamily: '"Cormorant Garamond", Georgia, serif',
+    classification: 'Editorial High-Contrast Serif',
+    weights: [300, 400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'Rooted in Grace & Crimson Petals',
+  },
+  {
+    id: 'playfair',
+    name: 'Playfair Display',
+    cssFamily: '"Playfair Display", Georgia, serif',
+    classification: 'Luxury Display Serif',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: "Valentine's Reserve Collection",
+  },
+  {
+    id: 'bodoni',
+    name: 'Bodoni Moda',
+    cssFamily: '"Bodoni Moda", Georgia, serif',
+    classification: 'Fashion Campaign Didone',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'ATELIER FLORAL COUTURE',
+  },
+  {
+    id: 'dmsans',
+    name: 'DM Sans',
+    cssFamily: '"DM Sans", sans-serif',
+    classification: 'Modern Studio Grotesque',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'Preorders open January 3–31, 2027.',
+  },
+  {
+    id: 'manrope',
+    name: 'Manrope',
+    cssFamily: '"Manrope", sans-serif',
+    classification: 'Contemporary Geometric Sans',
+    weights: [400, 500, 600, 700, 800],
+    supportsItalic: false,
+    specimen: '25 TO 200 CUSTOM ROSES',
+  },
+];
+
+export function resolveFontCss(font: string): string {
+  switch (font) {
+    case 'playfair':
+      return '"Playfair Display", Georgia, serif';
+    case 'bodoni':
+      return '"Bodoni Moda", Georgia, serif';
+    case 'dmsans':
+      return '"DM Sans", sans-serif';
+    case 'manrope':
+      return '"Manrope", sans-serif';
+    default:
+      return '"Cormorant Garamond", Georgia, serif';
+  }
+}
+
+// Phase 2: Ready-Made Font Combinations (+ legacy ID compatibility)
+export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
+  {
+    id: 'luxury_editorial',
+    name: 'A · Luxury Editorial',
+    description: 'Cormorant Garamond Semibold + DM Sans Regular',
+    headingFont: 'cormorant',
+    bodyFont: 'dmsans',
+    serifFont: 'cormorant',
+    sansFont: 'dmsans',
+    scriptFont: 'greatvibes',
+    headingWeight: 600,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: false,
+    letterSpacingEm: 0.01,
+    lineHeight: 1.0,
+  },
+  {
+    id: 'fashion_campaign',
+    name: 'B · Fashion Campaign',
+    description: 'Bodoni Moda Bold + Manrope Medium',
+    headingFont: 'bodoni',
+    bodyFont: 'manrope',
+    serifFont: 'bodoni',
+    sansFont: 'manrope',
+    scriptFont: 'pinyon',
+    headingWeight: 700,
+    bodyWeight: 500,
+    headingItalic: false,
+    headingUppercase: true,
+    letterSpacingEm: 0.04,
+    lineHeight: 0.96,
+  },
+  {
+    id: 'modern_romance',
+    name: 'C · Modern Romance',
+    description: 'Playfair Display Italic/Semibold + DM Sans',
+    headingFont: 'playfair',
+    bodyFont: 'dmsans',
+    serifFont: 'playfair',
+    sansFont: 'dmsans',
+    scriptFont: 'allura',
+    headingWeight: 600,
+    bodyWeight: 400,
+    headingItalic: true,
+    headingUppercase: false,
+    letterSpacingEm: 0,
+    lineHeight: 1.04,
+  },
+  {
+    id: 'bold_statement',
+    name: 'D · Bold Statement',
+    description: 'Manrope ExtraBold (800) + Cormorant Garamond',
+    headingFont: 'manrope',
+    bodyFont: 'cormorant',
+    serifFont: 'manrope',
+    sansFont: 'cormorant',
+    scriptFont: 'greatvibes',
+    headingWeight: 800,
+    bodyWeight: 500,
+    headingItalic: false,
+    headingUppercase: true,
+    letterSpacingEm: 0.03,
+    lineHeight: 0.98,
+  },
+  {
+    id: 'premium_classic',
+    name: 'E · Premium Classic',
+    description: 'Playfair Display Bold + Manrope Regular',
+    headingFont: 'playfair',
+    bodyFont: 'manrope',
+    serifFont: 'playfair',
+    sansFont: 'manrope',
+    scriptFont: 'allura',
+    headingWeight: 700,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: false,
+    letterSpacingEm: 0.01,
+    lineHeight: 1.02,
+  },
+];
+
+export function resolveTypographyPreset(id?: string): TypographyPreset {
+  if (id === 'tuscan_editorial') return TYPOGRAPHY_PRESETS[0];
+  if (id === 'romantic_heirloom') return TYPOGRAPHY_PRESETS[2];
+  if (id === 'modern_atelier') return TYPOGRAPHY_PRESETS[1];
+  return TYPOGRAPHY_PRESETS.find((t) => t.id === id) || TYPOGRAPHY_PRESETS[0];
+}
+
+export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
+  themeId: 'tuscan_terracotta',
+  layoutArchetype: 'editorial_luxury',
+  typographyPresetId: 'luxury_editorial',
+  serifFont: 'cormorant',
+  sansFont: 'dmsans',
+  scriptFont: 'greatvibes',
+  headingWeight: 600,
+  bodyWeight: 400,
+  headingItalic: false,
+  headingUppercase: false,
+  letterSpacingEm: 0.01,
+  lineHeight: 1.0,
+  logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
+  showGvMonogramWatermark: true,
+  showFrameBorder: true,
+  scrimIntensity: 52,
+  slidePhotos: {
+    1: { photoId: 'roses_crimson_velvet', scale: 1, posX: 50, posY: 50 },
+    2: { photoId: 'roses_ivory_yellow', scale: 1, posX: 50, posY: 50 },
+    3: { photoId: 'ribbon_babys_breath', scale: 1, posX: 50, posY: 50 },
+    4: { photoId: 'tulips_lilies', scale: 1, posX: 50, posY: 50 },
+    5: { photoId: 'florist_hands_wrapping', scale: 1, posX: 50, posY: 50 },
+    6: { photoId: 'grand_hundred_bouquet', scale: 1, posX: 50, posY: 50 },
+    7: { photoId: 'light_pink_white_roses', scale: 1, posX: 50, posY: 50 },
+  },
+  slideIllustrations: {
+    1: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.9, posX: 82, posY: 78, opacity: 75, tone: 'ivory' },
+    2: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.85, posX: 85, posY: 80, opacity: 50, tone: 'crimson' },
+    3: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.85, posX: 85, posY: 80, opacity: 50, tone: 'crimson' },
+    4: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.85, posX: 85, posY: 80, opacity: 50, tone: 'crimson' },
+    5: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.85, posX: 85, posY: 80, opacity: 50, tone: 'crimson' },
+    6: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.9, posX: 82, posY: 76, opacity: 70, tone: 'ivory' },
+    7: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.8, posX: 88, posY: 82, opacity: 45, tone: 'burgundy' },
+  },
+};
+
+export function getThemeById(id?: string): TemplateTheme {
+  return BRAND_THEMES.find((t) => t.id === id) || BRAND_THEMES[0];
+}
