@@ -3,15 +3,19 @@ import {
   MotionSceneTransition,
   MotionTextAnimation,
   StudioFontId,
+  TextureLayerConfig,
 } from '../types';
 import { FLORAL_PHOTO_LIST } from '../data/floralPhotos';
 import { getSceneTimelineWindows, getTotalMotionDuration } from '../data/motionCampaign';
 import { resolveFontCss } from '../brand/brandSystem';
+import { generateTextureTileDataUrl } from './textureEngine';
 
 export interface LoadedMotionAssets {
   photos: Record<string, HTMLImageElement>;
   masterLogo: HTMLImageElement | null;
 }
+
+const motionTexCache = new Map<string, HTMLImageElement>();
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -325,6 +329,7 @@ export interface MotionRenderOptions {
   assets: LoadedMotionAssets;
   headingFontId: StudioFontId;
   bodyFontId: StudioFontId;
+  textureLayer?: TextureLayerConfig;
 }
 
 export function renderMotionFrame(
@@ -333,7 +338,7 @@ export function renderMotionFrame(
   h: number,
   opts: MotionRenderOptions
 ) {
-  const { timeSec, scenes, assets, headingFontId, bodyFontId } = opts;
+  const { timeSec, scenes, assets, headingFontId, bodyFontId, textureLayer } = opts;
   const totalSec = Math.max(2, getTotalMotionDuration(scenes));
   const clampedTime = Math.max(0, Math.min(totalSec - 0.001, timeSec));
   const windows = getSceneTimelineWindows(scenes);
@@ -579,6 +584,41 @@ export function renderMotionFrame(
     ctx.restore();
   }
 
-  // 7. Per-scene Opening Transition Effect
+  // 7. Active Studio Texture & Film Grain Overlay (when enabled)
+  if (textureLayer && textureLayer.visible && textureLayer.textureId !== 'none') {
+    const tileUrl = generateTextureTileDataUrl(textureLayer.textureId);
+    if (tileUrl) {
+      let texImg = motionTexCache.get(textureLayer.textureId);
+      if (!texImg) {
+        texImg = new Image();
+        texImg.src = tileUrl;
+        motionTexCache.set(textureLayer.textureId, texImg);
+      }
+      if (texImg.complete && texImg.naturalWidth > 0) {
+        const pattern = ctx.createPattern(texImg, 'repeat');
+        if (pattern) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.05, Math.min(1, textureLayer.opacity / 100));
+          ctx.globalCompositeOperation =
+            textureLayer.blendMode === 'screen'
+              ? 'screen'
+              : textureLayer.blendMode === 'overlay'
+              ? 'overlay'
+              : textureLayer.blendMode === 'soft-light'
+              ? 'soft-light'
+              : textureLayer.blendMode === 'multiply'
+              ? 'multiply'
+              : 'source-over';
+          const scaleFactor = Math.max(0.4, (textureLayer.scale || 100) / 100);
+          ctx.scale(scaleFactor, scaleFactor);
+          ctx.fillStyle = pattern;
+          ctx.fillRect(0, 0, w / scaleFactor, h / scaleFactor);
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  // 8. Per-scene Opening Transition Effect
   drawTransitionOverlay(ctx, w, h, scene.transition, clamp01(localT / 0.62));
 }

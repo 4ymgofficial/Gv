@@ -46,6 +46,66 @@ app.post('/api/ai-social', async (req, res) => {
   }
 });
 
+// API endpoint for isolated botanical floral illustration generation
+app.post('/api/generate-floral-art', async (req, res) => {
+  try {
+    const { subject, style } = req.body as { subject?: string; style?: string };
+    if (!subject || !subject.trim()) {
+      return res.status(400).json({ error: 'Missing floral subject description.' });
+    }
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(503).json({
+        error: 'GEMINI_API_KEY is not configured on the server. Upload a PNG artwork or choose from the 26 curated studio pieces.',
+      });
+    }
+
+    const styleHints: Record<string, string> = {
+      watercolor: 'translucent layered watercolor botanical painting, delicate petal washes, fine sable brush detail',
+      gouache: 'rich matte impasto gouache floral painting, velvety opaque pigments, painterly brushstrokes',
+      hand_painted: 'fine hand-painted botanical atelier study, luminous highlights and subtle organic veining',
+      editorial_luxury: 'high-fashion luxury botanical ink and wash illustration, sculptural petals',
+      engraving: '19th-century vintage copperplate botanical engraving with delicate muted terracotta and crimson ink tint',
+      papercut: 'layered dimensional relief paper-cut floral sculpture with crisp soft shadows',
+      sculptural: 'contemporary sculptural floral composition with architectural form',
+      mixed_media: 'expressive mixed-media floral painting with delicate charcoal contour accents',
+    };
+
+    const prompt = [
+      `Isolated botanical floral artwork of: ${subject.trim()}.`,
+      `Art style: ${styleHints[style || 'watercolor'] || styleHints.watercolor}.`,
+      'Composition: single large standalone floral arrangement or stem centered with generous breathing room.',
+      'Background: strictly pure solid #FFFFFF seamless studio white background with zero frame, zero border, zero vignette, and zero text.',
+    ].join(' ');
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite-image',
+      contents: { parts: [{ text: prompt }] },
+      config: {
+        imageConfig: {
+          aspectRatio: '3:4',
+        },
+      },
+    });
+
+    for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+      if (part.inlineData?.data) {
+        const mime = part.inlineData.mimeType ?? 'image/png';
+        return res.json({ imageDataUrl: `data:${mime};base64,${part.inlineData.data}` });
+      }
+    }
+
+    return res.status(502).json({ error: 'Image model returned no image bytes.' });
+  } catch (error: any) {
+    console.error('Server Floral Art API error:', error);
+    const status = Number(error?.status) || 500;
+    return res.status(status).json({
+      error:
+        error?.message ||
+        'Image generation unavailable on current API key tier. Choose any of the 26 studio floral artworks or upload a PNG.',
+    });
+  }
+});
+
 // Setup Vite middleware in dev or static serving in production
 async function startServer() {
   const isProduction = process.env.NODE_ENV === 'production';

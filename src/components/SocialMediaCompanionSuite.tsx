@@ -38,6 +38,7 @@ import {
   StylePreferences,
 } from '../types';
 import { SlideRenderer } from './SlideRenderer';
+import { SocialPlatformIcon, SocialPlatformKey } from './SocialIcons';
 
 export interface SocialMediaCompanionSuiteProps {
   carouselData: CarouselData;
@@ -762,25 +763,28 @@ Return strictly valid JSON with exact keys:
               </button>
             </div>
             <div className="grid grid-cols-3 gap-1 text-[10px]">
-              {[
-                { id: 'instagram_feed', label: 'IG Feed' },
-                { id: 'instagram_story', label: 'IG Stories' },
-                { id: 'instagram_reels', label: 'IG Reels' },
-                { id: 'tiktok', label: 'TikTok' },
-                { id: 'pinterest', label: 'Pinterest' },
-                { id: 'facebook', label: 'Facebook' },
-                { id: 'whatsapp_status', label: 'WhatsApp' },
-              ].map((m) => (
+              {(
+                [
+                  { id: 'instagram_feed', label: 'IG Feed', iconKey: 'instagram' },
+                  { id: 'instagram_story', label: 'IG Stories', iconKey: 'instagram' },
+                  { id: 'instagram_reels', label: 'IG Reels', iconKey: 'instagram' },
+                  { id: 'tiktok', label: 'TikTok', iconKey: 'tiktok' },
+                  { id: 'pinterest', label: 'Pinterest', iconKey: 'pinterest' },
+                  { id: 'facebook', label: 'Facebook', iconKey: 'facebook' },
+                  { id: 'whatsapp_status', label: 'WhatsApp', iconKey: 'whatsapp' },
+                ] as { id: MockupPlatform; label: string; iconKey: SocialPlatformKey }[]
+              ).map((m) => (
                 <button
                   key={m.id}
-                  onClick={() => setMockupPlatform(m.id as MockupPlatform)}
-                  className={`py-1 px-1.5 rounded font-medium text-center cursor-pointer ${
+                  onClick={() => setMockupPlatform(m.id)}
+                  className={`py-1.5 px-1.5 rounded font-medium text-center cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
                     mockupPlatform === m.id
                       ? 'bg-[#5D1F28] text-[#FAF6F0]'
                       : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
                   }`}
                 >
-                  {m.label}
+                  <SocialPlatformIcon platform={m.iconKey} className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{m.label}</span>
                 </button>
               ))}
             </div>
@@ -928,7 +932,11 @@ Return strictly valid JSON with exact keys:
             {(mockupPlatform === 'pinterest' || mockupPlatform === 'facebook') && (
               <div className="w-full bg-white text-gray-900 rounded-xl overflow-hidden text-[10px] flex flex-col p-2.5 gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-gray-900">
+                  <span className="font-semibold text-gray-900 flex items-center gap-1.5">
+                    <SocialPlatformIcon
+                      platform={mockupPlatform === 'pinterest' ? 'pinterest' : 'facebook'}
+                      className="w-3.5 h-3.5 text-[#5D1F28]"
+                    />
                     {mockupPlatform === 'pinterest'
                       ? 'Grace & Vine Floral · Pin'
                       : 'Grace & Vine Floral · Page'}

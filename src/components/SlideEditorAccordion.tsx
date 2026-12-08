@@ -329,9 +329,31 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       {carouselData.slide2.roseTiers &&
                       carouselData.slide2.roseTiers.length > 0 ? (
                         <div className="flex flex-col gap-1.5">
-                          <span className="text-[10px] text-[#6D4548]">
-                            Enter final dollar pricing for 25–200 roses (empty displays &ldquo;Price awaiting input&rdquo;):
-                          </span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-[#6D4548]">
+                              Edit 25–200 rose pricing displayed on Slide 2:
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const defaults = ['$85', '$160', '$230', '$295', '$360', '$425', '$485', '$550'];
+                                const allFilled = carouselData.slide2.roseTiers!.every((t) => t.price.trim().length > 0);
+                                const nextTiers = carouselData.slide2.roseTiers!.map((tier, idx) => ({
+                                  ...tier,
+                                  price: allFilled ? '' : defaults[idx] || '$95',
+                                }));
+                                setCarouselData((p) => ({
+                                  ...p,
+                                  slide2: { ...p.slide2, roseTiers: nextTiers },
+                                }));
+                              }}
+                              className="text-[10px] font-semibold text-[#C46D53] hover:underline cursor-pointer shrink-0"
+                            >
+                              {carouselData.slide2.roseTiers.every((t) => t.price.trim().length > 0)
+                                ? 'Clear Prices'
+                                : 'Fill Suggested'}
+                            </button>
+                          </div>
                           <div className="grid grid-cols-2 gap-1.5">
                             {carouselData.slide2.roseTiers.map((tier, idx) => (
                               <div
@@ -344,7 +366,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                                 <input
                                   type="text"
                                   placeholder="$—"
-                                  className="w-20 px-1.5 py-0.5 text-[11px] bg-white border border-[#D9C2B6] rounded text-right"
+                                  className="w-20 px-1.5 py-0.5 text-[11px] font-bold text-[#5D1F28] bg-white border border-[#D9C2B6] rounded text-right"
                                   value={tier.price}
                                   onChange={(e) => {
                                     const nextTiers = [...carouselData.slide2.roseTiers!];

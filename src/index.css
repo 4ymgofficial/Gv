@@ -35,19 +35,16 @@
   --color-brand-softblack: #2A1619;
 }
 
-/* Fine archival linen paper grain */
-.archival-linen {
-  position: relative;
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
-.archival-linen::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(93, 31, 40, 0.03) 1px, transparent 0);
-  background-size: 10px 10px;
-  pointer-events: none;
-  z-index: 1;
+/* Clean slide stage base (textures applied explicitly as controlled layer) */
+.archival-linen {
+  position: relative;
 }
 
 /* Balanced headline wrapping */

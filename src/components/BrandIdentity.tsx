@@ -2,6 +2,7 @@ import React from 'react';
 import { BrandAssetsState, BrandColors } from '../types';
 import { BRAND_INFO, LOGO_GUIDELINES } from '../brand/brandSystem';
 import { Upload } from 'lucide-react';
+import { SocialPlatformIcon } from './SocialIcons';
 
 interface GvMonogramProps {
   colors: BrandColors;
@@ -101,6 +102,28 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
   variant = 'light-band',
   onRequestUploadLogo,
 }) => {
+  const [resolvedLogoUrl, setResolvedLogoUrl] = React.useState<string | null>(
+    brandAssets.masterLogoUrl
+  );
+
+  React.useEffect(() => {
+    let active = true;
+    const raw = brandAssets.masterLogoUrl;
+    if (!raw) {
+      setResolvedLogoUrl(null);
+      return;
+    }
+    setResolvedLogoUrl(raw);
+    import('../utils/logoProcessor').then(({ processTransparentLogo }) => {
+      processTransparentLogo(raw).then((cutout) => {
+        if (active && cutout) setResolvedLogoUrl(cutout);
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [brandAssets.masterLogoUrl]);
+
   const safeHeight = Math.max(
     LOGO_GUIDELINES.minHeightCqw,
     Math.min(LOGO_GUIDELINES.maxHeightCqw, logoHeightCqw)
@@ -147,28 +170,29 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
         paddingBottom: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.75}cqw`,
         paddingLeft: '5cqw',
         paddingRight: '5cqw',
-        backgroundColor: variant === 'light-band' ? '#FFFFFFF4' : 'transparent',
+        backgroundColor: variant === 'light-band' ? colors.primarySurface : 'transparent',
         borderBottom:
           variant === 'light-band' ? `1px solid ${colors.borderHairline}` : undefined,
       }}
     >
       <div
-        className="flex items-center justify-center rounded-sm"
+        className="flex items-center justify-center"
         style={{
-          padding: variant === 'embedded' ? '1.2cqw 2.4cqw' : '0.4cqw 1.6cqw',
-          backgroundColor: variant === 'embedded' ? '#FFFFFFF5' : 'transparent',
-          boxShadow:
-            variant === 'embedded' ? '0 4px 18px rgba(46, 14, 20, 0.12)' : undefined,
+          padding: variant === 'embedded' ? '1.1cqw 2.4cqw' : '0.2cqw 1cqw',
+          backgroundColor: variant === 'embedded' ? 'rgba(250, 246, 240, 0.90)' : 'transparent',
+          borderRadius: variant === 'embedded' ? '0.9cqw' : undefined,
+          border: variant === 'embedded' ? `1px solid ${colors.borderHairline}` : undefined,
+          boxShadow: variant === 'embedded' ? '0 4px 18px rgba(46, 14, 20, 0.14)' : undefined,
         }}
       >
         <img
-          src={brandAssets.masterLogoUrl}
+          src={resolvedLogoUrl || brandAssets.masterLogoUrl}
           alt={BRAND_INFO.name}
           referrerPolicy="no-referrer"
           style={{
             height: `${safeHeight}cqw`,
             width: 'auto',
-            maxWidth: '48cqw',
+            maxWidth: '52cqw',
             objectFit: 'contain',
             display: 'block',
           }}
@@ -184,10 +208,11 @@ interface BrandFooterProps {
   showMonogram?: boolean;
   secondaryNote?: string;
   onDarkSurface?: boolean;
+  showSocialIcons?: boolean;
 }
 
 /**
- * Consistent Studio Footer with complementary GV monogram & @gvfloral handle.
+ * Consistent Studio Footer with complementary GV monogram, social media icons & @gvfloral handle.
  */
 export const BrandFooter: React.FC<BrandFooterProps> = ({
   colors,
@@ -195,9 +220,10 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
   showMonogram = true,
   secondaryNote = BRAND_INFO.tagline,
   onDarkSurface = false,
+  showSocialIcons = true,
 }) => {
   const textColor = onDarkSurface ? '#FAF6F0' : colors.deepAccent;
-  const mutedColor = onDarkSurface ? 'rgba(250, 246, 240, 0.78)' : colors.inkMuted;
+  const mutedColor = onDarkSurface ? 'rgba(250, 246, 240, 0.82)' : colors.inkMuted;
   const dividerColor = onDarkSurface ? 'rgba(250, 246, 240, 0.25)' : colors.borderHairline;
 
   return (
@@ -207,7 +233,7 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
         borderTop: `1px solid ${dividerColor}`,
       }}
     >
-      <div className="flex items-center gap-[1.8cqw]">
+      <div className="flex items-center gap-[1.8cqw] min-w-0">
         {showMonogram && (
           <GvMonogram
             colors={
@@ -219,9 +245,10 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
           />
         )}
         <span
+          className="truncate"
           style={{
             fontFamily: '"DM Sans", sans-serif',
-            fontSize: '2.0cqw',
+            fontSize: '1.95cqw',
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
             color: mutedColor,
@@ -231,17 +258,32 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
         </span>
       </div>
 
-      <span
-        style={{
-          fontFamily: '"Cormorant Garamond", Georgia, serif',
-          fontSize: '2.9cqw',
-          fontWeight: 600,
-          letterSpacing: '0.04em',
-          color: textColor,
-        }}
-      >
-        {handleText || '@gvfloral'}
-      </span>
+      <div className="flex items-center gap-[1.6cqw] shrink-0">
+        {showSocialIcons && (
+          <div className="flex items-center gap-[1.1cqw]" style={{ color: textColor, opacity: 0.82 }}>
+            <span className="inline-flex items-center justify-center" style={{ width: '2.5cqw', height: '2.5cqw' }}>
+              <SocialPlatformIcon platform="instagram" className="w-full h-full" />
+            </span>
+            <span className="inline-flex items-center justify-center" style={{ width: '2.4cqw', height: '2.4cqw' }}>
+              <SocialPlatformIcon platform="tiktok" className="w-full h-full" />
+            </span>
+            <span className="inline-flex items-center justify-center" style={{ width: '2.4cqw', height: '2.4cqw' }}>
+              <SocialPlatformIcon platform="pinterest" className="w-full h-full" />
+            </span>
+          </div>
+        )}
+        <span
+          style={{
+            fontFamily: '"Cormorant Garamond", Georgia, serif',
+            fontSize: '2.9cqw',
+            fontWeight: 600,
+            letterSpacing: '0.04em',
+            color: textColor,
+          }}
+        >
+          {handleText || '@gvfloral'}
+        </span>
+      </div>
     </footer>
   );
 };

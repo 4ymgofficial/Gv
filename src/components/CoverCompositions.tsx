@@ -7,6 +7,7 @@ import {
   StylePreferences,
 } from '../types';
 import { getFloralPhoto } from '../data/floralPhotos';
+import { getLargeFloralArtwork, resolveFloralArtworkPng } from '../data/floralArtwork';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { GvMonogram } from './BrandIdentity';
 
@@ -19,6 +20,50 @@ interface FloralPhotoFrameProps {
   roundedClass?: string;
   borderColor?: string;
 }
+
+export const LargeArtworkImg: React.FC<{
+  artworkId: string;
+  customDataUrl?: string;
+  colors?: BrandColors;
+  className?: string;
+  style?: React.CSSProperties;
+  alt?: string;
+}> = ({ artworkId, customDataUrl, colors, className = 'w-full h-full object-contain', style, alt }) => {
+  const asset = React.useMemo(() => getLargeFloralArtwork(artworkId), [artworkId]);
+  const [pngUrl, setPngUrl] = React.useState<string>(() => customDataUrl || asset?.rawSrc || '');
+
+  React.useEffect(() => {
+    let active = true;
+    if (customDataUrl && !asset) {
+      import('../utils/artworkCutout').then(({ processIsolatedArtworkToTransparentPng }) => {
+        processIsolatedArtworkToTransparentPng(customDataUrl, 36).then((url) => {
+          if (active && url) setPngUrl(url);
+        });
+      });
+      return () => {
+        active = false;
+      };
+    }
+    if (!asset) return;
+    resolveFloralArtworkPng(asset, customDataUrl, colors).then((url) => {
+      if (active && url) setPngUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [asset, customDataUrl, colors]);
+
+  if (!pngUrl) return null;
+  return (
+    <img
+      src={pngUrl}
+      alt={alt || asset?.title || 'Editorial botanical vector artwork'}
+      referrerPolicy="no-referrer"
+      className={className}
+      style={style}
+    />
+  );
+};
 
 export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
   placement,
@@ -37,6 +82,7 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
     illustration.illustrationId !== 'none';
 
   if (isIllustrationOnly) {
+    const largeArt = getLargeFloralArtwork(illustration.illustrationId);
     return (
       <div
         className={`w-full h-full relative overflow-hidden flex items-center justify-center ${roundedClass} ${className}`}
@@ -46,16 +92,25 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
         }}
       >
         <div
+          className="flex items-center justify-center"
           style={{
-            width: `${68 * (illustration.scale || 1)}%`,
-            height: `${68 * (illustration.scale || 1)}%`,
-            opacity: (illustration.opacity ?? 90) / 100,
+            width: `${Math.min(96, 84 * (illustration.scale || 1))}%`,
+            height: `${Math.min(96, 84 * (illustration.scale || 1))}%`,
+            opacity: (illustration.opacity ?? 95) / 100,
           }}
         >
-          <FloralIllustrationGraphic
-            id={illustration.illustrationId as any}
-            tone={illustration.tone || 'crimson'}
-          />
+          {largeArt ? (
+            <LargeArtworkImg
+              artworkId={largeArt.id}
+              colors={colors}
+              className="w-full h-full object-contain drop-shadow-sm"
+            />
+          ) : (
+            <FloralIllustrationGraphic
+              id={illustration.illustrationId as any}
+              tone={illustration.tone || 'crimson'}
+            />
+          )}
         </div>
       </div>
     );
@@ -64,7 +119,8 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
   const libraryPhoto = getFloralPhoto(
     placement?.photoId && placement.photoId !== 'custom'
       ? placement.photoId
-      : fallbackPhotoId
+      : fallbackPhotoId,
+    colors
   );
 
   const imgSrc =
@@ -216,21 +272,20 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               borderColor={colors.metallicAccent}
             />
             <div
-              className="absolute inset-x-[3cqw] bottom-[2.2cqw] px-[3cqw] py-[1.8cqw] flex items-center justify-between gap-[2cqw]"
+              className="absolute inset-x-[2.5cqw] bottom-[2cqw] px-[2.6cqw] py-[1.4cqw] flex items-center justify-between gap-[2cqw]"
               style={{
-                backgroundColor: 'rgba(250, 246, 240, 0.94)',
+                backgroundColor: 'rgba(250, 246, 240, 0.95)',
                 border: `1px solid ${colors.metallicAccent}`,
               }}
             >
               <span
-                className="truncate"
-                style={{ ...bodyStyle, fontSize: `${2.15 * scaleMod}cqw`, color: colors.inkPrimary }}
+                style={{ ...bodyStyle, fontSize: `${2.0 * scaleMod}cqw`, color: colors.inkPrimary, lineHeight: 1.25 }}
               >
                 {s1.subheading}
               </span>
               <span
                 className="shrink-0 font-semibold"
-                style={{ ...bodyStyle, fontSize: `${2.05 * scaleMod}cqw`, color: colors.deepAccent }}
+                style={{ ...bodyStyle, fontSize: `${2.0 * scaleMod}cqw`, color: colors.deepAccent, fontVariantNumeric: 'tabular-nums' }}
               >
                 {s1.preOrderStart}
               </span>
@@ -584,11 +639,6 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
             />
           </div>
 
-          {/* Floating Crimson Rose Petal Depth Layer */}
-          <div className="absolute inset-0 pointer-events-none z-10 gv-petal-float opacity-85">
-            <FloralIllustrationGraphic id="floating_petal_cascade" tone="crimson" />
-          </div>
-
           <div className="relative z-20 p-[5.5cqw] flex flex-col items-center text-center gap-[1.5cqw]">
             <span style={{ ...bodyStyle, fontSize: fsMicro, letterSpacing: '0.2em', color: '#F1C3AF', fontWeight: 600 }}>
               {s1.eyebrow}
@@ -724,15 +774,10 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               roundedClass="rounded-sm"
               borderColor={colors.borderHairline}
             />
-            <div className="absolute -bottom-[2cqw] -right-[3cqw] w-[18cqw] h-[22cqw] pointer-events-none opacity-85">
-              <FloralIllustrationGraphic id="line_art_rose" tone="burgundy" />
-            </div>
           </div>
 
           <div className="col-span-6 flex flex-col justify-center gap-[1.8cqw] pl-[1cqw] relative z-10">
-            <div className="w-[14cqw] h-[3.5cqw]">
-              <FloralIllustrationGraphic id="small_leaf_accent" tone="gold" />
-            </div>
+            <div className="w-[10cqw] h-[1px]" style={{ backgroundColor: colors.metallicAccent }} />
             <span style={{ ...bodyStyle, fontSize: fsMicro, letterSpacing: '0.18em', color: colors.inkMuted, fontWeight: 600 }}>
               {s1.eyebrow}
             </span>

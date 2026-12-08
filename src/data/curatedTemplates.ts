@@ -9,11 +9,16 @@ import {
   TypographyPresetId,
 } from '../types';
 import {
+  VALENTINES_CURATED_PRESETS,
   VALENTINES_SLIDE_7_DISCLAIMER,
-  createValentinesPreset,
 } from './valentinesCampaign';
 
 export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
+  {
+    id: 'valentines_preorder',
+    name: "Valentine's 2027",
+    description: '5 flagship 7-slide preorder looks (Jan 3–31, 2027) with rose pricing, payment logos & notice.',
+  },
   {
     id: 'birthday_special',
     name: 'Birthday Special',
@@ -2265,22 +2270,16 @@ const CURATED_BLUEPRINTS: CuratedTemplateBlueprint[] = [
   },
 ];
 
-// Combine 40 curated category presets (5 per category × 8 categories) + 2 Valentine's Day Preorder Flagship Presets
-export const CURATED_CATEGORY_PRESETS: CampaignPreset[] = registerCategoryTemplates(CURATED_BLUEPRINTS);
+// Combine 45 curated category presets (5 per category × 9 unified categories including Valentine's 2027)
+export const VALENTINES_PRESETS: CampaignPreset[] = VALENTINES_CURATED_PRESETS;
 
-export const VALENTINES_PRESETS: CampaignPreset[] = [
-  createValentinesPreset('tuscan_terracotta'),
-  createValentinesPreset('tuscan_sunset'),
+export const CURATED_CATEGORY_PRESETS: CampaignPreset[] = [
+  ...VALENTINES_CURATED_PRESETS,
+  ...registerCategoryTemplates(CURATED_BLUEPRINTS),
 ];
 
-export const ALL_TEMPLATES: CampaignPreset[] = [
-  ...VALENTINES_PRESETS,
-  ...CURATED_CATEGORY_PRESETS,
-];
+export const ALL_TEMPLATES: CampaignPreset[] = CURATED_CATEGORY_PRESETS;
 
 export function getTemplatesByCategory(categoryId: CategoryId): CampaignPreset[] {
-  if (categoryId === 'valentines_preorder') {
-    return VALENTINES_PRESETS;
-  }
   return CURATED_CATEGORY_PRESETS.filter((t) => t.categoryId === categoryId);
 }

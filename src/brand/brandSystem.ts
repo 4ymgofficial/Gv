@@ -127,7 +127,7 @@ export const BRAND_THEMES: TemplateTheme[] = [
   },
 ];
 
-// Phase 2: Five Professional Font Families + Supported Weights
+// Expanded Studio Font Families + Supported Weights
 export interface StudioFontMeta {
   id: StudioFontId;
   name: string;
@@ -167,6 +167,51 @@ export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
     specimen: 'ATELIER FLORAL COUTURE',
   },
   {
+    id: 'cinzel',
+    name: 'Cinzel',
+    cssFamily: '"Cinzel", Georgia, serif',
+    classification: 'Monumental Roman Engraved Serif',
+    weights: [400, 500, 600, 700],
+    supportsItalic: false,
+    specimen: 'ANNOUNCING VALENTINE PREORDERS',
+  },
+  {
+    id: 'fraunces',
+    name: 'Fraunces',
+    cssFamily: '"Fraunces", Georgia, serif',
+    classification: 'Warm Soft-Serif Editorial',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'Soft Tuscan Petals & Warm Wax',
+  },
+  {
+    id: 'italiana',
+    name: 'Italiana',
+    cssFamily: '"Italiana", Georgia, serif',
+    classification: 'Sculptural Runway Hairline Serif',
+    weights: [400],
+    supportsItalic: false,
+    specimen: 'GRACE & VINE ATELIER',
+  },
+  {
+    id: 'lora',
+    name: 'Lora',
+    cssFamily: '"Lora", Georgia, serif',
+    classification: 'Poetic Book & Lettering Serif',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'Thoughtfully Curated Fresh Stems',
+  },
+  {
+    id: 'baskerville',
+    name: 'Libre Baskerville',
+    cssFamily: '"Libre Baskerville", Georgia, serif',
+    classification: 'Classic Botanical Heritage Serif',
+    weights: [400, 700],
+    supportsItalic: true,
+    specimen: 'Handcrafted Satin Ribbon Finish',
+  },
+  {
     id: 'dmsans',
     name: 'DM Sans',
     cssFamily: '"DM Sans", sans-serif',
@@ -184,6 +229,24 @@ export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
     supportsItalic: false,
     specimen: '25 TO 200 CUSTOM ROSES',
   },
+  {
+    id: 'jakarta',
+    name: 'Plus Jakarta Sans',
+    cssFamily: '"Plus Jakarta Sans", sans-serif',
+    classification: 'Crisp Architectural UI Sans',
+    weights: [400, 500, 600, 700],
+    supportsItalic: true,
+    specimen: 'Complimentary pickup & local courier.',
+  },
+  {
+    id: 'outfit',
+    name: 'Outfit',
+    cssFamily: '"Outfit", sans-serif',
+    classification: 'Clean Luxury Clean-Cut Sans',
+    weights: [400, 500, 600, 700],
+    supportsItalic: false,
+    specimen: 'Zelle · Cash App · Venmo · Apple Pay',
+  },
 ];
 
 export function resolveFontCss(font: string): string {
@@ -192,16 +255,30 @@ export function resolveFontCss(font: string): string {
       return '"Playfair Display", Georgia, serif';
     case 'bodoni':
       return '"Bodoni Moda", Georgia, serif';
+    case 'cinzel':
+      return '"Cinzel", Georgia, serif';
+    case 'fraunces':
+      return '"Fraunces", Georgia, serif';
+    case 'italiana':
+      return '"Italiana", Georgia, serif';
+    case 'lora':
+      return '"Lora", Georgia, serif';
+    case 'baskerville':
+      return '"Libre Baskerville", Georgia, serif';
     case 'dmsans':
       return '"DM Sans", sans-serif';
     case 'manrope':
       return '"Manrope", sans-serif';
+    case 'jakarta':
+      return '"Plus Jakarta Sans", sans-serif';
+    case 'outfit':
+      return '"Outfit", sans-serif';
     default:
       return '"Cormorant Garamond", Georgia, serif';
   }
 }
 
-// Phase 2: Ready-Made Font Combinations (+ legacy ID compatibility)
+// Ready-Made Font Combinations (A through J — 10 Distinct Vibes)
 export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
   {
     id: 'luxury_editorial',
@@ -283,6 +360,137 @@ export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
     letterSpacingEm: 0.01,
     lineHeight: 1.02,
   },
+  {
+    id: 'tuscan_monument',
+    name: 'F · Tuscan Monument',
+    description: 'Cinzel Engraved + Plus Jakarta Sans Crisp',
+    headingFont: 'cinzel',
+    bodyFont: 'jakarta',
+    serifFont: 'cinzel',
+    sansFont: 'jakarta',
+    scriptFont: 'pinyon',
+    headingWeight: 600,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: true,
+    letterSpacingEm: 0.06,
+    lineHeight: 1.02,
+  },
+  {
+    id: 'warm_atelier',
+    name: 'G · Warm Atelier',
+    description: 'Fraunces Soft Display + Outfit Clean Sans',
+    headingFont: 'fraunces',
+    bodyFont: 'outfit',
+    serifFont: 'fraunces',
+    sansFont: 'outfit',
+    scriptFont: 'alexbrush',
+    headingWeight: 600,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: false,
+    letterSpacingEm: -0.01,
+    lineHeight: 1.0,
+  },
+  {
+    id: 'vogue_couture',
+    name: 'H · Runway Couture',
+    description: 'Italiana High-Fashion + Plus Jakarta Sans',
+    headingFont: 'italiana',
+    bodyFont: 'jakarta',
+    serifFont: 'italiana',
+    sansFont: 'jakarta',
+    scriptFont: 'sacramento',
+    headingWeight: 400,
+    bodyWeight: 500,
+    headingItalic: false,
+    headingUppercase: true,
+    letterSpacingEm: 0.05,
+    lineHeight: 0.98,
+  },
+  {
+    id: 'poetic_monograph',
+    name: 'I · Poetic Monograph',
+    description: 'Lora Editorial Italic + Manrope Clean Body',
+    headingFont: 'lora',
+    bodyFont: 'manrope',
+    serifFont: 'lora',
+    sansFont: 'manrope',
+    scriptFont: 'alexbrush',
+    headingWeight: 600,
+    bodyWeight: 400,
+    headingItalic: true,
+    headingUppercase: false,
+    letterSpacingEm: 0,
+    lineHeight: 1.04,
+  },
+  {
+    id: 'modern_heritage',
+    name: 'J · Modern Heritage',
+    description: 'Libre Baskerville Bold + Outfit Studio Sans',
+    headingFont: 'baskerville',
+    bodyFont: 'outfit',
+    serifFont: 'baskerville',
+    sansFont: 'outfit',
+    scriptFont: 'greatvibes',
+    headingWeight: 700,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: false,
+    letterSpacingEm: 0.01,
+    lineHeight: 1.05,
+  },
+];
+
+export const PRICING_STYLE_OPTIONS = [
+  {
+    id: 'editorial_card' as const,
+    name: 'Editorial Framed Cards',
+    description: 'Outlined ivory cards with crisp serif stem counts and highlighted price tags',
+  },
+  {
+    id: 'dark_luxury_tiles' as const,
+    name: 'Burgundy Velvet Tiles',
+    description: 'High-contrast deep burgundy tiles with luminous ivory text and warm gold prices',
+  },
+  {
+    id: 'ledger_rows' as const,
+    name: 'Atelier Ledger Rows',
+    description: 'Full-width ruled price ledger lines for instant menu legibility',
+  },
+  {
+    id: 'badge_grid' as const,
+    name: 'Boutique Price Badges',
+    description: 'Structured tier boxes with top accent ribbon & bold price strip',
+  },
+];
+
+export const NUMBERING_STYLE_OPTIONS = [
+  {
+    id: 'solid_badge' as const,
+    name: 'Solid Burgundy Badge',
+    description: 'High-contrast filled number square/circle that stands out immediately',
+  },
+  {
+    id: 'editorial_serif' as const,
+    name: 'Large Editorial Numeral',
+    description: 'Oversized bold 01 · 02 · 03 serif numbering in burgundy & bronze',
+  },
+  {
+    id: 'circled_seal' as const,
+    name: 'Double-Ring Seal',
+    description: 'Refined circular stamped seal badge with framed tabular numbers',
+  },
+  {
+    id: 'roman_numeral' as const,
+    name: 'Roman Numerals (I · II · III)',
+    description: 'Timeless Tuscan Roman numerals in luxury serif typography',
+  },
+  {
+    id: 'minimal_mono' as const,
+    name: 'Studio Index (NO. 01)',
+    description: 'Bold crisp modern uppercase tag indexing every step and guideline',
+  },
 ];
 
 export function resolveTypographyPreset(id?: string): TypographyPreset {
@@ -305,6 +513,8 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   headingUppercase: false,
   letterSpacingEm: 0.01,
   lineHeight: 1.0,
+  pricingStyle: 'editorial_card',
+  numberingStyle: 'solid_badge',
   logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
   showGvMonogramWatermark: true,
   showFrameBorder: true,
@@ -326,6 +536,16 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
     5: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.85, posX: 85, posY: 80, opacity: 50, tone: 'crimson' },
     6: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.9, posX: 82, posY: 76, opacity: 70, tone: 'ivory' },
     7: { illustrationId: 'none', mode: 'photo_plus_illustration', scale: 0.8, posX: 88, posY: 82, opacity: 45, tone: 'burgundy' },
+  },
+  slideLayers: {},
+  textureLayer: {
+    textureId: 'none',
+    visible: false,
+    opacity: 45,
+    scale: 100,
+    posX: 50,
+    posY: 50,
+    blendMode: 'multiply',
   },
 };
 

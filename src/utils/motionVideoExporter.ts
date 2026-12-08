@@ -1,5 +1,5 @@
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
-import { MotionCampaignConfig, StudioFontId } from '../types';
+import { MotionCampaignConfig, StudioFontId, TextureLayerConfig } from '../types';
 import { MOTION_ASPECT_DIMENSIONS, getTotalMotionDuration } from '../data/motionCampaign';
 import { LoadedMotionAssets, renderMotionFrame } from './motionRenderer';
 import { prepareAudioBufferForMotion } from './motionAudioEngine';
@@ -15,7 +15,8 @@ export async function exportMotionCampaignVideo(
   assets: LoadedMotionAssets,
   headingFontId: StudioFontId,
   bodyFontId: StudioFontId,
-  onProgress: (status: string, percent: number) => void
+  onProgress: (status: string, percent: number) => void,
+  textureLayer?: TextureLayerConfig
 ): Promise<VideoExportResult> {
   await document.fonts.ready;
 
@@ -132,6 +133,7 @@ export async function exportMotionCampaignVideo(
           assets,
           headingFontId,
           bodyFontId,
+          textureLayer,
         });
 
         const frame = new VideoFrame(canvas, {
@@ -234,6 +236,7 @@ export async function exportMotionCampaignVideo(
         assets,
         headingFontId,
         bodyFontId,
+        textureLayer,
       });
       onProgress(
         `Capturing motion video (${elapsedSec.toFixed(1)}s / ${totalSec.toFixed(0)}s)`,

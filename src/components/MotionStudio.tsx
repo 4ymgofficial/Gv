@@ -70,6 +70,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
   const [exportStatus, setExportStatus] = useState<string>('');
   const [exportPercent, setExportPercent] = useState<number>(0);
+  const [mobileMotionTab, setMobileMotionTab] = useState<'stage' | 'controls'>('stage');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
@@ -128,8 +129,9 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
       assets,
       headingFontId,
       bodyFontId,
+      textureLayer: preferences.textureLayer,
     });
-  }, [currentTime, campaign.scenes, campaign.aspectRatio, assets, assetsReady, headingFontId, bodyFontId]);
+  }, [currentTime, campaign.scenes, campaign.aspectRatio, assets, assetsReady, headingFontId, bodyFontId, preferences.textureLayer]);
 
   const stopAudioPlayback = () => {
     try {
@@ -296,7 +298,8 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         (status, pct) => {
           setExportStatus(status);
           setExportPercent(pct);
-        }
+        },
+        preferences.textureLayer
       );
 
       const url = URL.createObjectURL(res.blob);
@@ -329,7 +332,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
   );
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row min-h-0 bg-[#FAF6F0]">
+    <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-[#FAF6F0]">
       <input
         ref={audioInputRef}
         type="file"
@@ -338,8 +341,38 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         onChange={handleUploadAudioFile}
       />
 
+      {/* Mobile Compact Switcher for Motion Preview vs Storyboard Controls */}
+      <div className="lg:hidden flex items-center gap-1.5 px-3 py-2 bg-white border-b border-[#D9C2B6] shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileMotionTab('stage')}
+          className={`flex-1 py-2 rounded text-xs font-semibold cursor-pointer ${
+            mobileMotionTab === 'stage'
+              ? 'bg-[#5D1F28] text-[#FAF6F0]'
+              : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+          }`}
+        >
+          Reel Preview &amp; Export
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileMotionTab('controls')}
+          className={`flex-1 py-2 rounded text-xs font-semibold cursor-pointer ${
+            mobileMotionTab === 'controls'
+              ? 'bg-[#5D1F28] text-[#FAF6F0]'
+              : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+          }`}
+        >
+          7 Scenes &amp; Audio
+        </button>
+      </div>
+
       {/* LEFT SIDEBAR: Storyboard Scenes, Transitions & Soundtrack Controls */}
-      <aside className="w-full lg:w-[420px] bg-white border-r border-[#D9C2B6] p-5 lg:max-h-[calc(100vh-66px)] overflow-y-auto flex flex-col gap-5 text-xs shrink-0">
+      <aside
+        className={`${
+          mobileMotionTab === 'controls' ? 'flex' : 'hidden lg:flex'
+        } w-full lg:w-[420px] bg-white border-r border-[#D9C2B6] p-4 lg:p-5 flex-1 lg:flex-none lg:h-full overflow-y-auto flex-col gap-5 text-xs shrink-0 pb-24 lg:pb-5`}
+      >
         <div className="border-b border-[#D9C2B6] pb-3 flex items-start justify-between gap-2">
           <div>
             <span className="font-serif font-semibold text-[#5D1F28] text-lg flex items-center gap-2">
@@ -602,7 +635,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
               <div>
                 <label className="text-[10px] font-semibold text-[#5D1F28] block mb-1">
-                  Photograph
+                  Vector Floral Scene
                 </label>
                 <select
                   className="w-full p-1.5 border border-[#D9C2B6] rounded bg-white"
@@ -697,7 +730,11 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
       </aside>
 
       {/* CENTER STAGE: Live Motion Canvas Preview, Timeline Scrubber & MP4 Export */}
-      <main className="flex-1 flex flex-col items-center justify-between p-5 md:p-8 bg-[#F4EDE3] overflow-y-auto gap-5">
+      <main
+        className={`${
+          mobileMotionTab === 'stage' ? 'flex' : 'hidden lg:flex'
+        } flex-1 flex-col items-center justify-between p-4 md:p-8 bg-[#F4EDE3] overflow-y-auto gap-4 lg:gap-5 pb-24 lg:pb-8`}
+      >
         <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-serif font-semibold text-2xl text-[#5D1F28]">
@@ -737,7 +774,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
             {!assetsReady && (
               <div className="absolute inset-0 bg-[#24090E]/80 flex items-center justify-center text-xs text-[#FAF6F0]">
-                Preloading floral photography &amp; PNG logo...
+                Preparing vector floral artwork &amp; PNG logo...
               </div>
             )}
           </div>

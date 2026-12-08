@@ -1,17 +1,27 @@
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
   BrandAssetsState,
   BrandColors,
+  CanvasMediaLayer,
   CarouselData,
   FloralIllustrationId,
+  NumberingStyleId,
+  PricingStyleId,
   SlideAspectRatio,
   StylePreferences,
 } from '../types';
 import { resolveFontCss } from '../brand/brandSystem';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
+import { getFloralPhoto } from '../data/floralPhotos';
 import { BrandFooter, BrandHeader } from './BrandIdentity';
-import { CoverCompositionRenderer, FloralMediaFrame } from './CoverCompositions';
+import { CoverCompositionRenderer, FloralMediaFrame, LargeArtworkImg } from './CoverCompositions';
+import { getLargeFloralArtwork } from '../data/floralArtwork';
 import { TEXTURE_PRESETS } from '../data/textures';
+import { generateTextureTileDataUrl } from '../utils/textureEngine';
+import { SocialPlatformIcon } from './SocialIcons';
+import { PaymentMethodBadge } from './PaymentLogos';
+
+const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 interface SlideRendererProps {
   slideId: number;
@@ -22,6 +32,9 @@ interface SlideRendererProps {
   aspectRatio: SlideAspectRatio;
   className?: string;
   isHighRes?: boolean;
+  selectedLayerId?: string | null;
+  onSelectLayer?: (layerId: string) => void;
+  onMoveLayer?: (layerId: string, x: number, y: number) => void;
   onRequestUploadLogo?: () => void;
 }
 
@@ -51,8 +64,12 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   aspectRatio,
   className = '',
   isHighRes = false,
+  selectedLayerId,
+  onSelectLayer,
+  onMoveLayer,
   onRequestUploadLogo,
 }) => {
+  const stageBodyRef = useRef<HTMLDivElement>(null);
   const serif = resolveFontCss(preferences.serifFont || 'cormorant');
   const sans = resolveFontCss(preferences.sansFont || 'dmsans');
 
@@ -62,6 +79,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         return '"Allura", cursive';
       case 'pinyon':
         return '"Pinyon Script", cursive';
+      case 'alexbrush':
+        return '"Alex Brush", cursive';
+      case 'sacramento':
+        return '"Sacramento", cursive';
       default:
         return '"Great Vibes", cursive';
     }
@@ -70,6 +91,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const script = getScriptFont();
   const headingWeight = preferences.headingWeight || 600;
   const bodyWeight = preferences.bodyWeight || 400;
+  const pricingStyle: PricingStyleId = preferences.pricingStyle || 'editorial_card';
+  const numberingStyle: NumberingStyleId = preferences.numberingStyle || 'solid_badge';
   const headingStyle: React.CSSProperties = {
     fontFamily: serif,
     fontWeight: headingWeight,
@@ -86,6 +109,114 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const fsHeading = `${6.0 * scaleMod}cqw`;
   const fsBody = `${2.45 * scaleMod}cqw`;
   const fsCaption = `${2.05 * scaleMod}cqw`;
+
+  const renderNumberBadge = (idx: number, compact = false) => {
+    const padded = `0${idx + 1}`;
+    const roman = ROMAN_NUMERALS[idx] || String(idx + 1);
+    const sz = compact ? `${4.2 * scaleMod}cqw` : `${4.8 * scaleMod}cqw`;
+
+    if (numberingStyle === 'solid_badge') {
+      return (
+        <span
+          className="shrink-0 flex items-center justify-center rounded-sm"
+          style={{
+            width: sz,
+            height: sz,
+            backgroundColor: colors.deepAccent,
+            color: '#FAF6F0',
+            fontFamily: sans,
+            fontSize: compact ? `${2.15 * scaleMod}cqw` : `${2.45 * scaleMod}cqw`,
+            fontWeight: 800,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {padded}
+        </span>
+      );
+    }
+
+    if (numberingStyle === 'circled_seal') {
+      return (
+        <span
+          className="shrink-0 rounded-full flex items-center justify-center border-2"
+          style={{
+            width: sz,
+            height: sz,
+            backgroundColor: colors.primarySurface,
+            borderColor: colors.deepAccent,
+            boxShadow: `inset 0 0 0 1px ${colors.metallicAccent}`,
+            color: colors.deepAccent,
+            fontFamily: serif,
+            fontSize: compact ? `${2.55 * scaleMod}cqw` : `${2.9 * scaleMod}cqw`,
+            fontWeight: 700,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {idx + 1}
+        </span>
+      );
+    }
+
+    if (numberingStyle === 'roman_numeral') {
+      return (
+        <span
+          className="shrink-0 flex items-center justify-center border rounded-xs px-[0.9cqw]"
+          style={{
+            minWidth: sz,
+            height: sz,
+            backgroundColor: colors.primarySurface,
+            borderColor: colors.metallicAccent,
+            color: colors.deepAccent,
+            fontFamily: serif,
+            fontSize: compact ? `${2.35 * scaleMod}cqw` : `${2.65 * scaleMod}cqw`,
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+          }}
+        >
+          {roman}
+        </span>
+      );
+    }
+
+    if (numberingStyle === 'minimal_mono') {
+      return (
+        <span
+          className="shrink-0 px-[1cqw] py-[0.45cqw] rounded-xs border"
+          style={{
+            backgroundColor: colors.terracotta,
+            borderColor: colors.deepAccent,
+            color: '#FDF8F0',
+            fontFamily: sans,
+            fontSize: compact ? `${1.65 * scaleMod}cqw` : `${1.85 * scaleMod}cqw`,
+            fontWeight: 800,
+            letterSpacing: '0.1em',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          NO.{padded}
+        </span>
+      );
+    }
+
+    // editorial_serif (high contrast burgundy & gold accent)
+    return (
+      <span
+        className="shrink-0 border-b-2 pb-[0.2cqw]"
+        style={{
+          fontFamily: serif,
+          fontSize: compact ? `${3.1 * scaleMod}cqw` : `${3.5 * scaleMod}cqw`,
+          fontWeight: Math.max(700, headingWeight),
+          color: colors.deepAccent,
+          borderColor: colors.terracotta,
+          fontVariantNumeric: 'tabular-nums',
+          lineHeight: 1.0,
+          minWidth: '4.1cqw',
+        }}
+      >
+        {padded}
+      </span>
+    );
+  };
 
   const currentPlacement = preferences.slidePhotos?.[slideId];
   const currentIllustration = preferences.slideIllustrations?.[slideId];
@@ -176,60 +307,243 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </div>
           </div>
 
-          {/* Readable 2-Column Rose Pricing Grid (8 Tiers: 25 to 200 Roses) */}
-          <div className="grid grid-cols-2 gap-[1.8cqw] flex-1 min-h-0 content-center">
-            {tiers.map((tier) => {
-              const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
-              return (
-                <div
-                  key={tier.id}
-                  className="flex flex-col justify-between px-[2.4cqw] py-[1.8cqw] border rounded-sm"
-                  style={{
-                    backgroundColor: colors.secondarySurface,
-                    borderColor: colors.borderHairline,
-                  }}
-                >
-                  <div className="flex items-baseline justify-between gap-[1cqw]">
-                    <span
-                      style={{
-                        fontFamily: serif,
-                        fontSize: `${3.3 * scaleMod}cqw`,
-                        fontWeight: headingWeight,
-                        color: colors.deepAccent,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {tier.stemCount}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: sans,
-                        fontSize: hasPrice ? `${2.55 * scaleMod}cqw` : `${1.85 * scaleMod}cqw`,
-                        fontWeight: hasPrice ? 700 : 500,
-                        fontStyle: hasPrice ? 'normal' : 'italic',
-                        color: hasPrice ? colors.deepAccent : colors.inkMuted,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {hasPrice ? tier.price : 'Price awaiting input'}
-                    </span>
-                  </div>
-                  <span
-                    className="truncate"
+          {/* Switchable High-Contrast Rose Pricing Layouts (8 Tiers: 25 to 200 Roses) */}
+          {pricingStyle === 'ledger_rows' ? (
+            <div
+              className={`grid ${
+                tiers.length > 4 ? 'grid-cols-2 gap-x-[2.6cqw] gap-y-[0.9cqw]' : 'grid-cols-1 gap-y-[1.2cqw]'
+              } flex-1 min-h-0 content-center px-[2.4cqw] py-[1.6cqw] border rounded-sm`}
+              style={{
+                backgroundColor: colors.secondarySurface,
+                borderColor: colors.borderHairline,
+              }}
+            >
+              {tiers.map((tier, idx) => {
+                const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
+                const isTwoCol = tiers.length > 4;
+                const showDivider = isTwoCol ? idx < tiers.length - 2 : idx < tiers.length - 1;
+                return (
+                  <div
+                    key={tier.id}
+                    className="flex items-center justify-between gap-[1.1cqw] py-[0.85cqw]"
                     style={{
-                      fontFamily: sans,
-                      fontWeight: bodyWeight,
-                      fontSize: `${1.85 * scaleMod}cqw`,
-                      color: colors.inkMuted,
-                      marginTop: '0.4cqw',
+                      borderBottomWidth: showDivider ? '1px' : '0px',
+                      borderBottomStyle: 'solid',
+                      borderBottomColor: colors.borderHairline,
                     }}
                   >
-                    {tier.colorRule}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="flex items-center gap-[1.1cqw] min-w-0">
+                      {renderNumberBadge(idx, true)}
+                      <div className="min-w-0">
+                        <span
+                          className="block leading-tight"
+                          style={{
+                            fontFamily: serif,
+                            fontSize: isTwoCol ? `${2.55 * scaleMod}cqw` : `${2.9 * scaleMod}cqw`,
+                            fontWeight: Math.max(600, headingWeight),
+                            color: colors.deepAccent,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {tier.stemCount}
+                        </span>
+                        <span
+                          className="block truncate"
+                          style={{
+                            fontFamily: sans,
+                            fontSize: isTwoCol ? `${1.45 * scaleMod}cqw` : `${1.65 * scaleMod}cqw`,
+                            color: colors.inkMuted,
+                          }}
+                        >
+                          {tier.colorRule}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className="shrink-0 px-[1.2cqw] py-[0.4cqw] rounded-xs border"
+                      style={{
+                        backgroundColor: hasPrice ? colors.deepAccent : colors.primarySurface,
+                        color: hasPrice ? '#FAF6F0' : colors.deepAccent,
+                        borderColor: hasPrice ? colors.deepAccent : colors.borderHairline,
+                        fontFamily: sans,
+                        fontSize: isTwoCol ? `${2.2 * scaleMod}cqw` : `${2.5 * scaleMod}cqw`,
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {hasPrice ? tier.price : 'Set $'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-[1.7cqw] flex-1 min-h-0 content-center">
+              {tiers.map((tier, idx) => {
+                const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
+                const isDarkTile = pricingStyle === 'dark_luxury_tiles';
+                const isBadgeGrid = pricingStyle === 'badge_grid';
+
+                if (isDarkTile) {
+                  return (
+                    <div
+                      key={tier.id}
+                      className="flex flex-col justify-between px-[2.4cqw] py-[1.8cqw] border rounded-sm"
+                      style={{
+                        backgroundColor: colors.deepAccent,
+                        borderColor: colors.metallicAccent,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-[1cqw]">
+                        <span
+                          style={{
+                            fontFamily: serif,
+                            fontSize: `${3.25 * scaleMod}cqw`,
+                            fontWeight: Math.max(600, headingWeight),
+                            color: '#FDF8F0',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {tier.stemCount}
+                        </span>
+                        <span
+                          className="shrink-0 px-[1.2cqw] py-[0.35cqw] rounded-xs"
+                          style={{
+                            backgroundColor: '#FAF6F0',
+                            color: colors.deepAccent,
+                            fontFamily: sans,
+                            fontSize: `${2.5 * scaleMod}cqw`,
+                            fontWeight: 800,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {hasPrice ? tier.price : 'Set $'}
+                        </span>
+                      </div>
+                      <span
+                        className="truncate mt-[0.5cqw]"
+                        style={{
+                          fontFamily: sans,
+                          fontWeight: 500,
+                          fontSize: `${1.8 * scaleMod}cqw`,
+                          color: '#F1C3AF',
+                        }}
+                      >
+                        {tier.colorRule}
+                      </span>
+                    </div>
+                  );
+                }
+
+                if (isBadgeGrid) {
+                  return (
+                    <div
+                      key={tier.id}
+                      className="border rounded-sm overflow-hidden flex flex-col justify-between"
+                      style={{
+                        backgroundColor: '#FFFFFF',
+                        borderColor: colors.deepAccent,
+                      }}
+                    >
+                      <div
+                        className="flex items-center justify-between px-[2cqw] py-[1cqw]"
+                        style={{ backgroundColor: colors.deepAccent }}
+                      >
+                        <span
+                          style={{
+                            fontFamily: sans,
+                            fontSize: `${1.8 * scaleMod}cqw`,
+                            fontWeight: 700,
+                            letterSpacing: '0.08em',
+                            color: '#F1C3AF',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          0{idx + 1} · {tier.stemCount.toUpperCase()}
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: sans,
+                            fontSize: `${2.55 * scaleMod}cqw`,
+                            fontWeight: 800,
+                            color: '#FDF8F0',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {hasPrice ? tier.price : 'Set $'}
+                        </span>
+                      </div>
+                      <div className="px-[2cqw] py-[1.2cqw]">
+                        <span
+                          className="truncate block"
+                          style={{
+                            fontFamily: sans,
+                            fontWeight: 500,
+                            fontSize: `${1.85 * scaleMod}cqw`,
+                            color: colors.inkPrimary,
+                          }}
+                        >
+                          {tier.colorRule}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Default: editorial_card with ultra-visible price box
+                return (
+                  <div
+                    key={tier.id}
+                    className="flex flex-col justify-between px-[2.4cqw] py-[1.7cqw] border rounded-sm"
+                    style={{
+                      backgroundColor: colors.secondarySurface,
+                      borderColor: colors.borderHairline,
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-[1cqw]">
+                      <span
+                        style={{
+                          fontFamily: serif,
+                          fontSize: `${3.3 * scaleMod}cqw`,
+                          fontWeight: Math.max(600, headingWeight),
+                          color: colors.deepAccent,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {tier.stemCount}
+                      </span>
+                      <span
+                        className="shrink-0 px-[1.3cqw] py-[0.35cqw] rounded-xs border"
+                        style={{
+                          backgroundColor: colors.primarySurface,
+                          borderColor: colors.deepAccent,
+                          fontFamily: sans,
+                          fontSize: `${2.6 * scaleMod}cqw`,
+                          fontWeight: 800,
+                          color: colors.deepAccent,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {hasPrice ? tier.price : 'Set $'}
+                      </span>
+                    </div>
+                    <span
+                      className="truncate"
+                      style={{
+                        fontFamily: sans,
+                        fontWeight: Math.max(500, bodyWeight),
+                        fontSize: `${1.85 * scaleMod}cqw`,
+                        color: colors.inkPrimary,
+                        marginTop: '0.45cqw',
+                      }}
+                    >
+                      {tier.colorRule}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Colour Choices Section (Exact 6 Colours, No Invented Rules) */}
           <div
@@ -337,28 +651,18 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             {s2.steps.map((step, idx) => (
               <div
                 key={step.id}
-                className="flex items-start gap-[1.8cqw] pb-[1.5cqw]"
+                className="flex items-center gap-[1.8cqw] pb-[1.4cqw]"
                 style={{
-                  borderBottom:
-                    idx < s2.steps.length - 1 ? `1px solid ${colors.borderHairline}` : undefined,
+                  borderBottomWidth: idx < s2.steps.length - 1 ? '1px' : '0px',
+                  borderBottomStyle: 'solid',
+                  borderBottomColor: colors.borderHairline,
                 }}
               >
-                <span
-                  style={{
-                    fontFamily: serif,
-                    fontSize: `${3.2 * scaleMod}cqw`,
-                    fontWeight: headingWeight,
-                    color: colors.metallicAccent,
-                    fontVariantNumeric: 'tabular-nums',
-                    lineHeight: 1.1,
-                  }}
-                >
-                  0{idx + 1}
-                </span>
+                {renderNumberBadge(idx, true)}
                 <p
                   style={{
                     fontFamily: sans,
-                    fontWeight: bodyWeight,
+                    fontWeight: Math.max(500, bodyWeight),
                     fontSize: fsBody,
                     lineHeight: 1.45,
                     color: colors.inkPrimary,
@@ -426,55 +730,63 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
             <div className="col-span-6 flex flex-col justify-center gap-[2.2cqw]">
               <div className="flex flex-col gap-[1.8cqw]">
-                {addOns.map((addon) => (
-                  <div
-                    key={addon.id}
-                    className="p-[2.6cqw] border rounded-sm flex flex-col gap-[0.7cqw]"
-                    style={{
-                      backgroundColor: colors.secondarySurface,
-                      borderColor: colors.borderHairline,
-                    }}
-                  >
-                    <div className="flex items-baseline justify-between gap-[1.5cqw]">
-                      <h3
-                        style={{
-                          fontFamily: serif,
-                          fontSize: `${3.3 * scaleMod}cqw`,
-                          fontWeight: headingWeight,
-                          color: colors.deepAccent,
-                          lineHeight: 1.15,
-                        }}
-                      >
-                        {addon.name}
-                      </h3>
-                      <span
-                        className="shrink-0"
-                        style={{
-                          fontFamily: sans,
-                          fontSize: `${2.8 * scaleMod}cqw`,
-                          fontWeight: 700,
-                          color: colors.deepAccent,
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {addon.price}
-                      </span>
+                {addOns.map((addon, idx) => {
+                  const isDarkTile = pricingStyle === 'dark_luxury_tiles';
+                  return (
+                    <div
+                      key={addon.id}
+                      className="p-[2.6cqw] border rounded-sm flex flex-col gap-[0.8cqw]"
+                      style={{
+                        backgroundColor: isDarkTile ? colors.deepAccent : colors.secondarySurface,
+                        borderColor: isDarkTile ? colors.metallicAccent : colors.borderHairline,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-[1.5cqw]">
+                        <div className="flex items-center gap-[1.2cqw] min-w-0">
+                          {pricingStyle === 'ledger_rows' && renderNumberBadge(idx, true)}
+                          <h3
+                            style={{
+                              fontFamily: serif,
+                              fontSize: `${3.2 * scaleMod}cqw`,
+                              fontWeight: Math.max(600, headingWeight),
+                              color: isDarkTile ? '#FDF8F0' : colors.deepAccent,
+                              lineHeight: 1.15,
+                            }}
+                          >
+                            {addon.name}
+                          </h3>
+                        </div>
+                        <span
+                          className="shrink-0 px-[1.4cqw] py-[0.45cqw] rounded-xs border"
+                          style={{
+                            backgroundColor: isDarkTile ? '#FAF6F0' : colors.deepAccent,
+                            borderColor: isDarkTile ? colors.metallicAccent : colors.deepAccent,
+                            fontFamily: sans,
+                            fontSize: `${2.6 * scaleMod}cqw`,
+                            fontWeight: 800,
+                            color: isDarkTile ? colors.deepAccent : '#FAF6F0',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {addon.price}
+                        </span>
+                      </div>
+                      {addon.detail && (
+                        <p
+                          style={{
+                            fontFamily: sans,
+                            fontWeight: Math.max(500, bodyWeight),
+                            fontSize: `${2.0 * scaleMod}cqw`,
+                            color: isDarkTile ? '#F1C3AF' : colors.inkPrimary,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          {addon.detail}
+                        </p>
+                      )}
                     </div>
-                    {addon.detail && (
-                      <p
-                        style={{
-                          fontFamily: sans,
-                          fontWeight: bodyWeight,
-                          fontSize: `${2.0 * scaleMod}cqw`,
-                          color: colors.inkMuted,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        {addon.detail}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {s3.specialNote && (
@@ -623,24 +935,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             {s4.items.map((policy, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-[2cqw] px-[2.4cqw] py-[1.9cqw] border rounded-sm"
+                className="flex items-center gap-[2cqw] px-[2.4cqw] py-[1.8cqw] border rounded-sm"
                 style={{
                   backgroundColor: colors.secondarySurface,
                   borderColor: colors.borderHairline,
                 }}
               >
-                <span
-                  style={{
-                    fontFamily: serif,
-                    fontSize: `${3.0 * scaleMod}cqw`,
-                    fontWeight: headingWeight,
-                    color: colors.metallicAccent,
-                    fontVariantNumeric: 'tabular-nums',
-                    minWidth: '3.2cqw',
-                  }}
-                >
-                  0{idx + 1}
-                </span>
+                {renderNumberBadge(idx, true)}
                 <p
                   style={{
                     fontFamily: sans,
@@ -725,34 +1026,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col gap-[1.6cqw] my-auto">
+          <div className="flex flex-col gap-[1.5cqw] my-auto">
             {stepsToShow.slice(0, 3).map((stepText, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-[2.4cqw] px-[3cqw] py-[2.2cqw] border rounded-sm"
+                className="flex items-center gap-[2.2cqw] px-[2.8cqw] py-[2.0cqw] border rounded-sm"
                 style={{
                   backgroundColor: colors.secondarySurface,
                   borderColor: colors.borderHairline,
                 }}
               >
-                <span
-                  className="shrink-0 w-[5cqw] h-[5cqw] rounded-full flex items-center justify-center border"
-                  style={{
-                    fontFamily: serif,
-                    fontSize: `${3.0 * scaleMod}cqw`,
-                    fontWeight: 700,
-                    color: colors.deepAccent,
-                    borderColor: colors.metallicAccent,
-                    backgroundColor: colors.primarySurface,
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  {idx + 1}
-                </span>
+                {renderNumberBadge(idx, false)}
                 <p
                   style={{
                     fontFamily: sans,
-                    fontSize: `${2.55 * scaleMod}cqw`,
+                    fontSize: `${2.5 * scaleMod}cqw`,
                     fontWeight: Math.max(500, bodyWeight),
                     lineHeight: 1.4,
                     color: colors.inkPrimary,
@@ -766,7 +1054,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
           <div className="grid grid-cols-12 gap-[2cqw]">
             <div
-              className="col-span-6 p-[2.2cqw] border rounded-sm flex flex-col justify-center gap-[0.7cqw]"
+              className="col-span-7 p-[2.0cqw] border rounded-sm flex flex-col justify-center gap-[0.9cqw]"
               style={{
                 backgroundColor: colors.primarySurface,
                 borderColor: colors.borderHairline,
@@ -775,7 +1063,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.8 * scaleMod}cqw`,
+                  fontSize: `${1.75 * scaleMod}cqw`,
                   fontWeight: 700,
                   letterSpacing: '0.14em',
                   textTransform: 'uppercase',
@@ -784,20 +1072,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               >
                 Accepted Payment Methods
               </span>
-              <p
-                style={{
-                  fontFamily: sans,
-                  fontSize: `${2.25 * scaleMod}cqw`,
-                  fontWeight: 600,
-                  color: colors.deepAccent,
-                }}
-              >
-                {payments.join(' · ')}
-              </p>
+              <div className="flex items-center gap-[0.9cqw] flex-wrap">
+                {payments.map((method) => (
+                  <PaymentMethodBadge
+                    key={method}
+                    method={method}
+                    colors={colors}
+                    sansFont={sans}
+                    scaleMod={scaleMod}
+                  />
+                ))}
+              </div>
             </div>
 
             <div
-              className="col-span-6 p-[2.2cqw] border rounded-sm flex flex-col justify-center gap-[0.6cqw]"
+              className="col-span-5 p-[2.0cqw] border rounded-sm flex flex-col justify-center gap-[0.6cqw]"
               style={{
                 backgroundColor: colors.deepAccent,
                 borderColor: colors.metallicAccent,
@@ -806,7 +1095,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.8 * scaleMod}cqw`,
+                  fontSize: `${1.75 * scaleMod}cqw`,
                   fontWeight: 700,
                   letterSpacing: '0.14em',
                   textTransform: 'uppercase',
@@ -819,7 +1108,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 className="truncate"
                 style={{
                   fontFamily: sans,
-                  fontSize: `${2.15 * scaleMod}cqw`,
+                  fontSize: `${2.05 * scaleMod}cqw`,
                   fontWeight: 500,
                   fontStyle: data.orderFormUrl ? 'normal' : 'italic',
                   color: '#FDF8F0',
@@ -866,27 +1155,19 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 borderColor: colors.borderHairline,
               }}
             >
-              <span
-                style={{
-                  fontFamily: sans,
-                  fontSize: `${1.85 * scaleMod}cqw`,
-                  color: colors.metallicAccent,
-                  fontWeight: 700,
-                  letterSpacing: '0.12em',
-                }}
-              >
-                0{idx + 1}
-              </span>
-              <h3
-                style={{
-                  fontFamily: serif,
-                  fontSize: `${3.1 * scaleMod}cqw`,
-                  fontWeight: headingWeight,
-                  color: colors.deepAccent,
-                }}
-              >
-                {card.title}
-              </h3>
+              <div className="flex items-center gap-[1.1cqw]">
+                {renderNumberBadge(idx, true)}
+                <h3
+                  style={{
+                    fontFamily: serif,
+                    fontSize: `${3.0 * scaleMod}cqw`,
+                    fontWeight: headingWeight,
+                    color: colors.deepAccent,
+                  }}
+                >
+                  {card.title}
+                </h3>
+              </div>
               <p
                 style={{
                   fontFamily: sans,
@@ -981,7 +1262,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         </div>
 
         <div
-          className="relative z-10 p-[2.6cqw] border rounded-sm flex flex-col items-center text-center gap-[0.8cqw]"
+          className="relative z-10 p-[2.6cqw] border rounded-sm flex flex-col items-center text-center gap-[0.9cqw]"
           style={{
             backgroundColor: 'rgba(250, 246, 240, 0.94)',
             borderColor: colors.metallicAccent,
@@ -1010,6 +1291,27 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           >
             {data.orderFormUrl ? data.orderFormUrl : 'Order link awaiting studio input'}
           </span>
+          <div
+            className="flex items-center justify-center gap-[1.8cqw] pt-[0.4cqw]"
+            style={{ color: colors.deepAccent }}
+          >
+            <span className="inline-flex items-center gap-[0.7cqw]" style={{ fontSize: `${1.85 * scaleMod}cqw`, fontFamily: sans, fontWeight: 600 }}>
+              <span className="inline-flex" style={{ width: '2.3cqw', height: '2.3cqw' }}>
+                <SocialPlatformIcon platform="instagram" className="w-full h-full" />
+              </span>
+              {s6.footer || '@gvfloral'}
+            </span>
+            <span className="opacity-35">·</span>
+            <span className="inline-flex" style={{ width: '2.2cqw', height: '2.2cqw' }}>
+              <SocialPlatformIcon platform="tiktok" className="w-full h-full" />
+            </span>
+            <span className="inline-flex" style={{ width: '2.2cqw', height: '2.2cqw' }}>
+              <SocialPlatformIcon platform="pinterest" className="w-full h-full" />
+            </span>
+            <span className="inline-flex" style={{ width: '2.2cqw', height: '2.2cqw' }}>
+              <SocialPlatformIcon platform="facebook" className="w-full h-full" />
+            </span>
+          </div>
         </div>
       </div>
     );
@@ -1139,7 +1441,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                   style={{
                     fontFamily: sans,
                     fontWeight: bodyWeight,
-                    fontSize: `${2.08 * scaleMod}cqw`,
+                    fontSize: `${2.0 * scaleMod}cqw`,
                     lineHeight: 1.38,
                     color: colors.inkPrimary,
                   }}
@@ -1147,6 +1449,20 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                   {line}
                 </p>
               ))}
+              <div className="flex items-center gap-[0.75cqw] flex-wrap pt-[0.4cqw]">
+                {(data.slide5.paymentMethods || ['Zelle', 'Cash App', 'Venmo', 'Apple Pay']).map(
+                  (method) => (
+                    <PaymentMethodBadge
+                      key={method}
+                      method={method}
+                      colors={colors}
+                      sansFont={sans}
+                      compact
+                      scaleMod={scaleMod}
+                    />
+                  )
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1201,10 +1517,160 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const isDarkPhotoBottom =
     (slideId === 1 && DARK_COVER_ARCHETYPES.has(activeArchetype)) || slideId === 6;
 
+  // Legacy single illustration placement (only renders if explicitly enabled and not 'none')
   const showOverlayIllustration =
     Boolean(currentIllustration) &&
     currentIllustration?.illustrationId !== 'none' &&
     currentIllustration?.mode === 'photo_plus_illustration';
+
+  // Active Texture Layer (Per-Slide override OR Global campaign texture)
+  const activeTextureConfig = useMemo(() => {
+    const perSlide = preferences.slideTextures?.[slideId];
+    if (perSlide) return perSlide;
+    if (preferences.textureLayer) return preferences.textureLayer;
+    if (preferences.activeTextureId && preferences.activeTextureId !== 'none') {
+      return {
+        textureId: preferences.activeTextureId,
+        visible: true,
+        opacity: preferences.textureOpacity ?? 45,
+        scale: 100,
+        posX: 50,
+        posY: 50,
+        blendMode: 'multiply' as const,
+      };
+    }
+    return undefined;
+  }, [preferences.slideTextures, preferences.textureLayer, preferences.activeTextureId, preferences.textureOpacity, slideId]);
+
+  const activeTextureMeta = useMemo(
+    () =>
+      activeTextureConfig?.textureId && activeTextureConfig.textureId !== 'none'
+        ? TEXTURE_PRESETS.find((t) => t.id === activeTextureConfig.textureId)
+        : undefined,
+    [activeTextureConfig]
+  );
+
+  const textureTileUrl = useMemo(() => {
+    if (!activeTextureConfig?.visible || !activeTextureConfig.textureId || activeTextureConfig.textureId === 'none') {
+      return '';
+    }
+    return generateTextureTileDataUrl(activeTextureConfig.textureId);
+  }, [activeTextureConfig]);
+
+  // Mixed-Media Multi-Layer Canvas Stack for active slide
+  const mediaLayers: CanvasMediaLayer[] = useMemo(
+    () => (preferences.slideLayers?.[slideId] || []).filter((layer) => layer.visible),
+    [preferences.slideLayers, slideId]
+  );
+
+  const handleLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>, layer: CanvasMediaLayer) => {
+    if (isHighRes || layer.locked || !onMoveLayer || !stageBodyRef.current) return;
+    e.stopPropagation();
+    e.preventDefault();
+    onSelectLayer?.(layer.id);
+
+    const rect = stageBodyRef.current.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = layer.x;
+    const origY = layer.y;
+
+    const handleMove = (mv: PointerEvent) => {
+      const dxPct = ((mv.clientX - startX) / Math.max(1, rect.width)) * 100;
+      const dyPct = ((mv.clientY - startY) / Math.max(1, rect.height)) * 100;
+      onMoveLayer(
+        layer.id,
+        Math.max(-10, Math.min(110, Number((origX + dxPct).toFixed(1)))),
+        Math.max(-10, Math.min(110, Number((origY + dyPct).toFixed(1))))
+      );
+    };
+
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+  };
+
+  const renderMediaLayer = (layer: CanvasMediaLayer, stackIndex: number) => {
+    const isInteractive = !isHighRes && !layer.locked && Boolean(onMoveLayer);
+    const isSelected = !isHighRes && selectedLayerId === layer.id;
+    const baseZ = layer.zDepth === 'above_text' ? 25 + stackIndex : 12 + stackIndex;
+
+    return (
+      <div
+        key={layer.id}
+        data-layer-id={layer.id}
+        data-layer-type={layer.type}
+        onPointerDown={(e) => handleLayerPointerDown(e, layer)}
+        className={`absolute select-none ${
+          isInteractive ? 'pointer-events-auto cursor-grab active:cursor-grabbing' : 'pointer-events-none'
+        }`}
+        style={{
+          left: `${layer.x}%`,
+          top: `${layer.y}%`,
+          width: `${layer.widthPct}%`,
+          zIndex: baseZ,
+          transform: `translate(-50%, -50%) rotate(${layer.rotation}deg)`,
+          opacity: Math.max(0.05, Math.min(1, layer.opacity / 100)),
+          mixBlendMode: layer.blendMode || 'normal',
+          outline: isSelected ? `1.5px dashed ${colors.deepAccent}` : undefined,
+          outlineOffset: '3px',
+        }}
+      >
+        <div
+          className="w-full h-full overflow-hidden"
+          style={{
+            transform: `scaleX(${layer.flipX ? -1 : 1}) scaleY(${layer.flipY ? -1 : 1})`,
+          }}
+        >
+          {layer.type === 'artwork' && (
+            <LargeArtworkImg
+              artworkId={layer.assetId}
+              customDataUrl={layer.customDataUrl}
+              colors={colors}
+              alt={layer.title}
+              className="w-full h-auto block object-contain"
+              style={{
+                transform: `scale(${layer.cropScale || 1})`,
+                transformOrigin: `${layer.cropX ?? 50}% ${layer.cropY ?? 50}%`,
+              }}
+            />
+          )}
+          {layer.type === 'photo' && (
+            <img
+              src={layer.customDataUrl || getFloralPhoto(layer.assetId, colors).src}
+              alt={layer.title}
+              referrerPolicy="no-referrer"
+              className="w-full aspect-[4/5] object-cover rounded-sm shadow-md block"
+              style={{
+                objectPosition: `${layer.cropX ?? 50}% ${layer.cropY ?? 50}%`,
+                transform: `scale(${layer.cropScale || 1})`,
+                transformOrigin: `${layer.cropX ?? 50}% ${layer.cropY ?? 50}%`,
+              }}
+            />
+          )}
+          {layer.type === 'decorative' && (
+            <div className="w-full aspect-square flex items-center justify-center">
+              <FloralIllustrationGraphic
+                id={layer.assetId as FloralIllustrationId}
+                tone={layer.tone || 'crimson'}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const isCoverSpreadTile =
+    activeTextureMeta?.category === 'gradient' ||
+    activeTextureConfig?.textureId.startsWith('overlay_light') ||
+    activeTextureConfig?.textureId.startsWith('overlay_grad') ||
+    activeTextureConfig?.textureId.startsWith('fabric_satin') ||
+    activeTextureConfig?.textureId.startsWith('fabric_silk');
 
   return (
     <div
@@ -1222,60 +1688,80 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
       }}
       id={`slide-canvas-container-${slideId}`}
     >
-      {/* Texture & Surface Preset Overlay */}
-      {preferences.activeTextureId && (() => {
-        const tex = TEXTURE_PRESETS.find((t) => t.id === preferences.activeTextureId);
-        if (!tex) return null;
-        return (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none z-15"
-            style={{
-              background: tex.cssStyle,
-              opacity: (preferences.textureOpacity ?? tex.defaultOpacity) / 100,
-              mixBlendMode: tex.category === 'grain' ? 'overlay' : tex.category === 'overlay' ? 'screen' : 'multiply',
-            }}
-          />
-        );
-      })()}
-
       {/* Top Reusable Master Logo Brand Header — Present on EVERY slide, clear space preserved */}
-      <BrandHeader
-        brandAssets={brandAssets}
-        colors={colors}
-        logoHeightCqw={preferences.logoHeightCqw}
-        variant="light-band"
-        onRequestUploadLogo={onRequestUploadLogo}
-      />
+      <div className="w-full relative z-35">
+        <BrandHeader
+          brandAssets={brandAssets}
+          colors={colors}
+          logoHeightCqw={preferences.logoHeightCqw}
+          variant="light-band"
+          onRequestUploadLogo={onRequestUploadLogo}
+        />
+      </div>
 
-      {/* Active Slide Content */}
-      <div className="flex-1 w-full flex flex-col min-h-0 relative z-10">
+      {/* Active Slide Content + Mixed-Media Layer Canvas */}
+      <div
+        ref={stageBodyRef}
+        className="flex-1 w-full flex flex-col min-h-0 relative z-10 overflow-hidden"
+      >
         {renderSlideBody()}
 
-        {/* Optional Art-Directed Botanical Illustration Overlay Layer (Photo + Illustration Mode) */}
+        {/* Mixed-Media Multi-Layer Artwork & Photo Stack */}
+        {mediaLayers.map((layer, idx) => renderMediaLayer(layer, idx))}
+
+        {/* Legacy Single Illustration Overlay (Explicitly Enabled Only) */}
         {showOverlayIllustration && currentIllustration && (
           <div
             className="pointer-events-none absolute z-20"
             style={{
               left: `${currentIllustration.posX}%`,
               top: `${currentIllustration.posY}%`,
-              width: `${26 * (currentIllustration.scale || 0.9)}cqw`,
-              height: `${26 * (currentIllustration.scale || 0.9)}cqw`,
+              width: `${34 * (currentIllustration.scale || 1)}cqw`,
+              height: `${34 * (currentIllustration.scale || 1)}cqw`,
               transform: 'translate(-50%, -50%)',
-              opacity: Math.max(0.1, Math.min(1, (currentIllustration.opacity ?? 75) / 100)),
+              opacity: Math.max(0.1, Math.min(1, (currentIllustration.opacity ?? 80) / 100)),
             }}
           >
-            <FloralIllustrationGraphic
-              id={currentIllustration.illustrationId as FloralIllustrationId}
-              tone={currentIllustration.tone || 'crimson'}
-            />
+            {getLargeFloralArtwork(currentIllustration.illustrationId) ? (
+              <LargeArtworkImg
+                artworkId={currentIllustration.illustrationId}
+                className="w-full h-full object-contain"
+              />
+            ) : (
+              <FloralIllustrationGraphic
+                id={currentIllustration.illustrationId as FloralIllustrationId}
+                tone={currentIllustration.tone || 'crimson'}
+              />
+            )}
           </div>
         )}
       </div>
 
+      {/* Texture & Surface Layer — Real Canvas-generated seamless PNG tile */}
+      {activeTextureConfig && activeTextureConfig.visible && activeTextureConfig.textureId !== 'none' && (
+        <div
+          aria-hidden="true"
+          data-texture-id={activeTextureConfig.textureId}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            zIndex: 24,
+            backgroundImage: textureTileUrl
+              ? `url("${textureTileUrl}")`
+              : activeTextureMeta?.cssStyle,
+            backgroundRepeat: isCoverSpreadTile ? 'no-repeat' : 'repeat',
+            backgroundSize: isCoverSpreadTile
+              ? `${Math.max(80, activeTextureConfig.scale)}% ${Math.max(80, activeTextureConfig.scale)}%`
+              : `${Math.max(60, Math.round(activeTextureConfig.scale * 2.4))}px ${Math.max(60, Math.round(activeTextureConfig.scale * 2.4))}px`,
+            backgroundPosition: `${activeTextureConfig.posX}% ${activeTextureConfig.posY}%`,
+            opacity: Math.max(0.05, Math.min(1, activeTextureConfig.opacity / 100)),
+            mixBlendMode: activeTextureConfig.blendMode || 'multiply',
+          }}
+        />
+      )}
+
       {/* Consistent Studio Brand Footer with Complementary GV Monogram */}
       <div
-        className="w-full relative z-30"
+        className="w-full relative z-35"
         style={{
           backgroundColor: isDarkPhotoBottom ? colors.deepAccent : colors.primarySurface,
         }}

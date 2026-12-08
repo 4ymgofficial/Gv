@@ -26,11 +26,56 @@ export type LayoutArchetypeId =
 
 export type SlideAspectRatio = '4:5' | '9:16' | '1:1';
 
-// Five Studio Font Families (Phase 2)
-export type StudioFontId = 'cormorant' | 'playfair' | 'bodoni' | 'dmsans' | 'manrope';
-export type SerifFontType = 'cormorant' | 'playfair' | 'bodoni' | 'manrope';
-export type SansFontType = 'dmsans' | 'manrope' | 'cormorant';
-export type ScriptFontType = 'greatvibes' | 'allura' | 'pinyon';
+export type ExportImageFormat = 'png' | 'jpeg' | 'webp' | 'pdf';
+
+export type PricingStyleId =
+  | 'editorial_card'
+  | 'dark_luxury_tiles'
+  | 'ledger_rows'
+  | 'badge_grid';
+
+export type NumberingStyleId =
+  | 'editorial_serif'
+  | 'solid_badge'
+  | 'circled_seal'
+  | 'roman_numeral'
+  | 'minimal_mono';
+
+// Studio Font Families (Expanded Editorial & Modern Collection)
+export type StudioFontId =
+  | 'cormorant'
+  | 'playfair'
+  | 'bodoni'
+  | 'cinzel'
+  | 'fraunces'
+  | 'italiana'
+  | 'lora'
+  | 'baskerville'
+  | 'dmsans'
+  | 'manrope'
+  | 'jakarta'
+  | 'outfit';
+
+export type SerifFontType =
+  | 'cormorant'
+  | 'playfair'
+  | 'bodoni'
+  | 'cinzel'
+  | 'fraunces'
+  | 'italiana'
+  | 'lora'
+  | 'baskerville'
+  | 'manrope';
+
+export type SansFontType =
+  | 'dmsans'
+  | 'manrope'
+  | 'jakarta'
+  | 'outfit'
+  | 'cormorant'
+  | 'lora';
+
+export type ScriptFontType = 'greatvibes' | 'allura' | 'pinyon' | 'alexbrush' | 'sacramento';
 
 export type TypographyPresetId =
   | 'luxury_editorial'
@@ -38,6 +83,11 @@ export type TypographyPresetId =
   | 'modern_romance'
   | 'bold_statement'
   | 'premium_classic'
+  | 'tuscan_monument'
+  | 'warm_atelier'
+  | 'vogue_couture'
+  | 'poetic_monograph'
+  | 'modern_heritage'
   // Legacy preset aliases preserved for existing curated templates
   | 'tuscan_editorial'
   | 'modern_atelier'
@@ -151,6 +201,71 @@ export interface FloralIllustrationAsset {
   category: FloralIllustrationCategory;
   description: string;
   tags: string[];
+}
+
+export type ArtworkStyleId =
+  | 'hand_painted'
+  | 'editorial_luxury'
+  | 'watercolor'
+  | 'gouache'
+  | 'sculptural'
+  | 'papercut'
+  | 'engraving'
+  | 'mixed_media';
+
+export interface FloralArtworkAsset {
+  id: string;
+  title: string;
+  floralSubject: string;
+  style: ArtworkStyleId;
+  styleLabel: string;
+  description: string;
+  tags: string[];
+  /** Either a static image path (from generate_image) or 'procedural' rendered into high-res transparent PNG */
+  sourceType: 'studio_png' | 'painted_png' | 'custom_ai';
+  rawSrc?: string;
+  edgeCutoutTolerance?: number;
+  recommendedCoverScale?: number;
+}
+
+export type CanvasLayerType = 'photo' | 'artwork' | 'decorative';
+export type LayerBlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken';
+export type TextureBlendMode = 'normal' | 'multiply' | 'overlay' | 'soft-light' | 'screen';
+
+export interface CanvasMediaLayer {
+  id: string;
+  type: CanvasLayerType;
+  assetId: string;
+  title: string;
+  customDataUrl?: string;
+  visible: boolean;
+  locked: boolean;
+  /** Center position in slide % (0 - 100) */
+  x: number;
+  y: number;
+  /** Width in slide % (15 - 115, allows 40-80%+ hero scale) */
+  widthPct: number;
+  /** Height aspect or auto */
+  rotation: number; // -180 to 180 deg
+  opacity: number; // 10 - 100
+  flipX: boolean;
+  flipY: boolean;
+  cropScale: number; // 1.0 - 2.2
+  cropX: number; // 0 - 100
+  cropY: number; // 0 - 100
+  blendMode: LayerBlendMode;
+  zDepth: 'below_text' | 'above_text';
+  tone?: 'crimson' | 'burgundy' | 'gold' | 'ivory';
+}
+
+export interface TextureLayerConfig {
+  textureId: string; // 'none' when off
+  visible: boolean;
+  opacity: number; // 5 - 100
+  scale: number; // 40 - 220 (%)
+  posX: number; // 0 - 100
+  posY: number; // 0 - 100
+  blendMode: TextureBlendMode;
 }
 
 export interface PhotoPlacement {
@@ -309,6 +424,8 @@ export interface CampaignPreset {
   themeId: TemplateThemeId;
   layoutArchetype: LayoutArchetypeId;
   typographyId: TypographyPresetId;
+  pricingStyle?: PricingStyleId;
+  numberingStyle?: NumberingStyleId;
   defaultPhotoId: FloralPhotoId;
   slidePhotos?: Partial<Record<1 | 2 | 3 | 4 | 5 | 6 | 7, FloralPhotoId>>;
   data: CarouselData;
@@ -327,12 +444,17 @@ export interface StylePreferences {
   headingUppercase: boolean;
   letterSpacingEm: number; // -0.04 to 0.25
   lineHeight: number; // 0.9 to 1.6
+  pricingStyle: PricingStyleId;
+  numberingStyle: NumberingStyleId;
   logoHeightCqw: number;
   showGvMonogramWatermark: boolean;
   showFrameBorder: boolean;
   scrimIntensity: number; // 20 - 85
   slidePhotos: Record<number, PhotoPlacement>;
   slideIllustrations: Record<number, IllustrationPlacement>;
+  slideLayers?: Record<number, CanvasMediaLayer[]>;
+  textureLayer?: TextureLayerConfig;
+  slideTextures?: Record<number, TextureLayerConfig>;
   activeTextureId?: string;
   textureOpacity?: number;
 }
