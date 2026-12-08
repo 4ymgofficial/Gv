@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Film,
   Music,
   Pause,
   Play,
   RotateCcw,
   Sliders,
+  Sparkles,
   Upload,
   Video,
   Volume2,
@@ -13,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   BrandAssetsState,
+  BrandColors,
+  CarouselData,
   FloralPhotoId,
   MotionAspectRatio,
   MotionAudioMode,
@@ -28,6 +32,7 @@ import {
   MOTION_ASPECT_DIMENSIONS,
   MOTION_TEXT_ANIMATION_LABELS,
   MOTION_TRANSITION_LABELS,
+  MOTION_VIBE_PRESETS,
   createDefault40sScenes,
   getSceneTimelineWindows,
   getTotalMotionDuration,
@@ -39,11 +44,18 @@ import {
   renderMotionFrame,
 } from '../utils/motionRenderer';
 import { prepareAudioBufferForMotion } from '../utils/motionAudioEngine';
-import { exportMotionCampaignVideo } from '../utils/motionVideoExporter';
+import {
+  MotionExportQuality,
+  captureMotionSnapshotDataUrl,
+  exportMotionCampaignVideo,
+} from '../utils/motionVideoExporter';
+import { downloadDataUrlAsFile } from '../utils/slideExporter';
 
 interface MotionStudioProps {
   brandAssets: BrandAssetsState;
   preferences: StylePreferences;
+  brandColors?: BrandColors;
+  carouselData?: CarouselData;
   triggerNotification: (msg: string) => void;
 }
 
@@ -58,9 +70,13 @@ function formatTimeSec(sec: number): string {
 export const MotionStudio: React.FC<MotionStudioProps> = ({
   brandAssets,
   preferences,
+  brandColors,
+  carouselData,
   triggerNotification,
 }) => {
   const [campaign, setCampaign] = useState<MotionCampaignConfig>(DEFAULT_MOTION_CAMPAIGN);
+  const [activeVibeId, setActiveVibeId] = useState<string>('valentines_editorial');
+  const [exportQuality, setExportQuality] = useState<MotionExportQuality>('ultra');
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [selectedSceneIdx, setSelectedSceneIdx] = useState<number>(0);
@@ -88,11 +104,11 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     [campaign.scenes]
   );
 
-  // Preload photos & official unaltered PNG logo cleanly
+  // Preload 4x supersampled vector floral illustrations matched to active theme + untouched Master PNG Logo
   useEffect(() => {
     let cancelled = false;
     setAssetsReady(false);
-    preloadMotionAssets(brandAssets.masterLogoUrl).then((loaded) => {
+    preloadMotionAssets(brandAssets.masterLogoUrl, brandColors).then((loaded) => {
       if (!cancelled) {
         setAssets(loaded);
         setAssetsReady(true);
@@ -101,12 +117,12 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [brandAssets.masterLogoUrl]);
+  }, [brandAssets.masterLogoUrl, brandColors]);
 
   const headingFontId = (preferences.serifFont || 'cormorant') as StudioFontId;
   const bodyFontId = (preferences.sansFont || 'dmsans') as StudioFontId;
 
-  // Render preview frame onto canvas
+  // Render crisp preview frame onto canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -114,8 +130,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     if (!ctx) return;
 
     const dims = MOTION_ASPECT_DIMENSIONS[campaign.aspectRatio];
-    // Preview renders at crisp half/scaled resolution for smooth 30/60fps live canvas playback
-    const previewScale = dims.width > 1200 ? 0.5 : 0.6;
+    const previewScale = dims.width > 1200 ? 0.68 : 0.75;
     const pw = Math.round(dims.width * previewScale);
     const ph = Math.round(dims.height * previewScale);
     if (canvas.width !== pw || canvas.height !== ph) {
@@ -130,8 +145,21 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
       headingFontId,
       bodyFontId,
       textureLayer: preferences.textureLayer,
+      brandColors,
+      carouselData,
     });
-  }, [currentTime, campaign.scenes, campaign.aspectRatio, assets, assetsReady, headingFontId, bodyFontId, preferences.textureLayer]);
+  }, [
+    currentTime,
+    campaign.scenes,
+    campaign.aspectRatio,
+    assets,
+    assetsReady,
+    headingFontId,
+    bodyFontId,
+    preferences.textureLayer,
+    brandColors,
+    carouselData,
+  ]);
 
   const stopAudioPlayback = () => {
     try {
@@ -145,7 +173,6 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     }
   };
 
-  // Cleanup audio when unmounting
   useEffect(() => {
     return () => {
       stopAudioPlayback();
@@ -255,16 +282,32 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     });
   };
 
+  const handleApplyVibe = (vibeId: string) => {
+    const preset = MOTION_VIBE_PRESETS.find((v) => v.id === vibeId);
+    if (!preset) return;
+    setIsPlaying(false);
+    timeRef.current = 0;
+    setCurrentTime(0);
+    setSelectedSceneIdx(0);
+    setActiveVibeId(vibeId);
+    setCampaign((prev) => ({
+      ...prev,
+      scenes: preset.apply(prev.scenes),
+    }));
+    triggerNotification(`Applied "${preset.name}" Valentine's 2027 Motion Vibe`);
+  };
+
   const handleResetTo40s = () => {
     setIsPlaying(false);
     timeRef.current = 0;
     setCurrentTime(0);
     setSelectedSceneIdx(0);
+    setActiveVibeId('valentines_editorial');
     setCampaign((prev) => ({
       ...prev,
       scenes: createDefault40sScenes(),
     }));
-    triggerNotification('Restored exact 40.0-second 7-scene storyboard');
+    triggerNotification("Restored Valentine's Preorder 2027 40.0s storyboard");
   };
 
   const handleUploadAudioFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -284,11 +327,35 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     e.target.value = '';
   };
 
+  const handleSnapshotStill = async () => {
+    try {
+      const res = await captureMotionSnapshotDataUrl(
+        campaign,
+        currentTime,
+        assets,
+        headingFontId,
+        bodyFontId,
+        'jpeg',
+        preferences.textureLayer,
+        brandColors,
+        carouselData
+      );
+      const slug = campaign.aspectRatio.replace(':', 'x');
+      await downloadDataUrlAsFile(
+        res.dataUrl,
+        `Grace_and_Vine_Valentines_2027_Frame_${slug}.jpg`
+      );
+      triggerNotification(`Saved crisp promo still (${res.width}×${res.height}px JPEG)`);
+    } catch (err: any) {
+      triggerNotification(`Snapshot error: ${err?.message || 'Failed'}`);
+    }
+  };
+
   const handleExportMp4 = async () => {
     setIsPlaying(false);
     setIsExportingVideo(true);
     setExportPercent(2);
-    setExportStatus('Preparing motion studio frames...');
+    setExportStatus("Preparing Valentine's Preorder 2027 master export...");
     try {
       const res = await exportMotionCampaignVideo(
         campaign,
@@ -299,7 +366,10 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           setExportStatus(status);
           setExportPercent(pct);
         },
-        preferences.textureLayer
+        preferences.textureLayer,
+        brandColors,
+        carouselData,
+        exportQuality
       );
 
       const url = URL.createObjectURL(res.blob);
@@ -309,8 +379,10 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      triggerNotification(`Exported ${res.formatLabel} (${totalDuration.toFixed(1)}s)`);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      triggerNotification(
+        `Exported ${res.resolutionLabel} ${res.formatLabel} (${totalDuration.toFixed(1)}s)`
+      );
     } catch (err: any) {
       triggerNotification(`Video export error: ${err?.message || 'Unable to encode video'}`);
     } finally {
@@ -341,7 +413,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         onChange={handleUploadAudioFile}
       />
 
-      {/* Mobile Compact Switcher for Motion Preview vs Storyboard Controls */}
+      {/* Mobile Compact Switcher */}
       <div className="lg:hidden flex items-center gap-1.5 px-3 py-2 bg-white border-b border-[#D9C2B6] shrink-0">
         <button
           type="button"
@@ -367,20 +439,20 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         </button>
       </div>
 
-      {/* LEFT SIDEBAR: Storyboard Scenes, Transitions & Soundtrack Controls */}
+      {/* LEFT SIDEBAR: Storyboard, Valentine's 2027 Vibes, Transitions & Audio */}
       <aside
         className={`${
           mobileMotionTab === 'controls' ? 'flex' : 'hidden lg:flex'
-        } w-full lg:w-[420px] bg-white border-r border-[#D9C2B6] p-4 lg:p-5 flex-1 lg:flex-none lg:h-full overflow-y-auto flex-col gap-5 text-xs shrink-0 pb-24 lg:pb-5`}
+        } w-full lg:w-[420px] bg-white border-r border-[#D9C2B6] p-4 lg:p-5 flex-1 lg:flex-none lg:h-full overflow-y-auto flex-col gap-4 text-xs shrink-0 pb-24 lg:pb-5`}
       >
         <div className="border-b border-[#D9C2B6] pb-3 flex items-start justify-between gap-2">
           <div>
             <span className="font-serif font-semibold text-[#5D1F28] text-lg flex items-center gap-2">
               <Film className="w-4 h-4 text-[#C46D53]" />
-              40s Motion Studio
+              Valentine&apos;s 2027 Motion Studio
             </span>
             <p className="text-[11px] text-[#6D4548] mt-0.5">
-              &ldquo;LOVE, IN FULL BLOOM&rdquo; — 7-scene floral motion reel &amp; MP4 exporter.
+              40s smooth promotional film synced to live prices, colours &amp; Jan 3–31 preorder dates.
             </p>
           </div>
           <button
@@ -393,10 +465,38 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           </button>
         </div>
 
-        {/* Aspect Ratio & Frame Rate */}
+        {/* Campaign Motion Vibes */}
+        <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-[#5D1F28] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#C46D53]" />
+              Preorder Motion Vibes
+            </span>
+            <span className="text-[10px] text-[#6D4548]">Auto-synced pricing</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {MOTION_VIBE_PRESETS.map((vibe) => (
+              <button
+                key={vibe.id}
+                type="button"
+                onClick={() => handleApplyVibe(vibe.id)}
+                className={`py-1.5 px-1.5 rounded text-[10px] font-semibold cursor-pointer text-center ${
+                  activeVibeId === vibe.id
+                    ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                    : 'bg-white text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
+                }`}
+                title={vibe.description}
+              >
+                {vibe.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Format, Frame Rate & Export Bitrate Quality */}
         <div className="bg-[#FAF6F0] p-3 rounded-md border border-[#D9C2B6] flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-[#5D1F28]">Format &amp; Frame Rate</span>
+            <span className="font-semibold text-[#5D1F28]">Format, FPS &amp; Master Quality</span>
             <span className="font-mono text-[10px] text-[#6D4548]">
               {dims.width}×{dims.height} · {campaign.fps} FPS
             </span>
@@ -416,22 +516,50 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
               </button>
             ))}
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] text-[#6D4548]">Playback &amp; Export FPS</span>
-            <div className="flex items-center gap-1">
-              {([30, 60] as (30 | 60)[]).map((fpsOpt) => (
-                <button
-                  key={fpsOpt}
-                  onClick={() => setCampaign((p) => ({ ...p, fps: fpsOpt }))}
-                  className={`px-2 py-0.5 rounded font-mono text-[10px] font-semibold cursor-pointer ${
-                    campaign.fps === fpsOpt
-                      ? 'bg-[#5D1F28] text-[#FAF6F0]'
-                      : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
-                  }`}
-                >
-                  {fpsOpt} FPS
-                </button>
-              ))}
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <span className="text-[10px] text-[#6D4548] block mb-1">Frame Rate</span>
+              <div className="grid grid-cols-2 gap-1">
+                {([60, 30] as (60 | 30)[]).map((fpsOpt) => (
+                  <button
+                    key={fpsOpt}
+                    onClick={() => setCampaign((p) => ({ ...p, fps: fpsOpt }))}
+                    className={`py-1 rounded font-mono text-[10px] font-semibold cursor-pointer ${
+                      campaign.fps === fpsOpt
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
+                    }`}
+                  >
+                    {fpsOpt} FPS
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-[#6D4548] block mb-1">Export Quality</span>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    { id: 'ultra', label: 'Ultra 18M' },
+                    { id: 'standard', label: 'Web 10M' },
+                  ] as { id: MotionExportQuality; label: string }[]
+                ).map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => setExportQuality(q.id)}
+                    className={`py-1 rounded font-mono text-[10px] font-semibold cursor-pointer ${
+                      exportQuality === q.id
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
+                    }`}
+                  >
+                    {q.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -474,7 +602,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
           {campaign.audio.mode === 'synthesized' && (
             <p className="text-[10px] text-[#6D4548] leading-snug">
-              Built-in Web Audio orchestral string pad, felted piano arpeggio, and timed transition SFX synced to {totalDuration.toFixed(1)}s.
+              Built-in orchestral strings, felted piano arpeggio, and transition SFX synced to {totalDuration.toFixed(1)}s.
             </p>
           )}
 
@@ -541,7 +669,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           )}
         </div>
 
-        {/* 7-Scene Storyboard Selector & Active Scene Editor */}
+        {/* 7-Scene Storyboard Selector */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-[#5D1F28]">7-Scene Storyboard</span>
@@ -559,7 +687,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
                   key={win.scene.id}
                   onClick={() => {
                     setSelectedSceneIdx(idx);
-                    handleSeek(win.startSec + 0.05);
+                    handleSeek(win.startSec + 0.35);
                   }}
                   className={`px-2.5 py-2 rounded border text-left flex items-center justify-between gap-2 cursor-pointer transition-all ${
                     isSelected
@@ -729,7 +857,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         )}
       </aside>
 
-      {/* CENTER STAGE: Live Motion Canvas Preview, Timeline Scrubber & MP4 Export */}
+      {/* CENTER STAGE: Live Motion Canvas Preview, Timeline Scrubber & High-Quality Export */}
       <main
         className={`${
           mobileMotionTab === 'stage' ? 'flex' : 'hidden lg:flex'
@@ -741,23 +869,36 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
               {campaign.title}
             </h2>
             <p className="text-xs text-[#6D4548]">
-              {dims.label} · {totalDuration.toFixed(1)}s Master Timeline · Scene 7 reveals official PNG logo cleanly
+              {dims.label} · {totalDuration.toFixed(1)}s · {campaign.fps} FPS Master ({exportQuality === 'ultra' ? '18 Mbps H.264' : '10 Mbps H.264'})
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportMp4}
-            disabled={isExportingVideo || !assetsReady}
-            className="flex items-center gap-2 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50 shadow-sm"
-          >
-            <Video className="w-4 h-4" />
-            <span>
-              {isExportingVideo
-                ? `Exporting MP4 (${exportPercent}%)...`
-                : `Export MP4 Video (${dims.width}×${dims.height})`}
-            </span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSnapshotStill}
+              disabled={!assetsReady}
+              className="flex items-center gap-1.5 px-3 py-2 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#FAF6F0] cursor-pointer disabled:opacity-50"
+              title="Export crisp 2x supersampled JPEG promo frame at current timestamp"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#C46D53]" />
+              <span>Save Frame (JPEG)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportMp4}
+              disabled={isExportingVideo || !assetsReady}
+              className="flex items-center gap-2 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50 shadow-sm"
+            >
+              <Video className="w-4 h-4" />
+              <span>
+                {isExportingVideo
+                  ? `Exporting MP4 (${exportPercent}%)...`
+                  : `Export HQ MP4 (${dims.width}×${dims.height})`}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Live Canvas Video Stage */}
@@ -774,7 +915,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
             {!assetsReady && (
               <div className="absolute inset-0 bg-[#24090E]/80 flex items-center justify-center text-xs text-[#FAF6F0]">
-                Preparing vector floral artwork &amp; PNG logo...
+                Preparing 4× crisp vector floral artwork &amp; PNG logo...
               </div>
             )}
           </div>
@@ -842,7 +983,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
                   type="button"
                   onClick={() => {
                     setSelectedSceneIdx(idx);
-                    handleSeek(win.startSec + 0.05);
+                    handleSeek(win.startSec + 0.65);
                   }}
                   style={{ width: `${pct}%` }}
                   className={`py-1.5 px-1 rounded text-[10px] font-semibold truncate border cursor-pointer transition-colors ${
@@ -864,7 +1005,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           <div className="fixed inset-0 bg-[#2E0E14]/70 backdrop-blur-xs flex items-center justify-center z-50">
             <div className="bg-[#FAF6F0] border border-[#B8965A] rounded-md px-6 py-5 max-w-md w-full text-center shadow-2xl flex flex-col gap-3">
               <h3 className="font-serif text-xl font-semibold text-[#5D1F28]">
-                Exporting {campaign.aspectRatio} Motion Campaign
+                Exporting {campaign.aspectRatio} Valentine&apos;s 2027 Film
               </h3>
               <div className="w-full h-2 bg-[#D9C2B6]/40 rounded-full overflow-hidden">
                 <div

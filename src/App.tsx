@@ -1026,6 +1026,8 @@ export default function App() {
         <MotionStudio
           brandAssets={brandAssets}
           preferences={preferences}
+          brandColors={brandColors}
+          carouselData={carouselData}
           triggerNotification={triggerNotification}
         />
       ) : (

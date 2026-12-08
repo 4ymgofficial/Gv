@@ -11,32 +11,32 @@ export const MOTION_TRANSITION_LABELS: Record<
   { name: string; description: string }
 > = {
   iris_bloom: {
-    name: 'Iris Bloom Reveal',
-    description: 'Circular petal aperture expands cleanly from the center.',
+    name: 'Gold-Rim Iris Bloom',
+    description: 'Circular floral aperture with antique gold ring expands cleanly from center.',
   },
   petal_curtain: {
-    name: 'Petal Curtain Sweep',
-    description: 'Velvet crimson sweep wiping gracefully across frame.',
+    name: 'Velvet Curtain Sweep',
+    description: 'Deep crimson curtain with champagne trim gliding across frame.',
   },
   light_flash: {
-    name: 'Warm Golden Light Sweep',
-    description: 'Editorial champagne optical flare bridging frames.',
+    name: 'Champagne Light Flare',
+    description: 'Warm golden optical bloom bridging luminous floral frames.',
   },
   cross_zoom: {
     name: 'Cinematic Cross-Zoom',
-    description: 'Smooth optical push blending scenes with depth.',
+    description: 'Silky optical depth push dissolving effortlessly between scenes.',
   },
   split_wipe: {
-    name: 'Editorial Split Wipe',
-    description: 'Symmetric vertical studio curtain parting reveal.',
+    name: 'Editorial Split Reveal',
+    description: 'Symmetric atelier doors parting horizontally with gold hairline border.',
   },
   velvet_dissolve: {
-    name: 'Velvet Dissolve',
-    description: 'Slow burgundy tonal cross-fade between compositions.',
+    name: 'Burgundy Velvet Dissolve',
+    description: 'Smooth rich burgundy cross-fade between romantic compositions.',
   },
   architectural_slide: {
-    name: 'Architectural Slide',
-    description: 'Tailored magazine-plate slide reveal.',
+    name: 'Architectural Linen Slide',
+    description: 'Tailored ivory stationery plate gliding in cleanly for final reveal.',
   },
 };
 
@@ -44,11 +44,11 @@ export const MOTION_TEXT_ANIMATION_LABELS: Record<
   MotionTextAnimation,
   string
 > = {
-  editorial_rise: 'Editorial Rise & Settle',
-  kinetic_split: 'Kinetic Split Reveal',
-  letter_glide: 'Tracked Letter Glide',
-  scale_reveal: 'Sculptural Scale Reveal',
-  blur_focus: 'Soft Optical Focus',
+  editorial_rise: 'Masked Editorial Rise',
+  kinetic_split: 'Kinetic Rule & Split Reveal',
+  letter_glide: 'Tracked Letter-Spacing Glide',
+  scale_reveal: 'Optical Scale Settle',
+  blur_focus: 'Soft Focus Into Clarity',
 };
 
 export const MOTION_ASPECT_DIMENSIONS: Record<
@@ -61,54 +61,58 @@ export const MOTION_ASPECT_DIMENSIONS: Record<
   '1:1': { width: 1080, height: 1080, label: '1:1 Square Showcase' },
 };
 
+/**
+ * 7-Scene 40.0-Second Master Storyboard specifically engineered to promote
+ * Grace & Vine Floral — Valentine's Day Preorder 2027.
+ */
 export const createDefault40sScenes = (): MotionSceneConfig[] => [
   {
     id: 'scene-1',
     sceneNumber: 1,
-    title: 'Scene 1 · The Awakening',
+    title: "Scene 1 · Valentine's 2027 Hook",
     durationSec: 5.0,
     photoId: 'macro_rosebud_awakening',
     illustrationId: 'crimson_botanical_rose',
-    kicker: "GRACE & VINE FLORAL · VALENTINE'S 2027",
-    headline: 'LOVE, IN FULL BLOOM',
-    subline: 'An intimate botanical awakening, stem by stem.',
+    kicker: "GRACE & VINE FLORAL · JAN 3 – 31, 2027",
+    headline: "VALENTINE'S PREORDER",
+    subline: 'Love, in full bloom — reserve early while seasonal tiers remain open.',
     transition: 'iris_bloom',
     textAnimation: 'blur_focus',
-    cameraPush: 1.12,
-    petalDensity: 6,
+    cameraPush: 1.14,
+    petalDensity: 8,
     lightSweep: true,
     backgroundTone: 'burgundy_shadow',
   },
   {
     id: 'scene-2',
     sceneNumber: 2,
-    title: 'Scene 2 · The Bloom',
-    durationSec: 5.0,
+    title: 'Scene 2 · Rose Tiers & Pricing',
+    durationSec: 5.5,
     photoId: 'red_obsession_roses',
     illustrationId: 'sculptural_3d_rose',
-    kicker: 'BOTANICAL TO REALITY',
-    headline: 'PETAL BY PETAL',
-    subline: 'Curated Ecuadorian roses conditioned for slow, radiant opening.',
+    kicker: '25 TO 200 FRESH ROSES',
+    headline: 'SIGNATURE ROSE TIERS',
+    subline: 'Hand-selected velvet roses — complimentary personalized ribbon on 50+ stems.',
     transition: 'petal_curtain',
     textAnimation: 'scale_reveal',
     cameraPush: 1.15,
-    petalDensity: 14,
-    lightSweep: false,
+    petalDensity: 12,
+    lightSweep: true,
     backgroundTone: 'crimson_velvet',
   },
   {
     id: 'scene-3',
     sceneNumber: 3,
-    title: 'Scene 3 · The Art of Flowers',
-    durationSec: 6.0,
+    title: 'Scene 3 · 6 Signature Colours',
+    durationSec: 5.5,
     photoId: 'roses_blush_pink',
     secondaryPhotoId: 'light_pink_white_roses',
     illustrationId: 'line_art_rose',
-    kicker: 'RED · PINK · LIGHT PINK · WHITE · YELLOW · BLUE',
-    headline: 'THE ART OF FLOWERS',
-    subline: '25 to 200 fresh roses composed with balanced colour harmony.',
+    kicker: 'CUSTOM COLOUR PALETTES',
+    headline: 'SIX BESPOKE SHADES',
+    subline: 'Red, Pink, Light Pink, Yellow, White & Blue — tailored to your bouquet size.',
     transition: 'light_flash',
-    textAnimation: 'kinetic_split',
+    textAnimation: 'letter_glide',
     cameraPush: 1.16,
     petalDensity: 12,
     lightSweep: true,
@@ -117,14 +121,14 @@ export const createDefault40sScenes = (): MotionSceneConfig[] => [
   {
     id: 'scene-4',
     sceneNumber: 4,
-    title: 'Scene 4 · Made With Love',
+    title: 'Scene 4 · Atelier Finishing',
     durationSec: 6.0,
     photoId: 'florist_hands_wrapping',
     secondaryPhotoId: 'ribbon_babys_breath',
     illustrationId: 'babys_breath_sprig',
-    kicker: 'SIGNATURE ATELIER FINISHING',
+    kicker: 'CUSTOM PERSONALIZATION',
     headline: 'MADE WITH LOVE',
-    subline: 'Personalized satin ribbon ($10) — complimentary on 50+ roses.',
+    subline: "Personalized ribbon ($10) & baby's breath letters or numbers ($15 each).",
     transition: 'cross_zoom',
     textAnimation: 'editorial_rise',
     cameraPush: 1.14,
@@ -135,15 +139,15 @@ export const createDefault40sScenes = (): MotionSceneConfig[] => [
   {
     id: 'scene-5',
     sceneNumber: 5,
-    title: 'Scene 5 · The Grand Reveal',
+    title: 'Scene 5 · The Grand 200-Rose Reveal',
     durationSec: 6.0,
     photoId: 'grand_hundred_bouquet',
     illustrationId: 'oversized_red_bloom',
-    kicker: 'UP TO 200 STEMS',
-    headline: "MAKE THIS VALENTINE'S UNFORGETTABLE.",
-    subline: 'Hand-tied centerpiece bouquets designed for lasting presence.',
+    kicker: 'STATEMENT BOUQUETS UP TO 200 ROSES',
+    headline: "MAKE VALENTINE'S UNFORGETTABLE",
+    subline: 'Sculpted centerpiece bouquets wrapped in archival Tuscan linen & silk ribbon.',
     transition: 'split_wipe',
-    textAnimation: 'letter_glide',
+    textAnimation: 'kinetic_split',
     cameraPush: 1.2,
     petalDensity: 18,
     lightSweep: true,
@@ -152,13 +156,13 @@ export const createDefault40sScenes = (): MotionSceneConfig[] => [
   {
     id: 'scene-6',
     sceneNumber: 6,
-    title: 'Scene 6 · Preorders Are Open',
+    title: 'Scene 6 · How To Book & Payments',
     durationSec: 6.0,
     photoId: 'roses_crimson_velvet',
     illustrationId: 'corner_ornament',
-    kicker: 'LIMITED SEASONAL AVAILABILITY',
-    headline: "VALENTINE'S DAY PREORDERS",
-    subline: 'JANUARY 3–31, 2027',
+    kicker: 'LIMITED SEASONAL AVAILABILITY · CLOSE JAN 31',
+    headline: 'RESERVE YOUR ORDER',
+    subline: '50% deposit confirms your slot — pricing may increase after January 31, 2027.',
     transition: 'velvet_dissolve',
     textAnimation: 'kinetic_split',
     cameraPush: 1.12,
@@ -169,7 +173,7 @@ export const createDefault40sScenes = (): MotionSceneConfig[] => [
   {
     id: 'scene-7',
     sceneNumber: 7,
-    title: 'Scene 7 · Final Brand Reveal',
+    title: 'Scene 7 · Preorder Finale & Logo',
     durationSec: 6.0,
     photoId: 'scattered_crimson_petals',
     illustrationId: 'floating_petal_cascade',
@@ -186,10 +190,51 @@ export const createDefault40sScenes = (): MotionSceneConfig[] => [
   },
 ];
 
+export interface MotionVibePreset {
+  id: string;
+  name: string;
+  description: string;
+  apply: (scenes: MotionSceneConfig[]) => MotionSceneConfig[];
+}
+
+export const MOTION_VIBE_PRESETS: MotionVibePreset[] = [
+  {
+    id: 'valentines_editorial',
+    name: "Valentine's 2027 Promo",
+    description: 'Signature terracotta & crimson campaign showcasing prices, colours & booking.',
+    apply: () => createDefault40sScenes(),
+  },
+  {
+    id: 'velvet_nocturne',
+    name: 'Velvet Nocturne',
+    description: 'Moody dark oxblood chiaroscuro with champagne light sweeps & intense zooms.',
+    apply: () =>
+      createDefault40sScenes().map((s, idx) => ({
+        ...s,
+        backgroundTone: idx === 6 ? 'ivory_finale' : idx % 2 === 0 ? 'burgundy_shadow' : 'crimson_velvet',
+        lightSweep: true,
+        petalDensity: Math.min(26, s.petalDensity + 6),
+        cameraPush: Math.min(1.24, s.cameraPush + 0.04),
+      })),
+  },
+  {
+    id: 'tuscan_sunset_glow',
+    name: 'Tuscan Sunset Glow',
+    description: 'Sunlit terracotta & blush peony palette with airy floral motion.',
+    apply: () =>
+      createDefault40sScenes().map((s, idx) => ({
+        ...s,
+        backgroundTone: idx === 6 ? 'ivory_finale' : idx % 2 === 0 ? 'tuscan_terracotta' : 'crimson_velvet',
+        photoId: idx === 0 ? 'roses_blush_pink' : idx === 1 ? 'tulips_lilies' : s.photoId,
+        lightSweep: true,
+      })),
+  },
+];
+
 export const DEFAULT_MOTION_CAMPAIGN: MotionCampaignConfig = {
-  title: 'LOVE, IN FULL BLOOM',
+  title: "VALENTINE'S PREORDER 2027 — LOVE, IN FULL BLOOM",
   aspectRatio: '9:16',
-  fps: 30,
+  fps: 60,
   scenes: createDefault40sScenes(),
   audio: {
     mode: 'synthesized',
