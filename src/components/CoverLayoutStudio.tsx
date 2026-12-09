@@ -1,15 +1,21 @@
 import React, { useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Layers, Sparkles } from 'lucide-react';
 import { BrandColors, LayoutArchetypeId } from '../types';
 import { LAYOUT_ARCHETYPE_LABELS } from '../data/curatedTemplates';
 
 interface CoverLayoutStudioProps {
   selectedArchetype: LayoutArchetypeId;
   colors: BrandColors;
-  onSelectArchetype: (archetype: LayoutArchetypeId) => void;
+  activeSlide: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  slideCount: number;
+  slideLayouts?: Partial<Record<number, LayoutArchetypeId>>;
+  onSelectSlide?: (slideId: 1 | 2 | 3 | 4 | 5 | 6 | 7) => void;
+  onSelectArchetype: (archetype: LayoutArchetypeId, scope: 'all' | 'current') => void;
+  onSyncAllSlides?: () => void;
 }
 
 type LayoutFilter = 'all' | 'new' | 'core';
+type LayoutScope = 'all' | 'current';
 
 const MiniLayoutSchematic: React.FC<{
   archetype: LayoutArchetypeId;
@@ -29,6 +35,77 @@ const MiniLayoutSchematic: React.FC<{
 
   const renderInterior = () => {
     switch (archetype) {
+      case 'valentine_postage':
+        return (
+          <div
+            className="flex-1 p-1.5 flex items-center justify-center relative overflow-hidden"
+            style={{
+              backgroundColor: '#861922',
+              backgroundImage:
+                'repeating-linear-gradient(90deg, #861922 0px, #861922 4px, #B54E55 4px, #B54E55 8px)',
+            }}
+          >
+            <div className="w-full h-full bg-[#FAF2E8] rounded-xs border border-[#E7B6BC] flex flex-col items-center justify-between p-1">
+              <div className="w-7 h-1 bg-[#861922]" />
+              <div className="flex gap-1">
+                <div className="w-2.5 h-3 border border-[#861922] bg-[#E7B6BC]/45" />
+                <div className="w-2.5 h-3 border border-[#861922] bg-[#E7B6BC]/45" />
+              </div>
+              <div className="w-8 h-1 bg-[#B54E55]" />
+            </div>
+          </div>
+        );
+      case 'valentine_ribbon_heirloom':
+        return (
+          <div
+            className="flex-1 p-1.5 flex items-center justify-center relative overflow-hidden"
+            style={{ backgroundColor: '#6C121D' }}
+          >
+            <div className="w-full h-full bg-[#FCF6EE] border border-[#B8965A] flex flex-col items-center justify-between p-1 relative">
+              <div className="w-6 h-1 bg-[#861922]" />
+              <div className="w-6 h-5 rounded-t-full bg-[#861922] border border-[#B8965A]" />
+              <div className="w-2.5 h-2.5 rounded-full bg-[#861922] self-end" />
+            </div>
+          </div>
+        );
+      case 'valentine_airmail_suite':
+        return (
+          <div
+            className="flex-1 p-1.5 flex items-center justify-center relative overflow-hidden"
+            style={{
+              backgroundColor: '#FBF2EE',
+              backgroundImage:
+                'repeating-linear-gradient(90deg, rgba(214,120,130,0.28) 0px, rgba(214,120,130,0.28) 4px, transparent 4px, transparent 8px), repeating-linear-gradient(0deg, rgba(158,43,52,0.2) 0px, rgba(158,43,52,0.2) 4px, transparent 4px, transparent 8px)',
+            }}
+          >
+            <div className="w-full h-full bg-[#FFFBF5] border border-[#861922]/50 flex flex-col items-center justify-between p-1">
+              <div className="w-8 h-0.5 bg-[#861922]" />
+              <div className="w-6 h-5 bg-[#6B1D26] -rotate-3 border border-[#FAF2E8]" />
+              <div className="w-7 h-0.5 bg-[#B54E55]" />
+            </div>
+          </div>
+        );
+      case 'valentine_bouquet_showcase':
+        return (
+          <div
+            className="flex-1 p-1 flex items-center justify-center relative overflow-hidden"
+            style={{
+              backgroundColor: '#861922',
+              backgroundImage:
+                'repeating-linear-gradient(90deg, #861922 0px, #861922 4px, #B54E55 4px, #B54E55 8px)',
+            }}
+          >
+            <div className="absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-xs bg-[#FAF2E8] border border-[#C5A267] -rotate-6" />
+            <div className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-xs bg-[#E7B6BC] border border-[#FAF2E8] rotate-6" />
+            <div className="absolute bottom-0.5 left-0.5 w-3.5 h-3.5 rounded-xs bg-[#E7B6BC] border border-[#FAF2E8] rotate-6" />
+            <div className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-xs bg-[#FAF2E8] border border-[#C5A267] -rotate-6" />
+            <div className="relative z-10 w-8 h-6 bg-[#3A090E]/90 border border-[#FAF2E8]/70 flex flex-col items-center justify-center gap-0.5 px-1">
+              <div className="w-6 h-0.5 bg-[#FAF2E8]" />
+              <div className="w-5 h-0.5 bg-[#F1C3AF]" />
+              <div className="w-6 h-0.5 bg-[#FAF2E8]" />
+            </div>
+          </div>
+        );
       case 'editorial_luxury':
         return (
           <div className="flex-1 p-1.5 flex flex-col gap-1" style={{ backgroundColor: cream }}>
@@ -231,11 +308,20 @@ const MiniLayoutSchematic: React.FC<{
 export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
   selectedArchetype,
   colors,
+  activeSlide,
+  slideCount,
+  slideLayouts,
+  onSelectSlide,
   onSelectArchetype,
+  onSyncAllSlides,
 }) => {
   const [filter, setFilter] = useState<LayoutFilter>('all');
+  const [scope, setScope] = useState<LayoutScope>('all');
 
   const allKeys = Object.keys(LAYOUT_ARCHETYPE_LABELS) as LayoutArchetypeId[];
+  const newCount = allKeys.filter((k) => Boolean(LAYOUT_ARCHETYPE_LABELS[k]?.isNew)).length;
+  const coreCount = allKeys.length - newCount;
+
   const filteredKeys = allKeys.filter((k) => {
     const meta = LAYOUT_ARCHETYPE_LABELS[k];
     if (filter === 'new') return Boolean(meta?.isNew);
@@ -243,29 +329,107 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
     return true;
   });
 
+  const slideIndices = Array.from(
+    { length: slideCount },
+    (_, i) => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7
+  );
+  const hasPerSlideOverrides = Boolean(slideLayouts && Object.keys(slideLayouts).length > 0);
+  const currentActiveLayout = slideLayouts?.[activeSlide] || selectedArchetype;
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D9C2B6] pb-3">
-        <div>
-          <span className="font-serif font-semibold text-lg text-[#5D1F28] flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#C46D53]" />
-            Cover Layout Composition Studio
-          </span>
-          <p className="text-xs text-[#6D4548] mt-0.5">
-            20 genuinely distinct editorial compositions — 15 new Phase 2 art directions + 5 curated core architectures.
-          </p>
+      <div className="flex flex-col gap-2 border-b border-[#D9C2B6] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-serif font-semibold text-lg text-[#5D1F28] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#C46D53]" />
+              Slide &amp; Cover Layout Studio ({allKeys.length})
+            </span>
+            <p className="text-xs text-[#6D4548] mt-0.5">
+              Applies distinct editorial designs across <strong>all {slideCount} slides</strong> — choose global campaign layout or customize per slide.
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center bg-[#F4EDE3] p-0.5 rounded border border-[#D9C2B6] text-[11px] font-semibold">
+        {/* Apply Scope Selector: All Slides (1-7) vs Active Slide Only */}
+        <div className="p-2.5 rounded-md bg-[#FAF6F0] border border-[#D9C2B6] flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold text-[#5D1F28] flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-[#C46D53]" />
+              Apply Target
+            </span>
+            {hasPerSlideOverrides && onSyncAllSlides && (
+              <button
+                type="button"
+                onClick={onSyncAllSlides}
+                className="text-[10px] font-semibold text-[#C46D53] hover:underline cursor-pointer"
+              >
+                Sync All Slides
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setScope('all')}
+              className={`py-1.5 px-2 rounded border cursor-pointer transition-all ${
+                scope === 'all'
+                  ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                  : 'bg-white text-[#5D1F28] border-[#D9C2B6]'
+              }`}
+            >
+              All Slides (1–{slideCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setScope('current')}
+              className={`py-1.5 px-2 rounded border cursor-pointer transition-all ${
+                scope === 'current'
+                  ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                  : 'bg-white text-[#5D1F28] border-[#D9C2B6]'
+              }`}
+            >
+              Slide {activeSlide} Only
+            </button>
+          </div>
+
+          {onSelectSlide && (
+            <div className="flex items-center gap-1 flex-wrap pt-0.5">
+              {slideIndices.map((num) => {
+                const isCur = activeSlide === num;
+                const hasCustom = Boolean(slideLayouts?.[num]);
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => onSelectSlide(num)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer flex items-center gap-1 ${
+                      isCur
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'bg-white text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
+                    }`}
+                  >
+                    <span>S{num}</span>
+                    {hasCustom && <span className="w-1.5 h-1.5 rounded-full bg-[#C46D53]" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center bg-[#F4EDE3] p-0.5 rounded border border-[#D9C2B6] text-[11px] font-semibold self-start">
           {(
             [
               { id: 'all', label: `All (${allKeys.length})` },
-              { id: 'new', label: 'Phase 2 New (15)' },
-              { id: 'core', label: 'Core (5)' },
+              { id: 'new', label: `New (${newCount})` },
+              { id: 'core', label: `Core (${coreCount})` },
             ] as { id: LayoutFilter; label: string }[]
           ).map((f) => (
             <button
               key={f.id}
+              type="button"
               onClick={() => setFilter(f.id)}
               className={`px-2.5 py-1 rounded cursor-pointer transition-all ${
                 filter === f.id
@@ -282,11 +446,12 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {filteredKeys.map((arch) => {
           const info = LAYOUT_ARCHETYPE_LABELS[arch];
-          const isSelected = selectedArchetype === arch;
+          const isSelected = currentActiveLayout === arch;
           return (
             <button
               key={arch}
-              onClick={() => onSelectArchetype(arch)}
+              type="button"
+              onClick={() => onSelectArchetype(arch, scope)}
               className={`p-2.5 rounded-md border text-left flex items-center gap-3 transition-all cursor-pointer ${
                 isSelected
                   ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28]'
@@ -315,3 +480,4 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
     </div>
   );
 };
+

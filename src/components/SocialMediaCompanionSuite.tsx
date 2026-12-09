@@ -115,9 +115,10 @@ const GROUPED_HASHTAGS: {
       '#valentinespreorder',
       '#valentines2027',
       '#valentinesroses',
+      '#25roses',
       '#50roses',
+      '#75roses',
       '#100roses',
-      '#200roses',
     ],
   },
   {
@@ -175,9 +176,9 @@ const GROUPED_HASHTAGS: {
 const ENGAGEMENT_TOOLKIT = {
   hooks: [
     "Preorders open January 3–31, 2027 — here's how to reserve your roses before allocation fills.",
-    '25 to 200 roses, styled stem by stem with bespoke satin ribbon and baby’s breath lettering.',
+    '25 to 100 roses ($95–$365), styled stem by stem with bespoke satin ribbon and baby’s breath lettering.',
     'Why booking early keeps your Valentine’s bouquet at preorder pricing.',
-    'From 25 velvet crimson stems to a 200-rose statement bouquet.',
+    'From 25 velvet crimson stems ($95) to a 100-rose statement bouquet ($365).',
   ],
   ctas: [
     'Complete the order form in our bio link — invoice arrives within 24 hours.',
@@ -200,7 +201,7 @@ const ENGAGEMENT_TOOLKIT = {
     },
   ],
   saveWorthyIdeas: [
-    'Slide 2 Rose Menu (25–200 Stems + 6 Colour Swatches) — high save intent for gifters comparing sizes.',
+    'Slide 2 Preorder Menu (25–100 Stems · $95 to $365 + 6 Colour Swatches) — high save intent for gifters.',
     'Slide 3 Personalization Pricing Breakdown ($10 ribbon · complimentary on 50+ roses · $15 baby’s breath letters).',
     'Slide 7 Preorder Policy & Key Dates Reference Card.',
   ],
@@ -210,12 +211,16 @@ const BASE_MARKETING_CAPTIONS = [
   {
     id: 'valentines-launch',
     category: 'preorder',
-    title: "Valentine's Day Preorder Launch (Jan 3–31, 2027)",
+    title: "Valentine's Day 2027 Preorder Menu (Jan 3–31)",
     tone: 'Editorial & Direct',
-    hook: "Now Open: Grace & Vine Floral Valentine's Day Preorders (January 3–31, 2027).",
-    body: `Thoughtfully curated floral arrangements for someone special. Available from 25 to 200 roses in Red, Pink, Light Pink, Yellow, White, and Blue.
+    hook: "Now Open: Grace & Vine Floral Valentine's Day 2027 Preorders (January 3–31, 2027).",
+    body: `Valentine's Day 2027 Preorder Menu:
+• 25 roses — $95
+• 50 roses — $185 (complimentary ribbon)
+• 75 roses — $275 (complimentary ribbon)
+• 100 roses — $365 (complimentary ribbon)
 
-Valentine's Special: Complimentary personalized ribbon on all bouquets of 50 roses or more.
+Available in Red, Pink, Light Pink, Yellow, White, and Blue.
 Add-Ons: Personalized ribbon ($10) and Baby's breath letters or numbers ($15 each).
 
 Preorders close January 31, 2027. Pricing may increase after the preorder deadline. 50% nonrefundable deposit required.`,
@@ -276,7 +281,7 @@ const INITIAL_CALENDAR_SEED: PlannedCampaignItem[] = [
     layoutArchetype: 'editorial_luxury',
     headline: "VALENTINE'S DAY PREORDERS",
     captionDraft:
-      'January 3–31, 2027. 25 to 200 roses across 6 colours. Complimentary personalized ribbon on 50+ roses.',
+      'January 3–31, 2027. 25 ($95), 50 ($185), 75 ($275) & 100 ($365) roses across 6 colours. Complimentary ribbon on 50+ roses.',
     ctaText: 'Complete order form in bio link',
     hashtags: '#gvfloral #valentinespreorder #luxuryflorist',
   },
@@ -461,7 +466,7 @@ export const SocialMediaCompanionSuite: React.FC<SocialMediaCompanionSuiteProps>
     {
       slide: 2,
       text: carouselData.slide2.roseTiers?.length
-        ? `${carouselData.slide2.headline}: Choose from 25 up to 200 roses across Red, Pink, Light Pink, Yellow, White, and Blue.`
+        ? `${carouselData.slide2.headline}: Choose 25 roses ($95), 50 roses ($185), 75 roses ($275), or 100 roses ($365) across Red, Pink, Light Pink, Yellow, White, and Blue.`
         : `${carouselData.slide2.headline}: ${carouselData.slide2.steps
             .slice(0, 2)
             .map((s) => s.text)
@@ -505,7 +510,7 @@ Tone: "${aiBrandTone}"
 Audience: "${aiAudience}"
 Slide 1: "${carouselData.slide1.headline} - ${carouselData.slide1.subheading} (${carouselData.slide1.preOrderStart})"
 Facts you MUST keep accurate:
-- Rose counts: 25 to 200 roses in Red, Pink, Light Pink, Yellow, White, Blue.
+- Preorder Menu: 25 roses ($95), 50 roses ($185), 75 roses ($275), 100 roses ($365) in Red, Pink, Light Pink, Yellow, White, Blue.
 - Add-ons: Personalized ribbon ($10, complimentary on 50+ roses), Baby's breath letters or numbers ($15 each).
 - Policies: 50% nonrefundable deposit, invoice within 24 hours, complimentary pickup or delivery for additional fee, Zelle / Cash App / Venmo / Apple Pay.
 - NEVER invent bouquet dollar prices, URLs, or fake metrics.
@@ -546,7 +551,7 @@ Return strictly valid JSON with exact keys:
             ? parsed.headlineAlternatives
             : [
                 "VALENTINE'S DAY PREORDERS · JAN 3–31, 2027",
-                '25 TO 200 ROSES, CRAFTED FOR SOMEONE SPECIAL',
+                '25 TO 100 ROSES ($95–$365), CRAFTED FOR SOMEONE SPECIAL',
                 "RESERVE EARLY WITH GRACE & VINE FLORAL",
               ],
         variations:
@@ -565,7 +570,7 @@ Return strictly valid JSON with exact keys:
             ? parsed.storySequence
             : [
                 `Frame 1: Cover — ${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart})`,
-                'Frame 2: Rose Menu — 25 to 200 roses + personalized ribbon free on 50+ roses',
+                'Frame 2: Preorder Menu — 25 ($95) to 100 ($365) roses + personalized ribbon free on 50+ roses',
                 'Frame 3: Order Link Sticker — 50% deposit confirms within 24 hours',
               ],
         reelScript: parsed.reelScript || reelsVoiceoverScript.map((r) => r.text).join(' '),
@@ -581,14 +586,14 @@ Return strictly valid JSON with exact keys:
         source: 'studio_template',
         headlineAlternatives: [
           `${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart})`,
-          'Thoughtfully Curated Roses · 25 to 200 Stems',
+          'Valentine’s Preorder Menu · 25 to 100 Stems ($95–$365)',
           "Make This Valentine's Unforgettable — @gvfloral",
         ],
         variations: [
           {
             label: 'Variation A · Editorial Luxury',
             hook: `Now Open: ${carouselData.slide1.headline} (${carouselData.slide1.preOrderStart}).`,
-            body: `Available in Red, Pink, Light Pink, Yellow, White, and Blue from 25 to 200 stems. Complimentary personalized ribbon on bouquets of 50 roses or more.`,
+            body: `25 roses ($95), 50 roses ($185), 75 roses ($275), and 100 roses ($365) in Red, Pink, Light Pink, Yellow, White, and Blue. Complimentary personalized ribbon on 50+ roses.`,
             cta: carouselData.orderFormUrl
               ? `Reserve here: ${carouselData.orderFormUrl}`
               : customOrderNote,
@@ -612,7 +617,7 @@ Return strictly valid JSON with exact keys:
           'Frame 3 (Action): Tap the Order Form Link — 50% deposit secures your bouquet',
         ],
         reelScript: reelsVoiceoverScript.map((s) => `Scene ${s.slide}: ${s.text}`).join('\n'),
-        pinterestSeo: `Grace & Vine Floral | ${carouselData.slide1.headline} — Luxury 25 to 200 Rose Preorder Guide`,
+        pinterestSeo: `Grace & Vine Floral | ${carouselData.slide1.headline} — Luxury 25 to 100 Rose Preorder Menu`,
         hashtags: customSelectedTags.join(' '),
         altText: altTextSummary,
       });

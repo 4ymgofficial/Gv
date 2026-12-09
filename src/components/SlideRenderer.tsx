@@ -5,6 +5,7 @@ import {
   CanvasMediaLayer,
   CarouselData,
   FloralIllustrationId,
+  LayoutArchetypeId,
   NumberingStyleId,
   PricingStyleId,
   SlideAspectRatio,
@@ -13,7 +14,7 @@ import {
 import { resolveFontCss } from '../brand/brandSystem';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { getFloralPhoto } from '../data/floralPhotos';
-import { BrandFooter, BrandHeader } from './BrandIdentity';
+import { BrandFooter, BrandHeader, GvMonogram } from './BrandIdentity';
 import { resolveSlideLogoUrl } from '../brand/brandSystem';
 import { CoverCompositionRenderer, FloralMediaFrame, LargeArtworkImg } from './CoverCompositions';
 import { getLargeFloralArtwork } from '../data/floralArtwork';
@@ -21,6 +22,15 @@ import { TEXTURE_PRESETS } from '../data/textures';
 import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textureEngine';
 import { SocialPlatformIcon } from './SocialIcons';
 import { PaymentMethodBadge } from './PaymentLogos';
+import {
+  CornerFlowerDoodle,
+  CrimsonRibbonStationeryFrame,
+  EmbossedWaxSeal,
+  GinghamAirmailLetterFrame,
+  ScallopedPostageParchmentFrame,
+  ValentineDualPostageStamps,
+  ValentinePostmarkSeal,
+} from './SlideLayoutDecorations';
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
@@ -103,13 +113,50 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     lineHeight: Math.max(1.04, preferences.lineHeight ?? 1.04),
   };
 
+  const currentPlacement = preferences.slidePhotos?.[slideId];
+  const currentIllustration = preferences.slideIllustrations?.[slideId];
+  const scrimAlpha = Math.max(0.25, Math.min(0.85, (preferences.scrimIntensity || 48) / 100));
+  const activeArchetype: LayoutArchetypeId =
+    preferences.slideLayouts?.[slideId] || preferences.layoutArchetype || 'editorial_luxury';
+  const isPostageArchetype = activeArchetype === 'valentine_postage';
+  const isRibbonArchetype = activeArchetype === 'valentine_ribbon_heirloom';
+  const isAirmailArchetype = activeArchetype === 'valentine_airmail_suite';
+  const isBouquetShowcaseArchetype = activeArchetype === 'valentine_bouquet_showcase';
+  const isStationerySuite =
+    isPostageArchetype || isRibbonArchetype || isAirmailArchetype || isBouquetShowcaseArchetype;
+  const usesArchetypeInsetShell = activeArchetype !== 'editorial_luxury';
+
   const isStory = aspectRatio === '9:16';
   const isSquare = aspectRatio === '1:1';
   const scaleMod = isSquare ? 0.88 : isStory ? 1.04 : 1.0;
+  // Generous readable interior scale across framed stationery suites while preventing clipping
+  const contentScale = isStationerySuite
+    ? isSquare
+      ? 0.81
+      : isStory
+      ? 0.96
+      : 0.90
+    : usesArchetypeInsetShell
+    ? isSquare
+      ? 0.85
+      : isStory
+      ? 0.98
+      : 0.94
+    : scaleMod;
 
-  const fsHeading = `${6.0 * scaleMod}cqw`;
-  const fsBody = `${2.45 * scaleMod}cqw`;
-  const fsCaption = `${2.05 * scaleMod}cqw`;
+  const fsHeading = `${(usesArchetypeInsetShell ? 5.3 : 6.0) * contentScale}cqw`;
+  const fsBody = `${(usesArchetypeInsetShell ? 2.3 : 2.52) * contentScale}cqw`;
+  const fsCaption = `${(usesArchetypeInsetShell ? 1.92 : 2.12) * contentScale}cqw`;
+  const slidePadClass = isStationerySuite
+    ? 'px-[0.5cqw] py-[0.15cqw]'
+    : usesArchetypeInsetShell
+    ? 'px-[2.8cqw] py-[1.4cqw]'
+    : 'px-[5cqw] py-[2.5cqw]';
+  const slidePadWideClass = isStationerySuite
+    ? 'px-[0.5cqw] py-[0.2cqw]'
+    : usesArchetypeInsetShell
+    ? 'px-[3.0cqw] py-[1.5cqw]'
+    : 'px-[5.5cqw] py-[2.8cqw]';
 
   const renderNumberBadge = (idx: number, compact = false) => {
     const padded = `0${idx + 1}`;
@@ -219,10 +266,6 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     );
   };
 
-  const currentPlacement = preferences.slidePhotos?.[slideId];
-  const currentIllustration = preferences.slideIllustrations?.[slideId];
-  const scrimAlpha = Math.max(0.25, Math.min(0.85, (preferences.scrimIntensity || 48) / 100));
-
   const getFooterHandle = () => {
     switch (slideId) {
       case 1:
@@ -244,7 +287,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     }
   };
 
-  // SLIDE 1 — Delegates to all 20 Cover Studio Compositions
+  // SLIDE 1 — Delegates to all Cover Studio Compositions
   const renderSlide1 = () => (
     <CoverCompositionRenderer
       s1={data.slide1}
@@ -257,6 +300,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
       scrimAlpha={scrimAlpha}
       placement={currentPlacement}
       illustration={currentIllustration}
+      archetypeOverride={activeArchetype}
+      roseTiers={data.slide2.roseTiers}
     />
   );
 
@@ -265,12 +310,259 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     const s2 = data.slide2;
     const hasRoseMenu = s2.roseTiers && s2.roseTiers.length > 0;
 
+    if (hasRoseMenu && isStationerySuite) {
+      const tiers = s2.roseTiers!;
+      const roseColors = s2.roseColors || ['Red', 'Pink', 'Light Pink', 'Yellow', 'White', 'Blue'];
+      const closeLine = data.slide7.keyDates?.find((l) => /close|last\s*day/i.test(l));
+      const pickupLine = data.slide7.keyDates?.find((l) => /pickup|delivery/i.test(l));
+      const preOrderDateShort = closeLine
+        ? closeLine.replace(/^[^:]+:\s*/i, '').replace(/\.$/, '')
+        : 'January 31, 2027';
+      const pickupDatesShort = pickupLine
+        ? pickupLine.replace(/^[^:]+:\s*/i, '').replace(/\.$/, '')
+        : 'Feb 13–14, 2027';
+
+      return (
+        <div className="flex-1 w-full flex flex-col justify-between px-[0.4cqw] py-[0.15cqw] gap-[1.0cqw] overflow-hidden">
+          {/* Classic Valentine's Stationery Title Header */}
+          <div className="text-center shrink-0">
+            <span
+              style={{
+                fontFamily: sans,
+                fontSize: `${1.75 * contentScale}cqw`,
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: colors.terracotta,
+                fontWeight: 700,
+              }}
+            >
+              {s2.subtitle || "Valentine's Day 2027 · Grace & Vine Floral"}
+            </span>
+            <h2
+              className="text-balance mt-[0.2cqw]"
+              style={{
+                ...headingStyle,
+                fontSize: `${4.45 * contentScale}cqw`,
+                color: colors.deepAccent,
+              }}
+            >
+              {s2.headline}
+            </h2>
+          </div>
+
+          {/* Dates Ledger Left + Postage Stamps or Embossed Wax Seal Right */}
+          <div className="flex items-center justify-between gap-[1.8cqw] shrink-0">
+            <div className="flex-1 flex flex-col gap-[0.65cqw] min-w-0">
+              <div
+                className="flex items-baseline justify-between gap-[1.0cqw] pb-[0.35cqw] border-b"
+                style={{ borderColor: colors.deepAccent }}
+              >
+                <span
+                  style={{
+                    fontFamily: sans,
+                    fontSize: `${1.68 * contentScale}cqw`,
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    color: colors.deepAccent,
+                  }}
+                >
+                  LAST DAY TO ORDER:
+                </span>
+                <span
+                  style={{
+                    fontFamily: script,
+                    fontSize: `${3.15 * contentScale}cqw`,
+                    color: colors.terracotta,
+                    lineHeight: 0.95,
+                  }}
+                >
+                  {preOrderDateShort}
+                </span>
+              </div>
+              <div
+                className="flex items-baseline justify-between gap-[1.0cqw] pb-[0.35cqw] border-b"
+                style={{ borderColor: colors.deepAccent }}
+              >
+                <span
+                  style={{
+                    fontFamily: sans,
+                    fontSize: `${1.68 * contentScale}cqw`,
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    color: colors.deepAccent,
+                  }}
+                >
+                  PICKUP &amp; DELIVERY:
+                </span>
+                <span
+                  style={{
+                    fontFamily: script,
+                    fontSize: `${3.15 * contentScale}cqw`,
+                    color: colors.terracotta,
+                    lineHeight: 0.95,
+                  }}
+                >
+                  {pickupDatesShort}
+                </span>
+              </div>
+            </div>
+
+            {isRibbonArchetype ? (
+              <EmbossedWaxSeal colors={colors} sizeCqw={8.2 * contentScale} label="02·14" />
+            ) : (
+              <ValentineDualPostageStamps colors={colors} scaleMod={contentScale * 0.8} />
+            )}
+          </div>
+
+          {/* Preorder Price & Rose Count Menu Ledger (No Clipping) */}
+          <div
+            className="flex-1 min-h-0 flex flex-col justify-center gap-[0.5cqw] px-[1.5cqw] py-[0.9cqw] border rounded-xs"
+            style={{
+              backgroundColor: 'rgba(255, 252, 247, 0.9)',
+              borderColor: colors.metallicAccent,
+            }}
+          >
+            <div
+              className="flex items-center justify-between border-b pb-[0.35cqw]"
+              style={{ borderColor: colors.borderHairline }}
+            >
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.72 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: colors.inkPrimary,
+                }}
+              >
+                Rose Count
+              </span>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.72 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: colors.deepAccent,
+                }}
+              >
+                Preorder Price
+              </span>
+            </div>
+
+            {tiers.map((tier, idx) => {
+              const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
+              return (
+                <div
+                  key={tier.id}
+                  className="flex items-center justify-between gap-[1.2cqw] py-[0.42cqw]"
+                  style={{
+                    borderBottom:
+                      idx < tiers.length - 1 ? `1px dashed ${colors.borderHairline}` : undefined,
+                  }}
+                >
+                  <div className="flex items-center gap-[1.0cqw] min-w-0 flex-1">
+                    {renderNumberBadge(idx, true)}
+                    <div className="min-w-0 flex-1">
+                      <span
+                        className="block leading-tight"
+                        style={{
+                          fontFamily: serif,
+                          fontSize: `${2.85 * contentScale}cqw`,
+                          fontWeight: Math.max(700, headingWeight),
+                          color: colors.deepAccent,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {tier.stemCount}
+                      </span>
+                      <span
+                        className="block leading-snug"
+                        style={{
+                          fontFamily: sans,
+                          fontSize: `${1.68 * contentScale}cqw`,
+                          fontWeight: 500,
+                          color: colors.inkPrimary,
+                        }}
+                      >
+                        {tier.colorRule}
+                      </span>
+                    </div>
+                  </div>
+                  <span
+                    className="shrink-0 px-[1.4cqw] py-[0.32cqw] rounded-xs border"
+                    style={{
+                      backgroundColor: colors.deepAccent,
+                      borderColor: colors.metallicAccent,
+                      color: '#FAF2E8',
+                      fontFamily: serif,
+                      fontSize: `${2.65 * contentScale}cqw`,
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {hasPrice ? tier.price : 'Set $'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Bottom Swatches + Signature Seal */}
+          <div className="flex items-end justify-between gap-[1.2cqw] shrink-0">
+            <div className="flex flex-col gap-[0.4cqw] min-w-0 flex-1">
+              <div className="flex items-center gap-[1.0cqw] flex-wrap">
+                {roseColors.map((colorName) => (
+                  <div key={colorName} className="flex items-center gap-[0.4cqw]">
+                    <span
+                      className="w-[1.5cqw] h-[1.5cqw] rounded-full border shrink-0"
+                      style={{
+                        backgroundColor: COLOR_SWATCH_HEX[colorName] || '#E2B4B2',
+                        borderColor: colors.borderHairline,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontFamily: sans,
+                        fontSize: `${1.72 * contentScale}cqw`,
+                        fontWeight: 600,
+                        color: colors.inkPrimary,
+                      }}
+                    >
+                      {colorName}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {s2.colorNote && (
+                <span
+                  className="leading-snug"
+                  style={{
+                    fontFamily: sans,
+                    fontSize: `${1.62 * contentScale}cqw`,
+                    color: colors.inkPrimary,
+                    fontStyle: 'italic',
+                  }}
+                >
+                  {s2.colorNote}
+                </span>
+              )}
+            </div>
+
+            {!isRibbonArchetype && <ValentinePostmarkSeal colors={colors} sizeCqw={8.2 * contentScale} />}
+          </div>
+        </div>
+      );
+    }
+
     if (hasRoseMenu) {
       const tiers = s2.roseTiers!;
       const roseColors = s2.roseColors || ['Red', 'Pink', 'Light Pink', 'Yellow', 'White', 'Blue'];
 
       return (
-        <div className="flex-1 w-full flex flex-col justify-between px-[5cqw] py-[2.5cqw] gap-[2cqw] overflow-hidden">
+        <div className={`flex-1 w-full flex flex-col justify-between ${slidePadClass} gap-[1.6cqw] overflow-hidden`}>
           <div className="grid grid-cols-12 gap-[2.5cqw] items-center shrink-0">
             <div className="col-span-8 flex flex-col gap-[0.9cqw]">
               <span
@@ -341,7 +633,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           className="block leading-tight"
                           style={{
                             fontFamily: serif,
-                            fontSize: isTwoCol ? `${2.55 * scaleMod}cqw` : `${2.9 * scaleMod}cqw`,
+                            fontSize: isTwoCol ? `${2.65 * scaleMod}cqw` : `${3.05 * scaleMod}cqw`,
                             fontWeight: Math.max(600, headingWeight),
                             color: colors.deepAccent,
                             fontVariantNumeric: 'tabular-nums',
@@ -350,11 +642,12 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           {tier.stemCount}
                         </span>
                         <span
-                          className="block truncate"
+                          className="block leading-tight"
                           style={{
                             fontFamily: sans,
-                            fontSize: isTwoCol ? `${1.45 * scaleMod}cqw` : `${1.65 * scaleMod}cqw`,
-                            color: colors.inkMuted,
+                            fontSize: isTwoCol ? `${1.62 * contentScale}cqw` : `${1.8 * contentScale}cqw`,
+                            color: colors.inkPrimary,
+                            fontWeight: 500,
                           }}
                         >
                           {tier.colorRule}
@@ -423,11 +716,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                         </span>
                       </div>
                       <span
-                        className="truncate mt-[0.5cqw]"
+                        className="leading-snug mt-[0.45cqw]"
                         style={{
                           fontFamily: sans,
                           fontWeight: 500,
-                          fontSize: `${1.8 * scaleMod}cqw`,
+                          fontSize: `${1.72 * contentScale}cqw`,
                           color: '#F1C3AF',
                         }}
                       >
@@ -475,13 +768,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           {hasPrice ? tier.price : 'Set $'}
                         </span>
                       </div>
-                      <div className="px-[2cqw] py-[1.2cqw]">
+                      <div className="px-[2cqw] py-[1.1cqw]">
                         <span
-                          className="truncate block"
+                          className="leading-snug block"
                           style={{
                             fontFamily: sans,
                             fontWeight: 500,
-                            fontSize: `${1.85 * scaleMod}cqw`,
+                            fontSize: `${1.78 * contentScale}cqw`,
                             color: colors.inkPrimary,
                           }}
                         >
@@ -530,13 +823,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                       </span>
                     </div>
                     <span
-                      className="truncate"
+                      className="leading-snug"
                       style={{
                         fontFamily: sans,
                         fontWeight: Math.max(500, bodyWeight),
-                        fontSize: `${1.85 * scaleMod}cqw`,
+                        fontSize: `${1.78 * contentScale}cqw`,
                         color: colors.inkPrimary,
-                        marginTop: '0.45cqw',
+                        marginTop: '0.4cqw',
                       }}
                     >
                       {tier.colorRule}
@@ -596,9 +889,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               <p
                 style={{
                   fontFamily: sans,
-                  fontWeight: bodyWeight,
-                  fontSize: `${1.85 * scaleMod}cqw`,
-                  color: colors.inkMuted,
+                  fontWeight: Math.max(500, bodyWeight),
+                  fontSize: `${1.96 * scaleMod}cqw`,
+                  color: colors.inkPrimary,
                   lineHeight: 1.35,
                 }}
               >
@@ -612,7 +905,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
     // General Category Slide 2: Clean Editorial Split with Numbered Steps
     return (
-      <div className="flex-1 w-full grid grid-cols-12 gap-[3cqw] px-[5cqw] py-[3cqw] overflow-hidden items-stretch">
+      <div className={`flex-1 w-full grid grid-cols-12 gap-[2.6cqw] ${slidePadClass} overflow-hidden items-stretch`}>
         <div className="col-span-5 h-full min-h-0">
           <FloralMediaFrame
             placement={currentPlacement}
@@ -692,8 +985,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
       ];
 
       return (
-        <div className="flex-1 w-full flex flex-col justify-between px-[5.5cqw] py-[2.8cqw] gap-[2.2cqw] overflow-hidden">
-          <div className="text-center flex flex-col items-center gap-[0.6cqw]">
+        <div className={`flex-1 w-full flex flex-col justify-between ${slidePadWideClass} gap-[1.3cqw] overflow-hidden`}>
+          <div className="text-center flex flex-col items-center gap-[0.4cqw] shrink-0">
             <span
               style={{
                 fontFamily: sans,
@@ -718,8 +1011,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </h2>
           </div>
 
-          <div className="flex-1 min-h-0 grid grid-cols-12 gap-[3.2cqw] items-stretch">
-            <div className="col-span-6 h-full min-h-0">
+          <div className="flex-1 min-h-0 grid grid-cols-12 gap-[2.4cqw] items-stretch">
+            <div className="col-span-5 h-full min-h-0">
               <FloralMediaFrame
                 placement={currentPlacement}
                 illustration={currentIllustration}
@@ -730,26 +1023,26 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               />
             </div>
 
-            <div className="col-span-6 flex flex-col justify-center gap-[2.2cqw]">
-              <div className="flex flex-col gap-[1.8cqw]">
+            <div className="col-span-7 flex flex-col justify-center gap-[1.5cqw] min-w-0">
+              <div className="flex flex-col gap-[1.3cqw]">
                 {addOns.map((addon, idx) => {
                   const isDarkTile = pricingStyle === 'dark_luxury_tiles';
                   return (
                     <div
                       key={addon.id}
-                      className="p-[2.6cqw] border rounded-sm flex flex-col gap-[0.8cqw]"
+                      className="p-[2.0cqw] border rounded-sm flex flex-col gap-[0.55cqw]"
                       style={{
                         backgroundColor: isDarkTile ? colors.deepAccent : colors.secondarySurface,
                         borderColor: isDarkTile ? colors.metallicAccent : colors.borderHairline,
                       }}
                     >
-                      <div className="flex items-center justify-between gap-[1.5cqw]">
-                        <div className="flex items-center gap-[1.2cqw] min-w-0">
+                      <div className="flex items-center justify-between gap-[1.2cqw]">
+                        <div className="flex items-center gap-[1.0cqw] min-w-0 flex-1">
                           {pricingStyle === 'ledger_rows' && renderNumberBadge(idx, true)}
                           <h3
                             style={{
                               fontFamily: serif,
-                              fontSize: `${3.2 * scaleMod}cqw`,
+                              fontSize: `${2.95 * contentScale}cqw`,
                               fontWeight: Math.max(600, headingWeight),
                               color: isDarkTile ? '#FDF8F0' : colors.deepAccent,
                               lineHeight: 1.15,
@@ -759,12 +1052,12 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           </h3>
                         </div>
                         <span
-                          className="shrink-0 px-[1.4cqw] py-[0.45cqw] rounded-xs border"
+                          className="shrink-0 px-[1.2cqw] py-[0.35cqw] rounded-xs border"
                           style={{
                             backgroundColor: isDarkTile ? '#FAF6F0' : colors.deepAccent,
                             borderColor: isDarkTile ? colors.metallicAccent : colors.deepAccent,
                             fontFamily: sans,
-                            fontSize: `${2.6 * scaleMod}cqw`,
+                            fontSize: `${2.45 * contentScale}cqw`,
                             fontWeight: 800,
                             color: isDarkTile ? colors.deepAccent : '#FAF6F0',
                             fontVariantNumeric: 'tabular-nums',
@@ -778,9 +1071,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           style={{
                             fontFamily: sans,
                             fontWeight: Math.max(500, bodyWeight),
-                            fontSize: `${2.0 * scaleMod}cqw`,
+                            fontSize: `${1.95 * contentScale}cqw`,
                             color: isDarkTile ? '#F1C3AF' : colors.inkPrimary,
-                            lineHeight: 1.4,
+                            lineHeight: 1.35,
                           }}
                         >
                           {addon.detail}
@@ -793,7 +1086,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
               {s3.specialNote && (
                 <div
-                  className="p-[2.8cqw] border rounded-sm flex flex-col gap-[0.8cqw]"
+                  className="p-[2.1cqw] border rounded-sm flex flex-col gap-[0.5cqw]"
                   style={{
                     backgroundColor: colors.deepAccent,
                     borderColor: colors.metallicAccent,
@@ -803,9 +1096,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                   <span
                     style={{
                       fontFamily: sans,
-                      fontSize: `${1.85 * scaleMod}cqw`,
+                      fontSize: `${1.75 * contentScale}cqw`,
                       fontWeight: 700,
-                      letterSpacing: '0.18em',
+                      letterSpacing: '0.16em',
                       textTransform: 'uppercase',
                       color: '#F1C3AF',
                     }}
@@ -815,8 +1108,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                   <p
                     style={{
                       fontFamily: serif,
-                      fontSize: `${2.95 * scaleMod}cqw`,
-                      lineHeight: 1.3,
+                      fontSize: `${2.68 * contentScale}cqw`,
+                      lineHeight: 1.28,
                       fontWeight: 500,
                       color: '#FDF8F0',
                     }}
@@ -832,7 +1125,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     }
 
     return (
-      <div className="flex-1 w-full flex flex-col justify-between px-[5.5cqw] py-[2.8cqw] gap-[2cqw] overflow-hidden">
+      <div className={`flex-1 w-full flex flex-col justify-between ${slidePadWideClass} gap-[1.8cqw] overflow-hidden`}>
         <div className="flex items-center justify-between gap-[3cqw]">
           <h2
             style={{
@@ -906,8 +1199,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const renderSlide4 = () => {
     const s4 = data.slide4;
     return (
-      <div className="flex-1 w-full grid grid-cols-12 gap-[3.5cqw] px-[5.5cqw] py-[2.8cqw] overflow-hidden items-stretch">
-        <div className="col-span-7 flex flex-col justify-center gap-[2cqw]">
+      <div className={`flex-1 w-full grid grid-cols-12 gap-[2.2cqw] ${slidePadWideClass} overflow-hidden items-stretch`}>
+        <div className="col-span-7 flex flex-col justify-center gap-[1.4cqw] min-w-0">
           <div>
             <span
               style={{
@@ -922,7 +1215,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               {s4.subtitle || 'Studio Guidelines'}
             </span>
             <h2
-              className="mt-[0.4cqw]"
+              className="mt-[0.3cqw] text-balance"
               style={{
                 ...headingStyle,
                 fontSize: fsHeading,
@@ -933,11 +1226,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </h2>
           </div>
 
-          <div className="flex flex-col gap-[1.5cqw]">
+          <div className="flex flex-col gap-[1.0cqw]">
             {s4.items.map((policy, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-[2cqw] px-[2.4cqw] py-[1.8cqw] border rounded-sm"
+                className="flex items-center gap-[1.4cqw] px-[1.8cqw] py-[1.25cqw] border rounded-sm"
                 style={{
                   backgroundColor: colors.secondarySurface,
                   borderColor: colors.borderHairline,
@@ -947,9 +1240,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 <p
                   style={{
                     fontFamily: sans,
-                    fontSize: fsBody,
+                    fontSize: `${2.24 * contentScale}cqw`,
                     fontWeight: Math.max(500, bodyWeight),
-                    lineHeight: 1.4,
+                    lineHeight: 1.36,
                     color: colors.inkPrimary,
                   }}
                 >
@@ -991,9 +1284,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             ];
 
       return (
-        <div className="flex-1 w-full flex flex-col justify-between px-[5.5cqw] py-[2.5cqw] gap-[2cqw] overflow-hidden">
-          <div className="grid grid-cols-12 gap-[2.8cqw] items-center">
-            <div className="col-span-7 flex flex-col gap-[0.6cqw]">
+        <div className={`flex-1 w-full flex flex-col justify-between ${slidePadWideClass} gap-[1.2cqw] overflow-hidden`}>
+          <div className="grid grid-cols-12 gap-[2.0cqw] items-center shrink-0">
+            <div className="col-span-7 flex flex-col gap-[0.4cqw]">
               <span
                 style={{
                   fontFamily: sans,
@@ -1007,6 +1300,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 {s5.subtitle || 'Reservation Instructions'}
               </span>
               <h2
+                className="text-balance"
                 style={{
                   ...headingStyle,
                   fontSize: fsHeading,
@@ -1016,7 +1310,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 {s5.headline}
               </h2>
             </div>
-            <div className="col-span-5 h-[13cqw]">
+            <div className="col-span-5 h-[11.2cqw]">
               <FloralMediaFrame
                 placement={currentPlacement}
                 illustration={currentIllustration}
@@ -1028,23 +1322,23 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col gap-[1.5cqw] my-auto">
+          <div className="flex flex-col gap-[1.1cqw] my-auto">
             {stepsToShow.slice(0, 3).map((stepText, idx) => (
               <div
                 key={idx}
-                className="flex items-center gap-[2.2cqw] px-[2.8cqw] py-[2.0cqw] border rounded-sm"
+                className="flex items-center gap-[1.6cqw] px-[2.0cqw] py-[1.45cqw] border rounded-sm"
                 style={{
                   backgroundColor: colors.secondarySurface,
                   borderColor: colors.borderHairline,
                 }}
               >
-                {renderNumberBadge(idx, false)}
+                {renderNumberBadge(idx, true)}
                 <p
                   style={{
                     fontFamily: sans,
-                    fontSize: `${2.5 * scaleMod}cqw`,
+                    fontSize: `${2.32 * contentScale}cqw`,
                     fontWeight: Math.max(500, bodyWeight),
-                    lineHeight: 1.4,
+                    lineHeight: 1.36,
                     color: colors.inkPrimary,
                   }}
                 >
@@ -1054,9 +1348,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-12 gap-[2cqw]">
+          <div className="grid grid-cols-12 gap-[1.6cqw] shrink-0">
             <div
-              className="col-span-7 p-[2.0cqw] border rounded-sm flex flex-col justify-center gap-[0.9cqw]"
+              className="col-span-7 p-[1.6cqw] border rounded-sm flex flex-col justify-center gap-[0.7cqw]"
               style={{
                 backgroundColor: colors.primarySurface,
                 borderColor: colors.borderHairline,
@@ -1065,30 +1359,31 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.75 * scaleMod}cqw`,
+                  fontSize: `${1.72 * contentScale}cqw`,
                   fontWeight: 700,
-                  letterSpacing: '0.14em',
+                  letterSpacing: '0.12em',
                   textTransform: 'uppercase',
-                  color: colors.inkMuted,
+                  color: colors.inkPrimary,
                 }}
               >
                 Accepted Payment Methods
               </span>
-              <div className="flex items-center gap-[0.9cqw] flex-wrap">
+              <div className="flex items-center gap-[0.75cqw] flex-wrap">
                 {payments.map((method) => (
                   <PaymentMethodBadge
                     key={method}
                     method={method}
                     colors={colors}
                     sansFont={sans}
-                    scaleMod={scaleMod}
+                    compact
+                    scaleMod={contentScale}
                   />
                 ))}
               </div>
             </div>
 
             <div
-              className="col-span-5 p-[2.0cqw] border rounded-sm flex flex-col justify-center gap-[0.6cqw]"
+              className="col-span-5 p-[1.6cqw] border rounded-sm flex flex-col justify-center gap-[0.45cqw]"
               style={{
                 backgroundColor: colors.deepAccent,
                 borderColor: colors.metallicAccent,
@@ -1097,9 +1392,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.75 * scaleMod}cqw`,
+                  fontSize: `${1.72 * contentScale}cqw`,
                   fontWeight: 700,
-                  letterSpacing: '0.14em',
+                  letterSpacing: '0.12em',
                   textTransform: 'uppercase',
                   color: '#F1C3AF',
                 }}
@@ -1107,10 +1402,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 {s5.orderFormLabel || 'Order Form Link'}
               </span>
               <p
-                className="truncate"
+                className="break-words leading-snug"
                 style={{
                   fontFamily: sans,
-                  fontSize: `${2.05 * scaleMod}cqw`,
+                  fontSize: `${1.92 * contentScale}cqw`,
                   fontWeight: 500,
                   fontStyle: data.orderFormUrl ? 'normal' : 'italic',
                   color: '#FDF8F0',
@@ -1126,7 +1421,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
     const cards = s5.cards || [];
     return (
-      <div className="flex-1 w-full flex flex-col justify-between px-[5.5cqw] py-[2.8cqw] gap-[2cqw] overflow-hidden">
+      <div className={`flex-1 w-full flex flex-col justify-between ${slidePadWideClass} gap-[1.8cqw] overflow-hidden`}>
         <div className="flex items-center justify-between gap-[2cqw]">
           <h2
             style={{
@@ -1191,6 +1486,114 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   // SLIDE 6 — Final Call to Order
   const renderSlide6 = () => {
     const s6 = data.slide6;
+
+    if (isStationerySuite) {
+      return (
+        <div className="flex-1 w-full flex flex-col justify-between px-[0.4cqw] py-[0.15cqw] gap-[1.2cqw] overflow-hidden">
+          <div className="flex items-start justify-between gap-[1.8cqw] shrink-0">
+            <div className="flex flex-col gap-[0.35cqw] min-w-0 flex-1">
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.6 * contentScale}cqw`,
+                  letterSpacing: '0.16em',
+                  textTransform: 'uppercase',
+                  color: colors.terracotta,
+                  fontWeight: 700,
+                }}
+              >
+                {s6.preorderDates || 'January 3–31, 2027'}
+              </span>
+              <h2
+                className="text-balance"
+                style={{
+                  ...headingStyle,
+                  fontSize: `${4.6 * contentScale}cqw`,
+                  color: colors.deepAccent,
+                }}
+              >
+                {s6.headline}
+              </h2>
+            </div>
+            {isRibbonArchetype ? (
+              <EmbossedWaxSeal colors={colors} sizeCqw={8.2 * contentScale} label="02·14" />
+            ) : (
+              <ValentineDualPostageStamps colors={colors} scaleMod={contentScale * 0.74} />
+            )}
+          </div>
+
+          <div className="flex-1 min-h-0 relative w-full flex items-center justify-center">
+            <div
+              className={`w-full h-full p-[0.8cqw] border overflow-hidden ${
+                isAirmailArchetype ? 'rounded-sm' : 'rounded-t-[24cqw]'
+              }`}
+              style={{
+                backgroundColor: colors.secondarySurface,
+                borderColor: colors.metallicAccent,
+              }}
+            >
+              <FloralMediaFrame
+                placement={currentPlacement}
+                illustration={currentIllustration}
+                fallbackPhotoId="grand_hundred_bouquet"
+                colors={colors}
+                roundedClass={isAirmailArchetype ? 'rounded-xs' : 'rounded-t-[23cqw]'}
+                borderColor={colors.borderHairline}
+              />
+            </div>
+          </div>
+
+          <div
+            className="p-[1.6cqw] border rounded-xs flex flex-col items-center text-center gap-[0.6cqw] shrink-0"
+            style={{
+              backgroundColor: 'rgba(255, 252, 247, 0.94)',
+              borderColor: colors.deepAccent,
+            }}
+          >
+            <p
+              style={{
+                fontFamily: serif,
+                fontSize: `${2.45 * contentScale}cqw`,
+                fontStyle: 'italic',
+                lineHeight: 1.28,
+                color: colors.inkPrimary,
+              }}
+            >
+              {s6.subheading || 'Reserve your flowers early. Limited availability.'}
+            </p>
+            <span
+              className="px-[2.2cqw] py-[0.5cqw] rounded-xs"
+              style={{
+                backgroundColor: colors.deepAccent,
+                color: '#FAF2E8',
+                fontFamily: sans,
+                fontSize: `${1.78 * contentScale}cqw`,
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+              }}
+            >
+              {s6.ctaLabel || 'Complete Order Form to Reserve'}
+            </span>
+            <div className="flex items-center justify-between w-full gap-[1cqw] pt-[0.25cqw]">
+              <span
+                className="break-words text-left leading-tight"
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.82 * contentScale}cqw`,
+                  fontWeight: 600,
+                  color: colors.inkPrimary,
+                }}
+              >
+                {data.orderFormUrl ? data.orderFormUrl : s6.footer || '@gvfloral'}
+              </span>
+              {!isRibbonArchetype && <ValentinePostmarkSeal colors={colors} sizeCqw={7.5 * contentScale} />}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="flex-1 w-full relative overflow-hidden flex flex-col justify-between p-[5cqw]">
         <div className="absolute inset-0">
@@ -1283,10 +1686,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             {s6.ctaLabel || 'Complete Order Form to Reserve'}
           </span>
           <span
-            className="max-w-full truncate"
+            className="max-w-full break-words leading-snug"
             style={{
               fontFamily: sans,
-              fontSize: `${2.2 * scaleMod}cqw`,
+              fontSize: `${2.05 * scaleMod}cqw`,
               color: colors.inkPrimary,
               fontStyle: data.orderFormUrl ? 'normal' : 'italic',
             }}
@@ -1323,17 +1726,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const renderSlide7Disclaimer = () => {
     const s7 = data.slide7;
     return (
-      <div className="flex-1 w-full flex flex-col justify-between px-[5.5cqw] py-[2.5cqw] gap-[1.8cqw] overflow-hidden">
+      <div className={`flex-1 w-full flex flex-col justify-between ${slidePadWideClass} gap-[1.0cqw] overflow-hidden`}>
         <div
-          className="flex items-center justify-between gap-[2.5cqw] border-b pb-[1.5cqw]"
+          className="flex items-center justify-between gap-[2.0cqw] border-b pb-[0.95cqw] shrink-0"
           style={{ borderColor: colors.borderHairline }}
         >
-          <div>
+          <div className="min-w-0">
             <span
               style={{
                 fontFamily: sans,
-                fontSize: `${1.85 * scaleMod}cqw`,
-                letterSpacing: '0.18em',
+                fontSize: `${1.68 * contentScale}cqw`,
+                letterSpacing: '0.16em',
                 textTransform: 'uppercase',
                 color: colors.inkMuted,
                 fontWeight: 600,
@@ -1342,17 +1745,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               Preorder Notice &amp; Terms
             </span>
             <h2
-              className="mt-[0.4cqw]"
+              className="mt-[0.25cqw] text-balance"
               style={{
                 ...headingStyle,
-                fontSize: `${5.2 * scaleMod}cqw`,
+                fontSize: `${4.65 * contentScale}cqw`,
                 color: colors.deepAccent,
               }}
             >
               {s7.headline}
             </h2>
           </div>
-          <div className="w-[16cqw] h-[9cqw] shrink-0">
+          <div className="w-[14cqw] h-[7.6cqw] shrink-0">
             <FloralMediaFrame
               placement={currentPlacement}
               illustration={currentIllustration}
@@ -1364,15 +1767,15 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-[1.1cqw]">
+        <div className="flex flex-col gap-[0.75cqw]">
           {s7.introParagraphs.map((paragraph, idx) => (
             <p
               key={idx}
               style={{
                 fontFamily: sans,
-                fontWeight: bodyWeight,
-                fontSize: `${2.18 * scaleMod}cqw`,
-                lineHeight: 1.44,
+                fontWeight: Math.max(500, bodyWeight),
+                fontSize: `${2.05 * contentScale}cqw`,
+                lineHeight: 1.38,
                 color: colors.inkPrimary,
               }}
             >
@@ -1381,9 +1784,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           ))}
         </div>
 
-        <div className="grid grid-cols-12 gap-[2.4cqw]">
+        <div className="grid grid-cols-12 gap-[1.8cqw] items-stretch">
           <div
-            className="col-span-5 p-[2.4cqw] border rounded-sm flex flex-col gap-[1cqw]"
+            className="col-span-5 p-[1.8cqw] border rounded-sm flex flex-col gap-[0.7cqw]"
             style={{
               backgroundColor: colors.secondarySurface,
               borderColor: colors.borderHairline,
@@ -1392,24 +1795,24 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             <h3
               style={{
                 fontFamily: sans,
-                fontSize: `${2.05 * scaleMod}cqw`,
+                fontSize: `${1.92 * contentScale}cqw`,
                 fontWeight: 700,
-                letterSpacing: '0.14em',
+                letterSpacing: '0.13em',
                 color: colors.deepAccent,
               }}
             >
               {s7.keyDatesTitle}
             </h3>
-            <div className="flex flex-col gap-[0.9cqw]">
+            <div className="flex flex-col gap-[0.65cqw]">
               {s7.keyDates.map((line, idx) => (
                 <p
                   key={idx}
                   style={{
                     fontFamily: sans,
-                    fontSize: `${2.08 * scaleMod}cqw`,
-                    lineHeight: 1.38,
+                    fontSize: `${1.92 * contentScale}cqw`,
+                    lineHeight: 1.32,
                     color: colors.inkPrimary,
-                    fontWeight: idx === 2 ? 600 : bodyWeight,
+                    fontWeight: idx === 2 ? 700 : Math.max(500, bodyWeight),
                   }}
                 >
                   {line}
@@ -1419,7 +1822,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           </div>
 
           <div
-            className="col-span-7 p-[2.4cqw] border rounded-sm flex flex-col gap-[1cqw]"
+            className="col-span-7 p-[1.8cqw] border rounded-sm flex flex-col gap-[0.7cqw]"
             style={{
               backgroundColor: colors.secondarySurface,
               borderColor: colors.borderHairline,
@@ -1428,30 +1831,30 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             <h3
               style={{
                 fontFamily: sans,
-                fontSize: `${2.05 * scaleMod}cqw`,
+                fontSize: `${1.92 * contentScale}cqw`,
                 fontWeight: 700,
-                letterSpacing: '0.14em',
+                letterSpacing: '0.13em',
                 color: colors.deepAccent,
               }}
             >
               {s7.orderRequirementsTitle}
             </h3>
-            <div className="flex flex-col gap-[0.9cqw]">
+            <div className="flex flex-col gap-[0.65cqw]">
               {s7.orderRequirements.map((line, idx) => (
                 <p
                   key={idx}
                   style={{
                     fontFamily: sans,
-                    fontWeight: bodyWeight,
-                    fontSize: `${2.0 * scaleMod}cqw`,
-                    lineHeight: 1.38,
+                    fontWeight: Math.max(500, bodyWeight),
+                    fontSize: `${1.92 * contentScale}cqw`,
+                    lineHeight: 1.32,
                     color: colors.inkPrimary,
                   }}
                 >
                   {line}
                 </p>
               ))}
-              <div className="flex items-center gap-[0.75cqw] flex-wrap pt-[0.4cqw]">
+              <div className="flex items-center gap-[0.6cqw] flex-wrap pt-[0.25cqw]">
                 {(data.slide5.paymentMethods || ['Zelle', 'Cash App', 'Venmo', 'Apple Pay']).map(
                   (method) => (
                     <PaymentMethodBadge
@@ -1460,7 +1863,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                       colors={colors}
                       sansFont={sans}
                       compact
-                      scaleMod={scaleMod}
+                      scaleMod={contentScale}
                     />
                   )
                 )}
@@ -1470,11 +1873,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         </div>
 
         <p
-          className="text-center italic"
+          className="text-center italic shrink-0"
           style={{
             fontFamily: serif,
-            fontSize: `${2.6 * scaleMod}cqw`,
-            lineHeight: 1.35,
+            fontSize: `${2.32 * contentScale}cqw`,
+            lineHeight: 1.28,
             color: colors.deepAccent,
           }}
         >
@@ -1484,25 +1887,519 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     );
   };
 
+  const wrapSlideWithArchetypeDesign = (innerNode: React.ReactNode) => {
+    if (slideId === 1) return innerNode;
+
+    // 1. Valentine Love-Letter Postage & All Rose Bouquets — Full Scalloped Cream Postage Stamp + Crimson Stripes
+    if (activeArchetype === 'valentine_postage' || activeArchetype === 'valentine_bouquet_showcase') {
+      const editionLabel =
+        activeArchetype === 'valentine_bouquet_showcase' ? 'BOUQUET SHOWCASE' : 'POSTAGE EDITION';
+      return (
+        <ScallopedPostageParchmentFrame colors={colors}>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pb-[0.55cqw] mb-[0.3cqw] border-b shrink-0" style={{ borderColor: colors.borderHairline }}>
+              <span
+                style={{
+                  fontFamily: serif,
+                  fontSize: `${2.05 * contentScale}cqw`,
+                  fontWeight: 700,
+                  fontStyle: 'italic',
+                  color: colors.terracotta,
+                }}
+              >
+                02 / 14 · Grace &amp; Vine Floral
+              </span>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.62 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  color: colors.deepAccent,
+                }}
+              >
+                SLIDE 0{slideId} · {editionLabel}
+              </span>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+            {innerNode}
+          </div>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pt-[0.4cqw] shrink-0">
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.85 * contentScale}cqw`,
+                  color: colors.deepAccent,
+                }}
+              >
+                02/14
+              </span>
+              <ValentinePostmarkSeal colors={colors} sizeCqw={7.6 * contentScale} />
+            </div>
+          )}
+        </ScallopedPostageParchmentFrame>
+      );
+    }
+
+    // 1B. Crimson Ribbon Heirloom — Velvet Burgundy Mat + Gold Filigree Stationery + Wax Seal
+    if (activeArchetype === 'valentine_ribbon_heirloom') {
+      return (
+        <CrimsonRibbonStationeryFrame colors={colors}>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pb-[0.55cqw] mb-[0.35cqw] border-b shrink-0" style={{ borderColor: colors.metallicAccent }}>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.42 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.18em',
+                  color: colors.deepAccent,
+                }}
+              >
+                HEIRLOOM EDITION · ’27
+              </span>
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.55 * contentScale}cqw`,
+                  color: colors.terracotta,
+                  lineHeight: 0.9,
+                }}
+              >
+                Valentine Archive
+              </span>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.42 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  color: colors.inkMuted,
+                }}
+              >
+                NO. 0{slideId}
+              </span>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+            {innerNode}
+          </div>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pt-[0.4cqw] shrink-0">
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.45 * contentScale}cqw`,
+                  color: colors.deepAccent,
+                }}
+              >
+                With Love, Grace &amp; Vine
+              </span>
+              <EmbossedWaxSeal colors={colors} sizeCqw={5.4 * contentScale} label="02·14" />
+            </div>
+          )}
+        </CrimsonRibbonStationeryFrame>
+      );
+    }
+
+    // 1C. Blush Gingham & Airmail Stamps — Par Avion Trim + Perforated Cream Letter
+    if (activeArchetype === 'valentine_airmail_suite') {
+      return (
+        <GinghamAirmailLetterFrame colors={colors}>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pb-[0.55cqw] mb-[0.35cqw] border-b shrink-0" style={{ borderColor: colors.borderHairline }}>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.4 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.18em',
+                  color: colors.deepAccent,
+                }}
+              >
+                PAR AVION · LETTER 0{slideId}
+              </span>
+              <span
+                style={{
+                  fontFamily: serif,
+                  fontSize: `${1.75 * contentScale}cqw`,
+                  fontStyle: 'italic',
+                  color: colors.terracotta,
+                }}
+              >
+                Grace &amp; Vine Floral · Feb 14
+              </span>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+            {innerNode}
+          </div>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pt-[0.4cqw] shrink-0">
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.5 * contentScale}cqw`,
+                  color: colors.terracotta,
+                }}
+              >
+                Postage Paid · @gvfloral
+              </span>
+              <ValentinePostmarkSeal colors={colors} sizeCqw={7.6 * contentScale} />
+            </div>
+          )}
+        </GinghamAirmailLetterFrame>
+      );
+    }
+
+    // Slide 6 defaults to dark full-bleed photo unless styled by an envelope/mat archetype
+    if (slideId === 6 && !DARK_COVER_ARCHETYPES.has(activeArchetype)) {
+      if (activeArchetype === 'luxury_invitation') {
+        return (
+          <div className="flex-1 w-full p-[2.6cqw] flex overflow-hidden" style={{ backgroundColor: colors.secondarySurface }}>
+            <div className="flex-1 w-full border p-[0.8cqw] flex overflow-hidden" style={{ borderColor: colors.metallicAccent }}>
+              <div className="flex-1 w-full flex flex-col overflow-hidden relative">{innerNode}</div>
+            </div>
+          </div>
+        );
+      }
+      if (activeArchetype === 'atelier_arch') {
+        return (
+          <div className="flex-1 w-full p-[2.2cqw] flex overflow-hidden" style={{ backgroundColor: colors.primarySurface }}>
+            <div
+              className="flex-1 w-full flex flex-col overflow-hidden border"
+              style={{ borderRadius: '26cqw 26cqw 1cqw 1cqw', borderColor: colors.metallicAccent }}
+            >
+              {innerNode}
+            </div>
+          </div>
+        );
+      }
+      if (activeArchetype === 'split_luxury') {
+        return (
+          <div className="flex-1 w-full grid grid-cols-12 overflow-hidden min-h-0">
+            <div
+              className="col-span-2 flex flex-col items-center justify-between py-[4cqw]"
+              style={{ backgroundColor: colors.deepAccent, color: '#FAF6F0' }}
+            >
+              <span style={{ fontFamily: serif, fontSize: `${3.6 * scaleMod}cqw`, fontWeight: 700, color: '#F1C3AF' }}>06</span>
+              <span
+                className="uppercase tracking-[0.28em]"
+                style={{ fontFamily: sans, fontSize: `${1.5 * scaleMod}cqw`, writingMode: 'vertical-rl', transform: 'rotate(180deg)', color: '#FAF6F0' }}
+              >
+                RESERVE NOW · @GVFLORAL
+              </span>
+              <div className="w-[4cqw] h-[1px]" style={{ backgroundColor: colors.metallicAccent }} />
+            </div>
+            <div className="col-span-10 flex flex-col overflow-hidden">{innerNode}</div>
+          </div>
+        );
+      }
+      return innerNode;
+    }
+
+    // 2. Dark Atmospheric Series (Slides 2–5 & 7) — Full-bleed photography vignette + frosted ivory editorial plaque
+    if (DARK_COVER_ARCHETYPES.has(activeArchetype)) {
+      const overlayTint =
+        activeArchetype === 'red_obsession'
+          ? 'linear-gradient(135deg, rgba(93,18,27,0.88) 0%, rgba(56,10,16,0.92) 100%)'
+          : 'radial-gradient(circle at 50% 42%, rgba(36,9,14,0.48) 0%, rgba(36,9,14,0.88) 85%)';
+
+      return (
+        <div className="flex-1 w-full relative overflow-hidden flex flex-col p-[3.2cqw] gap-[1.5cqw]" style={{ backgroundColor: '#24090E' }}>
+          <div className="absolute inset-0">
+            <FloralMediaFrame
+              placement={currentPlacement}
+              illustration={currentIllustration}
+              fallbackPhotoId={activeArchetype === 'red_obsession' ? 'red_obsession_roses' : 'macro_rosebud_awakening'}
+              colors={colors}
+              roundedClass="rounded-none"
+            />
+            <div className="absolute inset-0" style={{ background: overlayTint }} />
+          </div>
+
+          {activeArchetype === 'floating_petals' && (
+            <>
+              <CornerFlowerDoodle stroke="#F1C3AF" sizeCqw={7.5} className="absolute top-[1.2cqw] right-[1.8cqw] opacity-45 z-10" />
+              <CornerFlowerDoodle stroke="#F1C3AF" sizeCqw={6.0} className="absolute bottom-[1.2cqw] left-[1.8cqw] opacity-40 z-10" />
+            </>
+          )}
+
+          <div className="relative z-10 flex items-center justify-between shrink-0 px-[0.5cqw]">
+            <span style={{ fontFamily: sans, fontSize: `${1.65 * scaleMod}cqw`, letterSpacing: '0.2em', textTransform: 'uppercase', color: '#F1C3AF', fontWeight: 700 }}>
+              {activeArchetype.replace('_', ' ')} · SLIDE 0{slideId}
+            </span>
+            <span style={{ fontFamily: serif, fontSize: `${2.1 * scaleMod}cqw`, fontStyle: 'italic', color: '#FAF6F0' }}>
+              Grace &amp; Vine Atelier
+            </span>
+          </div>
+
+          <div
+            className={`relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden ${
+              activeArchetype === 'red_obsession' ? 'border-2' : 'border rounded-sm'
+            }`}
+            style={{
+              backgroundColor: 'rgba(253, 248, 240, 0.94)',
+              borderColor: activeArchetype === 'red_obsession' ? '#F1C3AF' : colors.metallicAccent,
+              boxShadow: '0 16px 38px rgba(18, 4, 8, 0.45)',
+            }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    // 3. Split Luxury — Deep Accent Vertical Atelier Spine Column
+    if (activeArchetype === 'split_luxury') {
+      return (
+        <div className="flex-1 w-full grid grid-cols-12 overflow-hidden min-h-0">
+          <div
+            className="col-span-2 flex flex-col items-center justify-between py-[3.5cqw] px-[1cqw]"
+            style={{ backgroundColor: colors.deepAccent, color: '#FAF6F0' }}
+          >
+            <span style={{ fontFamily: serif, fontSize: `${4.0 * scaleMod}cqw`, fontWeight: 700, color: '#F1C3AF' }}>
+              0{slideId}
+            </span>
+            <span
+              className="uppercase tracking-[0.26em] whitespace-nowrap"
+              style={{
+                fontFamily: sans,
+                fontSize: `${1.55 * scaleMod}cqw`,
+                writingMode: 'vertical-rl',
+                transform: 'rotate(180deg)',
+                color: '#FAF6F0',
+              }}
+            >
+              GRACE &amp; VINE FLORAL · ATELIER
+            </span>
+            <div className="w-[4.5cqw] h-[1px]" style={{ backgroundColor: colors.metallicAccent }} />
+          </div>
+          <div className="col-span-10 flex flex-col min-h-0 overflow-hidden">{innerNode}</div>
+        </div>
+      );
+    }
+
+    // 4. Floral Magazine — Couture Issue Masthead & Ruled Folio
+    if (activeArchetype === 'floral_magazine') {
+      return (
+        <div className="flex-1 w-full flex flex-col overflow-hidden px-[2.4cqw] pt-[1.4cqw] pb-[0.8cqw] gap-[1.0cqw]">
+          <div className="flex items-center justify-between border-y py-[0.65cqw] px-[0.8cqw] shrink-0" style={{ borderColor: colors.deepAccent }}>
+            <span style={{ fontFamily: sans, fontSize: `${1.65 * scaleMod}cqw`, letterSpacing: '0.2em', fontWeight: 700, color: colors.deepAccent }}>
+              VOL. II · ATELIER FEATURE
+            </span>
+            <span style={{ fontFamily: script, fontSize: `${2.8 * scaleMod}cqw`, color: colors.metallicAccent, lineHeight: 0.9 }}>
+              Section 0{slideId}
+            </span>
+            <span style={{ fontFamily: sans, fontSize: `${1.65 * scaleMod}cqw`, letterSpacing: '0.16em', color: colors.inkMuted }}>
+              PAGE 0{slideId} / 07
+            </span>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{innerNode}</div>
+        </div>
+      );
+    }
+
+    // 5. Luxury Invitation — Double Heirloom Stationery Matte & GV Seal
+    if (activeArchetype === 'luxury_invitation') {
+      return (
+        <div className="flex-1 w-full p-[2.6cqw] flex overflow-hidden">
+          <div
+            className="flex-1 w-full border p-[0.9cqw] flex overflow-hidden"
+            style={{ borderColor: colors.metallicAccent, backgroundColor: colors.secondarySurface }}
+          >
+            <div
+              className="flex-1 w-full border flex flex-col overflow-hidden relative"
+              style={{ borderColor: colors.borderHairline, backgroundColor: colors.primarySurface }}
+            >
+              <div className="flex items-center justify-center pt-[1.1cqw] gap-[1.2cqw] shrink-0">
+                <div className="w-[8cqw] h-[1px]" style={{ backgroundColor: colors.metallicAccent }} />
+                <GvMonogram colors={colors} sizeCqw={4.2} />
+                <div className="w-[8cqw] h-[1px]" style={{ backgroundColor: colors.metallicAccent }} />
+              </div>
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{innerNode}</div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 6. Botanical Frame — Full-Bleed Photo Matte with Centered Ivory Inset Box
+    if (activeArchetype === 'botanical_frame') {
+      return (
+        <div className="flex-1 w-full relative overflow-hidden flex items-center justify-center p-[3.2cqw]">
+          <div className="absolute inset-0">
+            <FloralMediaFrame
+              placement={currentPlacement}
+              illustration={currentIllustration}
+              fallbackPhotoId="roses_crimson_velvet"
+              colors={colors}
+              roundedClass="rounded-none"
+            />
+            <div className="absolute inset-0" style={{ backgroundColor: `rgba(46, 14, 20, ${Math.max(0.32, scrimAlpha * 0.72)})` }} />
+          </div>
+          <div
+            className="relative z-10 w-full h-full flex flex-col overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(253, 248, 240, 0.95)',
+              border: `1.5px solid ${colors.metallicAccent}`,
+              boxShadow: '0 16px 36px rgba(46, 14, 20, 0.25)',
+            }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    // 7. Atelier Arch — Curved Top Tuscan Architectural Border
+    if (activeArchetype === 'atelier_arch') {
+      return (
+        <div className="flex-1 w-full p-[2.4cqw] flex overflow-hidden">
+          <div
+            className="flex-1 w-full flex flex-col overflow-hidden pt-[2.2cqw]"
+            style={{
+              backgroundColor: colors.secondarySurface,
+              border: `1.5px solid ${colors.metallicAccent}`,
+              borderRadius: '24cqw 24cqw 1cqw 1cqw',
+            }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    // 8. Sculptural Bloom — Elevated Depth Plaque over Terracotta Offset Shadow
+    if (activeArchetype === 'sculptural_bloom') {
+      return (
+        <div className="flex-1 w-full p-[3.2cqw] flex relative overflow-hidden">
+          <div
+            className="absolute inset-[3.2cqw] translate-x-[1.6cqw] translate-y-[1.6cqw] rounded-sm"
+            style={{ backgroundColor: colors.terracotta, opacity: 0.28 }}
+          />
+          <div
+            className="relative z-10 flex-1 w-full border flex flex-col overflow-hidden"
+            style={{
+              backgroundColor: '#FFFDF9',
+              borderColor: colors.metallicAccent,
+              boxShadow: '0 12px 28px rgba(46, 14, 20, 0.14)',
+            }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    // 9. Art Direction — Museum Plate Brackets & Monospace Index
+    if (activeArchetype === 'art_direction') {
+      return (
+        <div className="flex-1 w-full p-[2.8cqw] flex flex-col overflow-hidden relative" style={{ backgroundColor: colors.secondarySurface }}>
+          <div className="flex items-center justify-between px-[1cqw] pb-[0.8cqw] shrink-0">
+            <span className="font-mono font-bold" style={{ fontSize: `${1.85 * scaleMod}cqw`, color: colors.deepAccent }}>
+              PLATE N° 0{slideId} / 07
+            </span>
+            <span className="font-mono uppercase" style={{ fontSize: `${1.55 * scaleMod}cqw`, color: colors.inkMuted }}>
+              ART DIRECTION ARCHIVE
+            </span>
+          </div>
+          <div
+            className="flex-1 min-h-0 border flex flex-col overflow-hidden"
+            style={{ backgroundColor: colors.primarySurface, borderColor: colors.deepAccent }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    // 10. Typography Overload — Heavy Bold Editorial Masthead Bar
+    if (activeArchetype === 'typography_overload') {
+      return (
+        <div className="flex-1 w-full flex flex-col overflow-hidden">
+          <div
+            className="px-[4.5cqw] py-[0.8cqw] flex items-center justify-between shrink-0"
+            style={{ backgroundColor: colors.deepAccent, color: '#FAF6F0' }}
+          >
+            <span style={{ fontFamily: serif, fontSize: `${2.1 * scaleMod}cqw`, fontWeight: 700, letterSpacing: '0.14em' }}>
+              GRACE &amp; VINE · EDITION {slideId}
+            </span>
+            <span style={{ fontFamily: sans, fontSize: `${1.6 * scaleMod}cqw`, letterSpacing: '0.14em', color: '#F1C3AF' }}>
+              PREORDER STUDIO
+            </span>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{innerNode}</div>
+        </div>
+      );
+    }
+
+    // 11. Split Gallery / Grand Bouquet / Modern Botanical / Asymmetric Bloom / Minimal Broadsheet / Minimal Statement
+    if (activeArchetype === 'minimal_broadsheet' || activeArchetype === 'minimal_statement') {
+      return (
+        <div className="flex-1 w-full px-[2.4cqw] py-[1.4cqw] flex flex-col overflow-hidden">
+          <div
+            className="flex items-center justify-between border-b pb-[0.6cqw] mb-[0.6cqw] shrink-0"
+            style={{ borderColor: colors.deepAccent }}
+          >
+            <span style={{ fontFamily: sans, fontSize: `${1.55 * scaleMod}cqw`, letterSpacing: '0.22em', fontWeight: 700, color: colors.deepAccent }}>
+              {activeArchetype === 'minimal_broadsheet' ? 'ATELIER BROADSHEET' : 'STUDIO FOLIO'} · 0{slideId}
+            </span>
+            <span style={{ fontFamily: serif, fontSize: `${1.85 * scaleMod}cqw`, fontStyle: 'italic', color: colors.inkMuted }}>
+              Grace &amp; Vine Floral
+            </span>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{innerNode}</div>
+        </div>
+      );
+    }
+
+    if (activeArchetype === 'split_gallery' || activeArchetype === 'grand_bouquet' || activeArchetype === 'modern_botanical' || activeArchetype === 'asymmetric_bloom') {
+      return (
+        <div className="flex-1 w-full p-[2.2cqw] flex overflow-hidden" style={{ backgroundColor: colors.secondarySurface }}>
+          <div
+            className="flex-1 w-full border rounded-sm flex flex-col overflow-hidden"
+            style={{ backgroundColor: colors.primarySurface, borderColor: colors.metallicAccent }}
+          >
+            {innerNode}
+          </div>
+        </div>
+      );
+    }
+
+    return innerNode;
+  };
+
   const renderSlideBody = () => {
+    let rawBody: React.ReactNode = null;
     switch (slideId) {
       case 1:
-        return renderSlide1();
+        rawBody = renderSlide1();
+        break;
       case 2:
-        return renderSlide2();
+        rawBody = renderSlide2();
+        break;
       case 3:
-        return renderSlide3();
+        rawBody = renderSlide3();
+        break;
       case 4:
-        return renderSlide4();
+        rawBody = renderSlide4();
+        break;
       case 5:
-        return renderSlide5();
+        rawBody = renderSlide5();
+        break;
       case 6:
-        return renderSlide6();
+        rawBody = renderSlide6();
+        break;
       case 7:
-        return renderSlide7Disclaimer();
+        rawBody = renderSlide7Disclaimer();
+        break;
       default:
-        return null;
+        rawBody = null;
     }
+    return wrapSlideWithArchetypeDesign(rawBody);
   };
 
   const aspectClass =
@@ -1515,9 +2412,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const exportWidthPx = aspectRatio === '9:16' ? 2160 : aspectRatio === '1:1' ? 2400 : 2160;
   const exportHeightPx = aspectRatio === '9:16' ? 3840 : aspectRatio === '1:1' ? 2400 : 2700;
 
-  const activeArchetype = preferences.layoutArchetype || 'editorial_luxury';
   const isDarkPhotoBottom =
-    (slideId === 1 && DARK_COVER_ARCHETYPES.has(activeArchetype)) || slideId === 6;
+    activeArchetype === 'valentine_postage' ||
+    activeArchetype === 'valentine_ribbon_heirloom' ||
+    activeArchetype === 'valentine_bouquet_showcase' ||
+    (slideId === 1 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
+    (slideId >= 2 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
+    (slideId === 6 && !isAirmailArchetype);
 
   // Legacy single illustration placement (only renders if explicitly enabled and not 'none')
   const showOverlayIllustration =

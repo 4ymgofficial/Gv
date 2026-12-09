@@ -9,31 +9,41 @@ import {
   TypographyPreset,
 } from '../types';
 
+export const MAIN_GRACE_BOUQUET_LOGO_PATH =
+  '/assets/aistudio/1796836659604_f4ebfe3c.jpg';
+
 export const MAIN_WREATH_LOGO_PATH =
   '/assets/aistudio/SmartSelect_20261209-075651_Instagram_Lite_2e471eed.jpg';
 
 export const SECONDARY_LILY_LOGO_PATH =
   '/assets/aistudio/file_000000009ce48246b8121d182dbf2461_0eed71de.png';
 
-export const OFFICIAL_MASTER_LOGO_PATH = MAIN_WREATH_LOGO_PATH;
+export const OFFICIAL_MASTER_LOGO_PATH = MAIN_GRACE_BOUQUET_LOGO_PATH;
 
 export const BRAND_LOGO_OPTIONS: BrandLogoOption[] = [
   {
-    id: 'wreath_main',
-    name: 'Peony Wreath · Main',
-    subtitle: 'Official circular floral wreath emblem',
-    url: MAIN_WREATH_LOGO_PATH,
+    id: 'grace_bouquet',
+    name: 'Grace & Vine · Official',
+    subtitle: 'Framed botanical blossom bouquet & Rooted in Grace seal',
+    url: MAIN_GRACE_BOUQUET_LOGO_PATH,
     isMainDefault: true,
   },
   {
+    id: 'wreath_main',
+    name: 'Peony Wreath · Classic',
+    subtitle: 'Circular floral wreath emblem',
+    url: MAIN_WREATH_LOGO_PATH,
+  },
+  {
     id: 'lily_classic',
-    name: 'Lily Crest · Classic',
+    name: 'Lily Crest · Heritage',
     subtitle: 'Grace & Vine sculpted lily monogram',
     url: SECONDARY_LILY_LOGO_PATH,
   },
 ];
 
-export const BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v3';
+export const BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v4';
+const LEGACY_BRAND_STORAGE_KEY_V3 = 'gv_floral_brand_assets_v3';
 const LEGACY_BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v2';
 
 export const BRAND_INFO = {
@@ -53,10 +63,10 @@ export const LOGO_GUIDELINES = {
 };
 
 export const DEFAULT_BRAND_ASSETS: BrandAssetsState = {
-  masterLogoUrl: MAIN_WREATH_LOGO_PATH,
-  logoFileName: 'grace-and-vine-wreath-main.png',
+  masterLogoUrl: MAIN_GRACE_BOUQUET_LOGO_PATH,
+  logoFileName: 'grace-and-vine-official-logo.jpg',
   isDefaultLogo: true,
-  activeLogoId: 'wreath_main',
+  activeLogoId: 'grace_bouquet',
   customLogoUrl: null,
   customLogoName: undefined,
 };
@@ -66,6 +76,7 @@ export function resolveLogoOptionUrl(
   brandAssets: BrandAssetsState
 ): string | null {
   if (!logoKey) return brandAssets.masterLogoUrl;
+  if (logoKey === 'grace_bouquet') return MAIN_GRACE_BOUQUET_LOGO_PATH;
   if (logoKey === 'wreath_main') return MAIN_WREATH_LOGO_PATH;
   if (logoKey === 'lily_classic') return SECONDARY_LILY_LOGO_PATH;
   if (logoKey === 'custom') return brandAssets.customLogoUrl || brandAssets.masterLogoUrl;
@@ -86,9 +97,10 @@ export function resolveSlideLogoUrl(
 
 export function resolveActiveLogoId(brandAssets: BrandAssetsState): BrandLogoId {
   if (brandAssets.activeLogoId) return brandAssets.activeLogoId;
+  if (brandAssets.masterLogoUrl === MAIN_WREATH_LOGO_PATH) return 'wreath_main';
   if (brandAssets.masterLogoUrl === SECONDARY_LILY_LOGO_PATH) return 'lily_classic';
-  if (brandAssets.masterLogoUrl === MAIN_WREATH_LOGO_PATH || brandAssets.isDefaultLogo) {
-    return 'wreath_main';
+  if (brandAssets.masterLogoUrl === MAIN_GRACE_BOUQUET_LOGO_PATH || brandAssets.isDefaultLogo) {
+    return 'grace_bouquet';
   }
   return 'custom';
 }
@@ -100,28 +112,32 @@ export function loadBrandAssets(): BrandAssetsState {
       const parsed = JSON.parse(raw) as BrandAssetsState;
       return {
         masterLogoUrl:
-          parsed.masterLogoUrl === undefined ? MAIN_WREATH_LOGO_PATH : parsed.masterLogoUrl,
-        logoFileName: parsed.logoFileName || 'grace-and-vine-wreath-main.png',
+          parsed.masterLogoUrl === undefined ? MAIN_GRACE_BOUQUET_LOGO_PATH : parsed.masterLogoUrl,
+        logoFileName: parsed.logoFileName || 'grace-and-vine-official-logo.jpg',
         isDefaultLogo: Boolean(parsed.isDefaultLogo),
         activeLogoId: parsed.activeLogoId,
         customLogoUrl: parsed.customLogoUrl ?? null,
         customLogoName: parsed.customLogoName,
       };
     }
-    // Migrate v2 cleanly: preserve truly custom uploads, upgrade legacy default Lily -> new Main Peony Wreath
-    const legacyRaw = localStorage.getItem(LEGACY_BRAND_STORAGE_KEY);
-    if (legacyRaw) {
-      const legacy = JSON.parse(legacyRaw) as BrandAssetsState;
-      if (
-        legacy.masterLogoUrl &&
-        !legacy.isDefaultLogo &&
-        legacy.masterLogoUrl !== SECONDARY_LILY_LOGO_PATH
-      ) {
-        return {
-          ...DEFAULT_BRAND_ASSETS,
-          customLogoUrl: legacy.masterLogoUrl,
-          customLogoName: legacy.logoFileName,
-        };
+    // Migrate v3/v2 cleanly: preserve truly custom uploads, upgrade legacy defaults -> new Main Bouquet Logo
+    for (const legacyKey of [LEGACY_BRAND_STORAGE_KEY_V3, LEGACY_BRAND_STORAGE_KEY]) {
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as BrandAssetsState;
+        if (
+          legacy.customLogoUrl ||
+          (legacy.masterLogoUrl &&
+            !legacy.isDefaultLogo &&
+            legacy.masterLogoUrl !== MAIN_WREATH_LOGO_PATH &&
+            legacy.masterLogoUrl !== SECONDARY_LILY_LOGO_PATH)
+        ) {
+          return {
+            ...DEFAULT_BRAND_ASSETS,
+            customLogoUrl: legacy.customLogoUrl || legacy.masterLogoUrl,
+            customLogoName: legacy.customLogoName || legacy.logoFileName,
+          };
+        }
       }
     }
     return DEFAULT_BRAND_ASSETS;
@@ -186,7 +202,31 @@ export const TUSCAN_SUNSET_COLORS: BrandColors = {
   softblack: '#2E0E14',
 };
 
-// Strictly TWO approved Tuscan themes
+export const VALENTINE_ATELIER_COLORS: BrandColors = {
+  primarySurface: '#FAF2E8',   // Warm love-letter parchment
+  secondarySurface: '#F4E3D7', // Soft blush stationery card
+  deepAccent: '#861922',       // Rich crimson lacquer red
+  terracotta: '#B95459',       // Painterly dusty rose stripe
+  mutedAccent: '#E7B6BC',      // Soft sweetheart petal pink
+  metallicAccent: '#B8965A',   // Heirloom antique gold seal
+  inkPrimary: '#4A1016',       // Deep oxblood editorial ink
+  inkMuted: '#7D3B42',         // Muted crimson-rose secondary ink
+  borderHairline: '#D9B6B1',
+  blush: '#E7B6BC',
+  rose: '#B95459',
+  watercolor: '#F6E4E2',
+  candy: '#F9E6E7',
+  mint: '#B8965A',
+  sage: '#B8965A',
+  seafoam: '#F2E5DD',
+  butter: '#B8965A',
+  cream: '#F4E3D7',
+  offwhite: '#FAF2E8',
+  cocoa: '#861922',
+  softblack: '#4A1016',
+};
+
+// Approved Studio Themes (Tuscan Terracotta, Tuscan Sunset & Valentine's Love-Letter Atelier)
 export const BRAND_THEMES: TemplateTheme[] = [
   {
     id: 'tuscan_terracotta',
@@ -206,6 +246,15 @@ export const BRAND_THEMES: TemplateTheme[] = [
     typographyId: 'modern_romance',
     colors: TUSCAN_SUNSET_COLORS,
   },
+  {
+    id: 'valentine_atelier',
+    name: "Valentine's Postage",
+    subtitle: 'Theme C · Striped Crimson, Blush Rose & Cream Parchment',
+    description:
+      'Editorial crimson love-letter stripes, dusty rose tones, antique gold wax seals, and scalloped postage-stamp parchment.',
+    typographyId: 'times_new_roman_classic',
+    colors: VALENTINE_ATELIER_COLORS,
+  },
 ];
 
 // Expanded Studio Font Families + Supported Weights
@@ -220,6 +269,15 @@ export interface StudioFontMeta {
 }
 
 export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
+  {
+    id: 'timesnewroman',
+    name: 'Times New Roman',
+    cssFamily: '"Times New Roman", Times, "Liberation Serif", Georgia, serif',
+    classification: 'Classic Editorial Transitional Serif',
+    weights: [400, 700],
+    supportsItalic: true,
+    specimen: "Valentine's Day 2027 Preorder Menu",
+  },
   {
     id: 'cormorant',
     name: 'Cormorant Garamond',
@@ -332,6 +390,8 @@ export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
 
 export function resolveFontCss(font: string): string {
   switch (font) {
+    case 'timesnewroman':
+      return '"Times New Roman", Times, "Liberation Serif", Georgia, serif';
     case 'playfair':
       return '"Playfair Display", Georgia, serif';
     case 'bodoni':
@@ -359,8 +419,24 @@ export function resolveFontCss(font: string): string {
   }
 }
 
-// Ready-Made Font Combinations (A through J — 10 Distinct Vibes)
+// Ready-Made Font Combinations (A through K — 11 Distinct Vibes)
 export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
+  {
+    id: 'times_new_roman_classic',
+    name: 'K · Times New Roman Classic',
+    description: 'Times New Roman Display & Body + Pinyon Script Flourishes',
+    headingFont: 'timesnewroman',
+    bodyFont: 'timesnewroman',
+    serifFont: 'timesnewroman',
+    sansFont: 'timesnewroman',
+    scriptFont: 'pinyon',
+    headingWeight: 700,
+    bodyWeight: 400,
+    headingItalic: false,
+    headingUppercase: false,
+    letterSpacingEm: 0.01,
+    lineHeight: 0.98,
+  },
   {
     id: 'luxury_editorial',
     name: 'A · Luxury Editorial',
@@ -575,27 +651,33 @@ export const NUMBERING_STYLE_OPTIONS = [
 ];
 
 export function resolveTypographyPreset(id?: string): TypographyPreset {
-  if (id === 'tuscan_editorial') return TYPOGRAPHY_PRESETS[0];
-  if (id === 'romantic_heirloom') return TYPOGRAPHY_PRESETS[2];
-  if (id === 'modern_atelier') return TYPOGRAPHY_PRESETS[1];
+  if (id === 'tuscan_editorial') {
+    return TYPOGRAPHY_PRESETS.find((t) => t.id === 'luxury_editorial') || TYPOGRAPHY_PRESETS[0];
+  }
+  if (id === 'romantic_heirloom') {
+    return TYPOGRAPHY_PRESETS.find((t) => t.id === 'modern_romance') || TYPOGRAPHY_PRESETS[0];
+  }
+  if (id === 'modern_atelier') {
+    return TYPOGRAPHY_PRESETS.find((t) => t.id === 'fashion_campaign') || TYPOGRAPHY_PRESETS[0];
+  }
   return TYPOGRAPHY_PRESETS.find((t) => t.id === id) || TYPOGRAPHY_PRESETS[0];
 }
 
 export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
-  themeId: 'tuscan_terracotta',
-  layoutArchetype: 'editorial_luxury',
-  typographyPresetId: 'luxury_editorial',
-  serifFont: 'cormorant',
-  sansFont: 'dmsans',
-  scriptFont: 'greatvibes',
-  headingWeight: 600,
+  themeId: 'valentine_atelier',
+  layoutArchetype: 'valentine_postage',
+  typographyPresetId: 'times_new_roman_classic',
+  serifFont: 'timesnewroman',
+  sansFont: 'timesnewroman',
+  scriptFont: 'pinyon',
+  headingWeight: 700,
   bodyWeight: 400,
   headingItalic: false,
   headingUppercase: false,
   letterSpacingEm: 0.01,
-  lineHeight: 1.0,
-  pricingStyle: 'editorial_card',
-  numberingStyle: 'solid_badge',
+  lineHeight: 0.98,
+  pricingStyle: 'ledger_rows',
+  numberingStyle: 'circled_seal',
   logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
   showGvMonogramWatermark: true,
   showFrameBorder: true,

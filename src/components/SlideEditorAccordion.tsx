@@ -331,12 +331,12 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] text-[#6D4548]">
-                              Edit 25–200 rose pricing displayed on Slide 2:
+                              Edit 25–100 rose pricing displayed on Slide 2:
                             </span>
                             <button
                               type="button"
                               onClick={() => {
-                                const defaults = ['$85', '$160', '$230', '$295', '$360', '$425', '$485', '$550'];
+                                const defaults = ['$95', '$185', '$275', '$365'];
                                 const allFilled = carouselData.slide2.roseTiers!.every((t) => t.price.trim().length > 0);
                                 const nextTiers = carouselData.slide2.roseTiers!.map((tier, idx) => ({
                                   ...tier,

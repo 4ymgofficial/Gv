@@ -4,6 +4,7 @@ import {
   STUDIO_FONT_FAMILIES,
   TUSCAN_TERRACOTTA_COLORS,
   TYPOGRAPHY_PRESETS,
+  VALENTINE_ATELIER_COLORS,
   resolveFontCss,
   resolveTypographyPreset,
 } from './brand/brandSystem';
@@ -32,6 +33,7 @@ export {
   TEMPLATE_CATEGORIES,
   TUSCAN_TERRACOTTA_COLORS,
   TYPOGRAPHY_PRESETS,
+  VALENTINE_ATELIER_COLORS,
   VALENTINES_PRESETS,
   getFloralPhoto,
   getTemplatesByCategory,
@@ -39,7 +41,7 @@ export {
   resolveTypographyPreset,
 };
 
-export const DEFAULT_BRAND_COLORS = TUSCAN_TERRACOTTA_COLORS;
+export const DEFAULT_BRAND_COLORS = VALENTINE_ATELIER_COLORS;
 export const DEFAULT_CAROUSEL_DATA = createValentinesCarouselData();
 export const TEMPLATE_THEMES = BRAND_THEMES;
 export const CAMPAIGN_PRESETS = ALL_TEMPLATES;

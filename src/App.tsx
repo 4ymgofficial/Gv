@@ -50,6 +50,7 @@ import {
   BRAND_THEMES,
   DEFAULT_BRAND_ASSETS,
   LOGO_GUIDELINES,
+  MAIN_GRACE_BOUQUET_LOGO_PATH,
   MAIN_WREATH_LOGO_PATH,
   NUMBERING_STYLE_OPTIONS,
   PRICING_STYLE_OPTIONS,
@@ -151,7 +152,9 @@ export default function App() {
   const [activeSlide, setActiveSlide] = useState<1 | 2 | 3 | 4 | 5 | 6 | 7>(1);
   const [aspectRatio, setAspectRatio] = useState<SlideAspectRatio>('4:5');
   const [sidebarTab, setSidebarTab] = useState<CarouselSidebarTab>('templates');
-  const [assetTab, setAssetTab] = useState<AssetBrowserTab>('large_art');
+  const [assetTab, setAssetTab] = useState<AssetBrowserTab>('photography');
+  const [flowerApplyScope, setFlowerApplyScope] = useState<'all' | 'current'>('all');
+  const [preservePreorderInfo, setPreservePreorderInfo] = useState<boolean>(true);
   const [artStyleFilter, setArtStyleFilter] = useState<string>('all');
   const [artSearch, setArtSearch] = useState<string>('');
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -180,6 +183,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const sources: Record<string, string | null | undefined> = {
+      grace_bouquet: MAIN_GRACE_BOUQUET_LOGO_PATH,
       wreath_main: MAIN_WREATH_LOGO_PATH,
       lily_classic: SECONDARY_LILY_LOGO_PATH,
       custom: brandAssets.customLogoUrl,
@@ -617,7 +621,58 @@ export default function App() {
 
   const applyCampaignPreset = (preset: CampaignPreset) => {
     setActivePreset(preset);
-    setCarouselData(preset.data);
+
+    const hasPreorderMenu =
+      Boolean(carouselData.isValentinesCampaign) ||
+      Boolean(carouselData.slide2.roseTiers && carouselData.slide2.roseTiers.length > 0);
+
+    const nextData: CarouselData =
+      preservePreorderInfo && hasPreorderMenu
+        ? {
+            ...preset.data,
+            isValentinesCampaign: true,
+            orderFormUrl: carouselData.orderFormUrl || preset.data.orderFormUrl,
+            slide1: {
+              ...preset.data.slide1,
+              preOrderStart: carouselData.slide1.preOrderStart || preset.data.slide1.preOrderStart,
+              preOrderEnd: carouselData.slide1.preOrderEnd || preset.data.slide1.preOrderEnd,
+              footer: carouselData.slide1.footer || preset.data.slide1.footer,
+              subheading:
+                preset.categoryId === 'valentines_preorder'
+                  ? preset.data.slide1.subheading
+                  : carouselData.slide1.subheading,
+            },
+            slide2: {
+              ...carouselData.slide2,
+              footer: carouselData.slide2.footer || preset.data.slide2.footer,
+            },
+            slide3: {
+              ...carouselData.slide3,
+              footer: carouselData.slide3.footer || preset.data.slide3.footer,
+            },
+            slide4: {
+              ...carouselData.slide4,
+              footer: carouselData.slide4.footer || preset.data.slide4.footer,
+            },
+            slide5: {
+              ...carouselData.slide5,
+              footer: carouselData.slide5.footer || preset.data.slide5.footer,
+            },
+            slide6: {
+              ...carouselData.slide6,
+              footer: carouselData.slide6.footer || preset.data.slide6.footer,
+            },
+            slide7: {
+              ...carouselData.slide7,
+              footer: carouselData.slide7.footer || preset.data.slide7.footer,
+            },
+          }
+        : {
+            ...preset.data,
+            orderFormUrl: carouselData.orderFormUrl || preset.data.orderFormUrl,
+          };
+
+    setCarouselData(nextData);
 
     const targetThemeId = keepThemeLocked ? preferences.themeId : preset.themeId;
     const theme = BRAND_THEMES.find((t) => t.id === targetThemeId) || BRAND_THEMES[0];
@@ -650,6 +705,7 @@ export default function App() {
         ...prev,
         themeId: targetThemeId,
         layoutArchetype: preset.layoutArchetype,
+        slideLayouts: undefined,
         typographyPresetId: typo.id,
         serifFont: typo.serifFont,
         sansFont: typo.sansFont,
@@ -681,7 +737,11 @@ export default function App() {
     });
     setSelectedLayerId(null);
     setActiveSlide(1);
-    triggerNotification(`Loaded "${preset.name}" (${theme.name})`);
+    triggerNotification(
+      preservePreorderInfo && hasPreorderMenu
+        ? `Loaded "${preset.name}" design (Preorder Info kept)`
+        : `Loaded "${preset.name}" (${theme.name})`
+    );
   };
 
   const handleResetToDefaults = () => {
@@ -727,10 +787,12 @@ export default function App() {
       logoFileName:
         logoId === 'custom'
           ? brandAssets.customLogoName || 'custom-logo.png'
-          : logoId === 'lily_classic'
-            ? 'grace-and-vine-lily-crest.png'
-            : 'grace-and-vine-wreath-main.png',
-      isDefaultLogo: logoId === 'wreath_main',
+          : logoId === 'grace_bouquet'
+            ? 'grace-and-vine-official-logo.jpg'
+            : logoId === 'lily_classic'
+              ? 'grace-and-vine-lily-crest.png'
+              : 'grace-and-vine-wreath-main.png',
+      isDefaultLogo: logoId === 'grace_bouquet',
       activeLogoId: logoId,
     };
     setBrandAssets(next);
@@ -765,7 +827,7 @@ export default function App() {
     setBrandAssets(next);
     saveBrandAssets(next);
     setPreferences((prev) => ({ ...prev, slideLogos: undefined }));
-    triggerNotification('Restored Peony Wreath · Main Logo across all slides');
+    triggerNotification('Restored Grace & Vine Official Logo across all slides');
   };
 
   const handleClearLogoAsset = () => {
@@ -798,6 +860,42 @@ export default function App() {
     });
   };
 
+  const applyPhotoToAllSlides = (patch: Partial<PhotoPlacement>, resetIll = true) => {
+    setPreferences((prev) => {
+      const nextPhotos: Record<number, PhotoPlacement> = { ...prev.slidePhotos };
+      const nextIlls: Record<number, IllustrationPlacement> = { ...prev.slideIllustrations };
+      for (let i = 1; i <= 7; i++) {
+        const existing = nextPhotos[i] || {
+          photoId: 'roses_crimson_velvet',
+          scale: 1,
+          posX: 50,
+          posY: 50,
+        };
+        nextPhotos[i] = { ...existing, ...patch };
+        if (resetIll) {
+          nextIlls[i] = {
+            ...(nextIlls[i] || {
+              illustrationId: 'none',
+              mode: 'photo_only',
+              scale: 1,
+              posX: 50,
+              posY: 50,
+              opacity: 85,
+              tone: 'crimson',
+            }),
+            illustrationId: 'none',
+            mode: 'photo_only',
+          };
+        }
+      }
+      return {
+        ...prev,
+        slidePhotos: nextPhotos,
+        slideIllustrations: resetIll ? nextIlls : prev.slideIllustrations,
+      };
+    });
+  };
+
   const updateCurrentSlideIllustration = (patch: Partial<IllustrationPlacement>) => {
     setPreferences((prev) => {
       const existing = prev.slideIllustrations?.[activeSlide] || {
@@ -825,14 +923,23 @@ export default function App() {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        updateCurrentSlidePhoto({
+        const uploadedPatch: Partial<PhotoPlacement> = {
           photoId: 'custom',
           customDataUrl: reader.result,
           scale: 1,
           posX: 50,
           posY: 50,
-        });
-        triggerNotification(`Applied custom photograph to Slide ${activeSlide}`);
+        };
+        if (flowerApplyScope === 'all') {
+          applyPhotoToAllSlides(uploadedPatch, true);
+          triggerNotification(`Applied custom floral photograph to all ${slideCount} slides`);
+        } else {
+          updateCurrentSlidePhoto(uploadedPatch);
+          if (activeIllustrationPlacement.mode === 'illustration_only') {
+            updateCurrentSlideIllustration({ illustrationId: 'none', mode: 'photo_only' });
+          }
+          triggerNotification(`Applied custom floral photograph to Slide ${activeSlide}`);
+        }
       }
     };
     reader.readAsDataURL(file);
@@ -1086,8 +1193,8 @@ export default function App() {
             [
               { id: 'brand', label: 'Brand Identity', icon: Award },
               { id: 'carousel', label: 'Carousel', icon: Wand2 },
-              { id: 'covers', label: 'Covers (20)', icon: Layout },
-              { id: 'assets_type', label: 'Vector Art & Type', icon: Layers },
+              { id: 'covers', label: `Layouts (${Object.keys(LAYOUT_ARCHETYPE_LABELS).length})`, icon: Layout },
+              { id: 'assets_type', label: 'Flowers & Type', icon: Layers },
               { id: 'motion', label: '40s Motion', icon: Film },
             ] as { id: WorkspaceMode; label: string; icon: React.ComponentType<any> }[]
           ).map((navItem) => {
@@ -1099,7 +1206,6 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setWorkspaceMode(navItem.id);
-                  if (navItem.id === 'covers') setActiveSlide(1);
                 }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                   active
@@ -1222,9 +1328,9 @@ export default function App() {
                 {workspaceMode === 'brand'
                   ? 'Brand Identity Studio'
                   : workspaceMode === 'covers'
-                  ? 'Cover Studio (20)'
+                  ? `Layout Studio (${Object.keys(LAYOUT_ARCHETYPE_LABELS).length})`
                   : workspaceMode === 'assets_type'
-                  ? 'Vector Art, Layers & Type'
+                  ? 'Flowers, Art & Type'
                   : 'Carousel Studio'}
               </span>
               <button
@@ -1465,10 +1571,12 @@ export default function App() {
 
                 {/* 2. Official Logo Personal Downloads & Brand Palette Studio */}
                 <LogoPaletteStudio
-                  logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_WREATH_LOGO_PATH}
+                  logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_GRACE_BOUQUET_LOGO_PATH}
                   logoName={
-                    resolveActiveLogoId(brandAssets) === 'wreath_main'
-                      ? 'Peony Wreath Main'
+                    resolveActiveLogoId(brandAssets) === 'grace_bouquet'
+                      ? 'Grace & Vine Main'
+                      : resolveActiveLogoId(brandAssets) === 'wreath_main'
+                      ? 'Peony Wreath'
                       : resolveActiveLogoId(brandAssets) === 'lily_classic'
                       ? 'Lily Crest Classic'
                       : brandAssets.customLogoName || 'Custom Logo'
@@ -1610,14 +1718,14 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* 4. Strictly Two Brand Themes */}
+                {/* 4. Three Brand Themes */}
                 <section className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1.5">
                     <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                      Two Brand Themes
+                      Three Brand Themes
                     </span>
                     <span className="text-[10px] uppercase tracking-wider text-[#6D4548]">
-                      Tuscan Direction
+                      Color Direction
                     </span>
                   </div>
                   {THEMES_LIST.map((theme) => {
@@ -1742,19 +1850,25 @@ export default function App() {
                 <div className="p-5 flex flex-col gap-6">
                   {sidebarTab === 'templates' && (
                     <div className="flex flex-col gap-5">
-                      {/* Two Brand Themes — Applies to ANY Active Library */}
+                      {/* Brand Themes — Applies to ANY Active Library */}
                       <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#B8965A]">
                         <div className="flex items-center justify-between">
                           <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                            Two Brand Themes
+                            Three Brand Themes
                           </span>
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C46D53]">
                             Any Library
                           </span>
                         </div>
                         <div className="grid grid-cols-1 gap-2">
-                          {THEMES_LIST.map((theme, idx) => {
+                          {THEMES_LIST.map((theme) => {
                             const isSelected = preferences.themeId === theme.id;
+                            const themeBadge =
+                              theme.id === 'tuscan_terracotta'
+                                ? 'Theme A · Terracotta'
+                                : theme.id === 'tuscan_sunset'
+                                ? 'Theme B · Sunset'
+                                : 'Theme C · Valentine Postage';
                             return (
                               <button
                                 key={theme.id}
@@ -1769,7 +1883,7 @@ export default function App() {
                                 <div className="flex items-center justify-between">
                                   <div className="min-w-0">
                                     <span className="text-xs font-semibold text-[#5D1F28] block">
-                                      Theme {idx === 0 ? 'A · Terracotta' : 'B · Sunset'}
+                                      {themeBadge}
                                     </span>
                                     <span className="text-[10px] text-[#6D4548] block truncate">
                                       {theme.subtitle}
@@ -1807,7 +1921,7 @@ export default function App() {
                         </label>
                       </section>
 
-                      {/* Unified 9 Curated Categories × 5 Templates = 45 Designs (Includes Valentine's 2027) */}
+                      {/* Unified 9 Curated Categories — Enhanced Lookbook Design Library */}
                       <section className="flex flex-col gap-3">
                         <div className="border-b border-[#D9C2B6] pb-1.5 flex items-end justify-between">
                           <div>
@@ -1815,10 +1929,28 @@ export default function App() {
                               Curated Category Library
                             </span>
                             <span className="text-[10px] text-[#6D4548]">
-                              {CURATED_CATEGORY_PRESETS.length} designs across {TEMPLATE_CATEGORIES.length} categories · 5 each
+                              {CURATED_CATEGORY_PRESETS.length} bespoke designs across {TEMPLATE_CATEGORIES.length} categories
                             </span>
                           </div>
+                          <span className="px-2 py-0.5 rounded bg-[#FAF6F0] border border-[#B8965A] text-[9px] font-bold uppercase tracking-wider text-[#5D1F28]">
+                            Lookbook
+                          </span>
                         </div>
+
+                        <label className="flex items-center justify-between gap-2 p-2.5 rounded-md bg-[#FAF6F0] border border-[#B8965A] text-[11px] text-[#5D1F28] cursor-pointer shadow-2xs">
+                          <div className="min-w-0">
+                            <span className="font-semibold block">Keep my Preorder Pricing, Dates &amp; Link</span>
+                            <span className="text-[9.5px] text-[#6D4548] block">
+                              Test any design without overwriting your 2027 rose prices &amp; terms
+                            </span>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={preservePreorderInfo}
+                            onChange={(e) => setPreservePreorderInfo(e.target.checked)}
+                            className="accent-[#5D1F28] w-4 h-4 shrink-0"
+                          />
+                        </label>
 
                         <input
                           type="text"
@@ -1831,56 +1963,98 @@ export default function App() {
                         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           {TEMPLATE_CATEGORIES.map((cat) => {
                             const active = selectedCategory === cat.id;
+                            const count = getTemplatesByCategory(cat.id as any).length;
                             return (
                               <button
                                 key={cat.id}
                                 type="button"
                                 onClick={() => setSelectedCategory(cat.id)}
-                                className={`py-1.5 px-2 rounded text-left font-medium cursor-pointer flex items-center justify-between ${
+                                className={`py-1.5 px-2 rounded text-left font-medium cursor-pointer flex items-center justify-between transition-all ${
                                   active
-                                    ? 'bg-[#5D1F28] text-[#FAF6F0] font-semibold'
-                                    : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+                                    ? 'bg-[#5D1F28] text-[#FAF6F0] font-semibold shadow-2xs'
+                                    : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
                                 }`}
                               >
                                 <span className="truncate">{cat.name}</span>
-                                <span className="text-[10px] opacity-80 shrink-0">5</span>
+                                <span className="text-[10px] opacity-80 shrink-0">{count}</span>
                               </button>
                             );
                           })}
                         </div>
 
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2.5">
                           {categoryTemplates.map((preset) => {
                             const isLoaded = activePreset?.id === preset.id;
                             const thumb = getFloralPhoto(preset.defaultPhotoId, brandColors);
+                            const presetTheme =
+                              BRAND_THEMES.find((t) => t.id === preset.themeId) || BRAND_THEMES[0];
+                            const presetTypo = resolveTypographyPreset(preset.typographyId);
+                            const archMeta = LAYOUT_ARCHETYPE_LABELS[preset.layoutArchetype];
                             return (
                               <button
                                 key={preset.id}
                                 type="button"
                                 onClick={() => applyCampaignPreset(preset)}
-                                className={`p-2.5 rounded-md border text-left flex items-center gap-3 cursor-pointer transition-all ${
+                                className={`p-2.5 rounded-md border text-left flex items-start gap-3 cursor-pointer transition-all ${
                                   isLoaded
-                                    ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28]'
-                                    : 'border-[#D9C2B6] bg-white hover:border-[#C46D53]'
+                                    ? 'border-[#5D1F28] bg-[#FAF6F0] ring-1 ring-[#5D1F28] shadow-sm'
+                                    : 'border-[#D9C2B6] bg-white hover:border-[#C46D53] hover:shadow-2xs'
                                 }`}
                               >
                                 {thumb && (
-                                  <img
-                                    src={thumb.src}
-                                    alt={thumb.title}
-                                    className="w-12 h-14 object-cover rounded-sm shrink-0 border border-[#D9C2B6]"
-                                  />
+                                  <div className="relative w-14 h-16 rounded-sm shrink-0 overflow-hidden border border-[#B8965A]/60 bg-[#FAF6F0]">
+                                    <img
+                                      src={thumb.src}
+                                      alt={thumb.title}
+                                      className="w-full h-full object-cover"
+                                    />
+                                    {isLoaded && (
+                                      <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#5D1F28] text-[#FAF6F0] flex items-center justify-center shadow">
+                                        <Check className="w-2.5 h-2.5" />
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
                                 <div className="min-w-0 flex-1">
-                                  <span className="text-xs font-semibold text-[#5D1F28] block truncate">
-                                    {preset.name}
-                                  </span>
-                                  <span className="text-[10px] text-[#C46D53] font-medium block">
-                                    {LAYOUT_ARCHETYPE_LABELS[preset.layoutArchetype]?.name}
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span className="font-serif text-xs font-bold text-[#5D1F28] truncate">
+                                      {preset.name}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded-xs text-[8.5px] font-bold uppercase tracking-wider shrink-0 ${
+                                        isLoaded
+                                          ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                          : 'bg-[#FAF6F0] text-[#861922] border border-[#E7B6BC]'
+                                      }`}
+                                    >
+                                      {isLoaded ? 'Active' : preset.badge || 'Edition'}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-[#C46D53] font-semibold block truncate mt-0.5">
+                                    {archMeta?.name}
                                   </span>
                                   <span className="text-[10px] text-[#6D4548] line-clamp-2 mt-0.5 leading-snug">
                                     {preset.description}
                                   </span>
+                                  <div className="flex items-center justify-between gap-2 mt-1.5 pt-1 border-t border-[#F1E6DC]">
+                                    <div className="flex items-center gap-1">
+                                      {[
+                                        presetTheme.colors.deepAccent,
+                                        presetTheme.colors.terracotta,
+                                        presetTheme.colors.mutedAccent,
+                                        presetTheme.colors.metallicAccent,
+                                      ].map((hex, i) => (
+                                        <span
+                                          key={i}
+                                          className="w-2.5 h-2.5 rounded-full border border-[#D9C2B6]"
+                                          style={{ backgroundColor: hex }}
+                                        />
+                                      ))}
+                                    </div>
+                                    <span className="text-[9px] text-[#6D4548] font-medium truncate">
+                                      {presetTypo.name}
+                                    </span>
+                                  </div>
                                 </div>
                               </button>
                             );
@@ -1902,13 +2076,13 @@ export default function App() {
                             }}
                             className="text-[10px] font-semibold text-[#C46D53] hover:underline cursor-pointer"
                           >
-                            12 Fonts
+                            13 Fonts
                           </button>
                         </div>
 
                         <div>
                           <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
-                            Typography Pairing (10 Options A–J)
+                            Typography Pairing (11 Options A–K)
                           </label>
                           <select
                             value={preferences.typographyPresetId ?? 'tuscan_editorial'}
@@ -1984,14 +2158,14 @@ export default function App() {
                         </div>
                       </section>
 
-                      {/* Slide & Master Brand Logo Switcher (2 Official Logos + Custom) */}
+                      {/* Slide & Master Brand Logo Switcher (Official Logos + Custom) */}
                       <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#D9C2B6]">
                         <div className="flex items-center justify-between">
                           <span className="font-serif font-semibold text-[#5D1F28] text-base">
                             Slide &amp; Main Brand Logos
                           </span>
                           <span className="text-[10px] text-[#6D4548] font-medium">
-                            2 Transparent Logos
+                            {BRAND_LOGO_OPTIONS.length} Brand Logos
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -2101,18 +2275,42 @@ export default function App() {
               </>
             )}
 
-            {/* WORKSPACE 2: COVER LAYOUT STUDIO (20 COMPOSITIONS) */}
+            {/* WORKSPACE 2: SLIDE & COVER LAYOUT STUDIO (21 COMPOSITIONS) */}
             {workspaceMode === 'covers' && (
               <div className="p-5">
                 <CoverLayoutStudio
                   selectedArchetype={preferences.layoutArchetype}
                   colors={brandColors}
-                  onSelectArchetype={(arch) => {
-                    setPreferences((prev) => ({ ...prev, layoutArchetype: arch }));
-                    setActiveSlide(1);
+                  activeSlide={activeSlide}
+                  slideCount={slideCount}
+                  slideLayouts={preferences.slideLayouts}
+                  onSelectSlide={setActiveSlide}
+                  onSyncAllSlides={() => {
+                    setPreferences((prev) => ({ ...prev, slideLayouts: undefined }));
+                    triggerNotification('Synced all 1–7 slides to global layout');
+                  }}
+                  onSelectArchetype={(arch, scope) => {
+                    setPreferences((prev) => {
+                      if (scope === 'current') {
+                        return {
+                          ...prev,
+                          slideLayouts: {
+                            ...(prev.slideLayouts || {}),
+                            [activeSlide]: arch,
+                          },
+                        };
+                      }
+                      return {
+                        ...prev,
+                        layoutArchetype: arch,
+                        slideLayouts: undefined,
+                      };
+                    });
                     setViewMode('editor');
                     triggerNotification(
-                      `Applied "${LAYOUT_ARCHETYPE_LABELS[arch]?.name}" layout`
+                      scope === 'current'
+                        ? `Applied "${LAYOUT_ARCHETYPE_LABELS[arch]?.name}" to Slide ${activeSlide}`
+                        : `Applied "${LAYOUT_ARCHETYPE_LABELS[arch]?.name}" across all ${slideCount} slides`
                     );
                   }}
                 />
@@ -2154,11 +2352,11 @@ export default function App() {
                 <div className="grid grid-cols-3 gap-1 bg-[#F4EDE3] p-1 rounded border border-[#D9C2B6] text-[10px] font-semibold">
                   {(
                     [
-                      { id: 'large_art', label: 'Vector Art (26)' },
+                      { id: 'photography', label: `Real Flowers (${FLORAL_PHOTO_LIST.length})` },
+                      { id: 'large_art', label: 'Art Plates (26)' },
                       { id: 'layers', label: `Canvas Layers (${activeSlideLayers.length})` },
-                      { id: 'photography', label: 'Vector Scenes (12)' },
                       { id: 'decorative', label: 'Flourishes' },
-                      { id: 'typography', label: 'Studio Fonts (12)' },
+                      { id: 'typography', label: 'Studio Fonts (13)' },
                     ] as { id: AssetBrowserTab; label: string }[]
                   ).map((t) => (
                     <button
@@ -2307,9 +2505,77 @@ export default function App() {
                   />
                 )}
 
-                {/* TAB 3: EDITORIAL VECTOR FLORAL SCENES (NO STOCK PHOTOS) */}
+                {/* TAB 3: REAL WRAPPED BOUQUETS & FLORAL PHOTOGRAPHY */}
                 {assetTab === 'photography' && (
                   <section className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1.5">
+                      <div>
+                        <span className="font-serif font-semibold text-[#5D1F28] text-base block">
+                          Real Flowers &amp; Bouquets ({FLORAL_PHOTO_LIST.length})
+                        </span>
+                        <span className="text-[10px] text-[#6D4548]">
+                          Genuine luxury wrapped rose bouquets &amp; studio blooms
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Apply Scope Selector: All Slides vs Current Slide */}
+                    <div className="p-2.5 rounded-md bg-[#FAF6F0] border border-[#B8965A] flex flex-col gap-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#5D1F28]">
+                          Click Flower Applies To:
+                        </span>
+                        <span className="text-[10px] text-[#6D4548] font-medium">
+                          {flowerApplyScope === 'all' ? `Slides 1–${slideCount}` : `Slide ${activeSlide}`}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setFlowerApplyScope('all')}
+                          className={`py-1.5 px-2 rounded text-[11px] font-semibold cursor-pointer transition-all ${
+                            flowerApplyScope === 'all'
+                              ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                              : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                          }`}
+                        >
+                          All Slides (1–{slideCount})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFlowerApplyScope('current')}
+                          className={`py-1.5 px-2 rounded text-[11px] font-semibold cursor-pointer transition-all ${
+                            flowerApplyScope === 'current'
+                              ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                              : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                          }`}
+                        >
+                          Slide {activeSlide} Only
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyPhotoToAllSlides(
+                            {
+                              photoId: activePhotoPlacement.photoId,
+                              customDataUrl: activePhotoPlacement.customDataUrl,
+                              scale: activePhotoPlacement.scale ?? 1,
+                              posX: activePhotoPlacement.posX ?? 50,
+                              posY: activePhotoPlacement.posY ?? 50,
+                            },
+                            true
+                          );
+                          triggerNotification(
+                            `Synced Slide ${activeSlide} flower across all ${slideCount} slides`
+                          );
+                        }}
+                        className="w-full py-1.5 px-2 rounded border border-[#5D1F28] bg-white text-[#5D1F28] text-[10px] font-bold uppercase tracking-wider cursor-pointer hover:bg-[#5D1F28] hover:text-[#FAF6F0] transition-colors"
+                      >
+                        Sync Current Flower to All {slideCount} Slides
+                      </button>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2">
                       {FLORAL_PHOTO_LIST.map((rawScene) => {
                         const photo = getFloralPhoto(rawScene.id, brandColors);
@@ -2319,30 +2585,49 @@ export default function App() {
                             key={photo.id}
                             type="button"
                             onClick={() => {
-                              updateCurrentSlidePhoto({
+                              const nextPatch: Partial<PhotoPlacement> = {
                                 photoId: photo.id,
+                                customDataUrl: undefined,
                                 scale: 1,
                                 posX: 50,
                                 posY: 50,
-                              });
-                              if (activeIllustrationPlacement.mode === 'illustration_only') {
-                                updateCurrentSlideIllustration({
-                                  illustrationId: 'none',
-                                  mode: 'photo_only',
-                                });
+                              };
+                              if (flowerApplyScope === 'all') {
+                                applyPhotoToAllSlides(nextPatch, true);
+                                triggerNotification(
+                                  `Applied "${photo.title}" across all ${slideCount} slides`
+                                );
+                              } else {
+                                updateCurrentSlidePhoto(nextPatch);
+                                if (activeIllustrationPlacement.mode === 'illustration_only') {
+                                  updateCurrentSlideIllustration({
+                                    illustrationId: 'none',
+                                    mode: 'photo_only',
+                                  });
+                                }
+                                triggerNotification(
+                                  `Applied "${photo.title}" to Slide ${activeSlide}`
+                                );
                               }
                             }}
-                            className={`rounded border overflow-hidden text-left cursor-pointer ${
+                            className={`rounded border overflow-hidden text-left cursor-pointer transition-all ${
                               selected
-                                ? 'border-[#5D1F28] ring-2 ring-[#5D1F28]/30'
+                                ? 'border-[#5D1F28] ring-2 ring-[#5D1F28]/30 shadow-sm'
                                 : 'border-[#D9C2B6] hover:border-[#C46D53]'
                             }`}
                           >
-                            <img
-                              src={photo.src}
-                              alt={photo.alt}
-                              className="w-full h-20 object-cover"
-                            />
+                            <div className="relative">
+                              <img
+                                src={photo.src}
+                                alt={photo.alt}
+                                className="w-full h-24 object-cover"
+                              />
+                              {selected && (
+                                <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-[#5D1F28] text-[#FAF6F0] text-[8.5px] font-bold uppercase">
+                                  Active
+                                </span>
+                              )}
+                            </div>
                             <div className="p-1.5 bg-white">
                               <span className="text-[11px] font-semibold text-[#5D1F28] block truncate">
                                 {photo.title}
@@ -2362,13 +2647,14 @@ export default function App() {
                       className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded border border-[#5D1F28] bg-[#FAF6F0] text-[#5D1F28] font-semibold cursor-pointer hover:bg-[#F4EDE3]"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      Upload Custom SVG / Art Plate (Slide {activeSlide})
+                      Upload Custom Bouquet Photo (
+                      {flowerApplyScope === 'all' ? `All ${slideCount} Slides` : `Slide ${activeSlide}`})
                     </button>
 
                     <div className="p-3 rounded bg-[#FAF6F0] border border-[#D9C2B6] flex flex-col gap-2.5">
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-[#5D1F28]">
-                          Vector Scene Scale &amp; Scrim
+                          Bouquet Framing &amp; Contrast
                         </span>
                         <button
                           type="button"
@@ -2467,12 +2753,12 @@ export default function App() {
                   </section>
                 )}
 
-                {/* TAB 5: 12 STUDIO FONTS & SPECIMEN */}
+                {/* TAB 5: 13 STUDIO FONTS & SPECIMEN */}
                 {assetTab === 'typography' && (
                 <section className="flex flex-col gap-3">
                   <span className="font-serif font-semibold text-[#5D1F28] text-base flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-[#C46D53]" />
-                    Twelve Studio Fonts &amp; Live Specimen
+                    Thirteen Studio Fonts &amp; Live Specimen
                   </span>
 
                   {/* Live Typography Preview Specimen */}
@@ -2512,7 +2798,7 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* A-J Ready-Made Font Pairings */}
+                  {/* A-K Ready-Made Font Pairings */}
                   <div className="flex flex-col gap-1.5">
                     {TYPOGRAPHY_PRESETS.map((tp) => {
                       const active = preferences.typographyPresetId === tp.id;
@@ -2557,6 +2843,7 @@ export default function App() {
                             }));
                           }}
                         >
+                          <option value="timesnewroman">Times New Roman</option>
                           <option value="cormorant">Cormorant Garamond</option>
                           <option value="playfair">Playfair Display</option>
                           <option value="bodoni">Bodoni Moda</option>
@@ -2582,6 +2869,7 @@ export default function App() {
                             }))
                           }
                         >
+                          <option value="timesnewroman">Times New Roman</option>
                           <option value="dmsans">DM Sans</option>
                           <option value="manrope">Manrope</option>
                           <option value="jakarta">Plus Jakarta Sans</option>
@@ -2772,8 +3060,14 @@ export default function App() {
 
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                 <div className="flex items-center bg-[#FAF6F0] rounded p-0.5 border border-[#D9C2B6]">
-                  {THEMES_LIST.map((theme, idx) => {
+                  {THEMES_LIST.map((theme) => {
                     const active = preferences.themeId === theme.id;
+                    const themeShortLabel =
+                      theme.id === 'tuscan_terracotta'
+                        ? 'Theme A · Terracotta'
+                        : theme.id === 'tuscan_sunset'
+                        ? 'Theme B · Sunset'
+                        : 'Theme C · Postage';
                     return (
                       <button
                         key={theme.id}
@@ -2785,7 +3079,7 @@ export default function App() {
                             : 'text-[#5D1F28] hover:bg-white'
                         }`}
                       >
-                        {idx === 0 ? 'Theme A · Terracotta' : 'Theme B · Sunset'}
+                        {themeShortLabel}
                       </button>
                     );
                   })}
@@ -2854,13 +3148,12 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setWorkspaceMode('covers');
-                    setActiveSlide(1);
                     setMobilePane('controls');
                   }}
                   className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#FAF6F0] cursor-pointer"
                 >
                   <Layout className="w-3.5 h-3.5 text-[#5D1F28]" />
-                  Covers
+                  Layouts
                 </button>
 
                 <button
@@ -2980,7 +3273,13 @@ export default function App() {
                         alt=""
                         className="w-3.5 h-3.5 object-contain rounded-xs bg-[#FAF6F0]"
                       />
-                      <span>{opt.id === 'wreath_main' ? 'Wreath' : 'Lily'}</span>
+                      <span>
+                        {opt.id === 'grace_bouquet'
+                          ? 'Grace'
+                          : opt.id === 'wreath_main'
+                          ? 'Wreath'
+                          : 'Lily'}
+                      </span>
                     </button>
                   );
                 })}
@@ -3078,8 +3377,7 @@ export default function App() {
                 </div>
                 <div className="mt-3 text-xs font-medium text-[#6D4548]">
                   Slide {activeSlide} of {slideCount} · {SLIDE_TITLES[activeSlide]} · {aspectRatio}
-                  {activeSlide === 1 &&
-                    ` · ${LAYOUT_ARCHETYPE_LABELS[preferences.layoutArchetype]?.name}`}
+                  {` · ${LAYOUT_ARCHETYPE_LABELS[preferences.slideLayouts?.[activeSlide] || preferences.layoutArchetype]?.name}`}
                 </div>
               </div>
             )}
@@ -3253,7 +3551,7 @@ export default function App() {
             },
             {
               id: 'vector',
-              label: 'Vector Art',
+              label: 'Flowers',
               icon: Layers,
               active: workspaceMode === 'assets_type' && mobilePane === 'controls',
               onClick: () => {
@@ -3364,10 +3662,12 @@ export default function App() {
       {/* Logo Personal Downloads & Brand Palette Modal */}
       {showLogoPaletteModal && (
         <LogoPaletteStudio
-          logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_WREATH_LOGO_PATH}
+          logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_GRACE_BOUQUET_LOGO_PATH}
           logoName={
-            resolveActiveLogoId(brandAssets) === 'wreath_main'
-              ? 'Peony Wreath Main'
+            resolveActiveLogoId(brandAssets) === 'grace_bouquet'
+              ? 'Grace & Vine Main'
+              : resolveActiveLogoId(brandAssets) === 'wreath_main'
+              ? 'Peony Wreath'
               : resolveActiveLogoId(brandAssets) === 'lily_classic'
               ? 'Lily Crest Classic'
               : brandAssets.customLogoName || 'Custom Logo'

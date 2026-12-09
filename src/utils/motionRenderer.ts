@@ -549,17 +549,12 @@ function drawValentinePromoOverlay(
     const allTiers: RoseMenuTier[] = carouselData?.slide2?.roseTiers?.length
       ? carouselData.slide2.roseTiers
       : [
-          { id: 'r25', stemCount: '25 Roses', price: '$85', colorRule: 'Custom colour option' },
-          { id: 'r50', stemCount: '50 Roses', price: '$160', colorRule: 'Complimentary ribbon' },
-          { id: 'r100', stemCount: '100 Roses', price: '$295', colorRule: 'Complimentary ribbon' },
-          { id: 'r200', stemCount: '200 Roses', price: '$550', colorRule: 'Complimentary ribbon' },
+          { id: 'r25', stemCount: '25 Roses', price: '$95', colorRule: 'Custom colour option' },
+          { id: 'r50', stemCount: '50 Roses', price: '$185', colorRule: 'Complimentary ribbon' },
+          { id: 'r75', stemCount: '75 Roses', price: '$275', colorRule: 'Complimentary ribbon' },
+          { id: 'r100', stemCount: '100 Roses', price: '$365', colorRule: 'Complimentary ribbon' },
         ];
-    const featured = [
-      allTiers[0],
-      allTiers[1],
-      allTiers[3] || allTiers[2],
-      allTiers[allTiers.length - 1],
-    ].filter(Boolean);
+    const featured = allTiers.slice(0, 4).filter(Boolean);
 
     const gridW = profile === 'wide' ? w * 0.66 : profile === 'square' ? w * 0.86 : w * 0.86;
     const gap = minDim * 0.024;

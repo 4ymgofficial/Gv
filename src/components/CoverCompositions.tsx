@@ -2,7 +2,9 @@ import React from 'react';
 import {
   BrandColors,
   IllustrationPlacement,
+  LayoutArchetypeId,
   PhotoPlacement,
+  RoseMenuTier,
   Slide1Data,
   StylePreferences,
 } from '../types';
@@ -11,6 +13,16 @@ import { getLargeFloralArtwork, resolveVectorId } from '../data/floralArtwork';
 import { vectorFloralToDataUrl } from '../data/vectorFloralArt';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { GvMonogram } from './BrandIdentity';
+import {
+  AirmailPostcardHero,
+  buildScallopedStampPath,
+  CrimsonVelvetMatBackdrop,
+  EmbossedWaxSeal,
+  GinghamAirmailBackdrop,
+  RibbonRosetteHeroFrame,
+  StripedPostageBackdrop,
+  ValentineHeartLocketHero,
+} from './SlideLayoutDecorations';
 
 interface FloralPhotoFrameProps {
   placement?: PhotoPlacement;
@@ -132,6 +144,10 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
       ? placement.customDataUrl
       : libraryPhoto.src;
 
+  React.useEffect(() => {
+    setHasError(false);
+  }, [imgSrc]);
+
   const scale = placement?.scale ?? 1;
   const posX = placement?.posX ?? 50;
   const posY = placement?.posY ?? 50;
@@ -191,7 +207,16 @@ export interface CoverCompositionProps {
   scrimAlpha: number;
   placement?: PhotoPlacement;
   illustration?: IllustrationPlacement;
+  archetypeOverride?: LayoutArchetypeId;
+  roseTiers?: RoseMenuTier[];
 }
+
+const DEFAULT_VALENTINE_TIERS: Array<{ id: string; stemCount: string; price: string }> = [
+  { id: 't25', stemCount: '25 Roses', price: '$95' },
+  { id: 't50', stemCount: '50 Roses', price: '$185' },
+  { id: 't75', stemCount: '75 Roses', price: '$275' },
+  { id: 't100', stemCount: '100 Roses', price: '$365' },
+];
 
 export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   s1,
@@ -204,8 +229,14 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   scrimAlpha,
   placement,
   illustration,
+  archetypeOverride,
+  roseTiers,
 }) => {
-  const archetype = preferences.layoutArchetype || 'editorial_luxury';
+  const archetype = archetypeOverride || preferences.slideLayouts?.[1] || preferences.layoutArchetype || 'editorial_luxury';
+  const coverPriceTiers =
+    roseTiers && roseTiers.length > 0
+      ? roseTiers.slice(0, 4).map((t) => ({ id: t.id, stemCount: t.stemCount, price: t.price || '—' }))
+      : DEFAULT_VALENTINE_TIERS;
   const headingWeight = preferences.headingWeight || 600;
   const bodyWeight = preferences.bodyWeight || 400;
   const headingStyle: React.CSSProperties = {
@@ -226,6 +257,852 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   const fsMicro = `${1.95 * scaleMod}cqw`;
 
   switch (archetype) {
+    // 0. LOVE-LETTER POSTAGE — Striped crimson postage field, ribbon-tied double-heart cameo locket, stepped display type, full scalloped Preorder Menu plaque
+    case 'valentine_postage': {
+      const blushInk = '#FBE6E9';
+      const creamInk = '#FAF2E8';
+      const deepCrimson = colors.deepAccent || '#861922';
+      const gold = colors.metallicAccent || '#C5A267';
+      const rawHeadline = (s1.headline || "Valentine's").trim();
+      const rawSubHeadline = (s1.subHeadline || 'Day Menu').trim();
+      const topScale = rawHeadline.length > 15 ? 0.78 : rawHeadline.length > 11 ? 0.88 : 1;
+      const subScale = rawSubHeadline.length > 14 ? 0.76 : rawSubHeadline.length > 9 ? 0.88 : 1;
+      const bottomPlaqueStampPath = buildScallopedStampPath(800, 260, 6, 22, 7);
+
+      return (
+        <div
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.6cqw] pt-[1.8cqw] pb-[1.8cqw]"
+          style={{ backgroundColor: deepCrimson }}
+        >
+          <StripedPostageBackdrop colors={colors} showCornerFlowers={true} />
+
+          {/* Outer antique gold filigree hairline frame */}
+          <div
+            className="absolute inset-[1.0cqw] border pointer-events-none z-10"
+            style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}
+          />
+
+          {/* Top Editorial Masthead & Stepped Display Title */}
+          <div className="relative z-20 flex flex-col gap-[0.35cqw] shrink-0">
+            <div
+              className="flex items-center justify-between gap-[1.2cqw] pb-[0.45cqw] border-b"
+              style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}
+            >
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.85 * scaleMod}cqw`,
+                  letterSpacing: '0.16em',
+                  textTransform: 'uppercase',
+                  color: creamInk,
+                  fontWeight: 700,
+                }}
+              >
+                {s1.eyebrow || 'GRACE & VINE FLORAL · EDITION ’27'}
+              </span>
+              <span
+                className="shrink-0 px-[1.2cqw] py-[0.22cqw] border"
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.72 * scaleMod}cqw`,
+                  letterSpacing: '0.14em',
+                  textTransform: 'uppercase',
+                  color: creamInk,
+                  borderColor: 'rgba(250, 242, 232, 0.55)',
+                  backgroundColor: 'rgba(58, 9, 14, 0.42)',
+                  fontWeight: 700,
+                }}
+              >
+                FEB 14 · ’27
+              </span>
+            </div>
+
+            <div className="flex items-end justify-between gap-[1.4cqw] pt-[0.2cqw]">
+              <h1
+                className="text-balance min-w-0"
+                style={{
+                  ...headingStyle,
+                  fontSize: `${7.8 * scaleMod * topScale}cqw`,
+                  lineHeight: 0.94,
+                  color: blushInk,
+                  textShadow: '0 3px 16px rgba(32, 4, 8, 0.45)',
+                }}
+              >
+                {rawHeadline}
+              </h1>
+
+              {rawSubHeadline && (
+                <span
+                  className="text-right shrink-0 pb-[0.4cqw] border-b"
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${5.2 * scaleMod * subScale}cqw`,
+                    lineHeight: 0.96,
+                    color: creamInk,
+                    fontStyle: 'italic',
+                    borderColor: 'rgba(230, 201, 147, 0.55)',
+                    textShadow: '0 3px 16px rgba(32, 4, 8, 0.45)',
+                  }}
+                >
+                  {rawSubHeadline}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Center Satin Ribbon Bow & Double Heart Locket Cameo Hero */}
+          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-[-0.4cqw]">
+            <ValentineHeartLocketHero
+              colors={colors}
+              placement={placement}
+              illustration={illustration}
+              yearText="'27"
+              handleText={s1.footer || '@gvfloral'}
+            />
+          </div>
+
+          {/* Bottom Full-Width Scalloped Parchment Preorder Menu Ledger Plaque */}
+          <div className="relative z-20 shrink-0 w-full">
+            <svg
+              viewBox="0 0 800 260"
+              preserveAspectRatio="none"
+              className="absolute inset-0 w-full h-full drop-shadow-xl pointer-events-none"
+              aria-hidden="true"
+            >
+              <path d={bottomPlaqueStampPath} fill="#FAF2E8" />
+              <rect x="18" y="18" width="764" height="224" fill="none" stroke={gold} strokeWidth="1.8" strokeOpacity="0.72" />
+              <rect x="24" y="24" width="752" height="212" fill="none" stroke={deepCrimson} strokeWidth="0.8" strokeOpacity="0.28" strokeDasharray="4 4" />
+            </svg>
+
+            <div className="relative z-10 px-[3.0cqw] py-[1.75cqw] flex flex-col gap-[0.85cqw]">
+              {/* Top Preorder Dates & CTA Header */}
+              <div
+                className="flex items-center justify-between gap-[1.2cqw] flex-wrap border-b pb-[0.55cqw]"
+                style={{ borderColor: 'rgba(134, 25, 34, 0.2)' }}
+              >
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${2.12 * scaleMod}cqw`,
+                    fontWeight: 800,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    color: deepCrimson,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {s1.preOrderStart || 'Preorders: Jan 3–31, 2027'}
+                </span>
+                <span
+                  className="px-[1.5cqw] py-[0.35cqw] rounded-xs shrink-0"
+                  style={{
+                    backgroundColor: deepCrimson,
+                    color: '#FAF2E8',
+                    ...bodyStyle,
+                    fontSize: `${1.78 * scaleMod}cqw`,
+                    fontWeight: 700,
+                    letterSpacing: '0.09em',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {s1.ctaText || 'Preorder Open'}
+                </span>
+              </div>
+
+              {/* 4-Column High-Legibility Tabular Stem Pricing Grid */}
+              <div className="grid grid-cols-4 gap-[0.95cqw]">
+                {coverPriceTiers.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="flex flex-col items-center justify-center text-center py-[0.6cqw] px-[0.5cqw] border rounded-xs"
+                    style={{
+                      backgroundColor: '#FFFDF9',
+                      borderColor: 'rgba(134, 25, 34, 0.28)',
+                      boxShadow: 'inset 0 0 0 1px rgba(197, 162, 103, 0.25)',
+                    }}
+                  >
+                    <span
+                      style={{
+                        ...bodyStyle,
+                        fontSize: `${1.65 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        letterSpacing: '0.05em',
+                        textTransform: 'uppercase',
+                        color: colors.inkPrimary,
+                        fontVariantNumeric: 'tabular-nums',
+                        lineHeight: 1.15,
+                      }}
+                    >
+                      {tier.stemCount}
+                    </span>
+                    <span
+                      style={{
+                        ...headingStyle,
+                        fontSize: `${3.05 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        fontStyle: 'italic',
+                        color: deepCrimson,
+                        fontVariantNumeric: 'tabular-nums',
+                        lineHeight: 1.05,
+                        marginTop: '0.15cqw',
+                      }}
+                    >
+                      {tier.price}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Concierge Footer Copy */}
+              {s1.subheading && (
+                <p
+                  className="text-center"
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.84 * scaleMod}cqw`,
+                    lineHeight: 1.28,
+                    fontWeight: 600,
+                    color: colors.inkPrimary,
+                  }}
+                >
+                  {s1.subheading}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 0B. CRIMSON RIBBON HEIRLOOM — Deep velvet burgundy mat, satin bow arch cameo, gold filigree, 4-tier ledger & wax seal
+    case 'valentine_ribbon_heirloom': {
+      const creamInk = '#FAF2E8';
+      const blushInk = '#F6D8DC';
+      const goldInk = '#E6C993';
+      const deepCrimson = colors.deepAccent || '#73141F';
+      const headlineStr = (s1.headline || "Valentine's Reserve").trim();
+      const headScale = headlineStr.length > 18 ? 0.78 : headlineStr.length > 13 ? 0.88 : 1;
+
+      return (
+        <div
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.8cqw] py-[2.0cqw]"
+          style={{ backgroundColor: deepCrimson }}
+        >
+          <CrimsonVelvetMatBackdrop colors={colors} />
+
+          {/* Header Heirloom Crest & Headline */}
+          <div className="relative z-20 flex flex-col items-center text-center gap-[0.35cqw] shrink-0">
+            <span
+              style={{
+                ...bodyStyle,
+                fontSize: `${1.88 * scaleMod}cqw`,
+                letterSpacing: '0.2em',
+                textTransform: 'uppercase',
+                color: goldInk,
+                fontWeight: 700,
+              }}
+            >
+              {s1.eyebrow}
+            </span>
+            <h1
+              className="text-balance"
+              style={{
+                ...headingStyle,
+                fontSize: `${6.4 * scaleMod * headScale}cqw`,
+                lineHeight: 0.96,
+                color: creamInk,
+                textShadow: '0 2px 12px rgba(20, 2, 5, 0.45)',
+              }}
+            >
+              {headlineStr}
+            </h1>
+            {s1.subHeadline && (
+              <p
+                style={{
+                  fontFamily: scriptFont,
+                  fontSize: `${4.1 * scaleMod}cqw`,
+                  lineHeight: 0.96,
+                  color: blushInk,
+                }}
+              >
+                {s1.subHeadline}
+              </p>
+            )}
+          </div>
+
+          {/* Center Arched Velvet Cameo Tied with Ivory Satin Ribbon */}
+          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-[-0.35cqw]">
+            <RibbonRosetteHeroFrame colors={colors} placement={placement} />
+          </div>
+
+          {/* Bottom Ivory Stationery Preorder Plaque + Embossed Wax Seal */}
+          <div
+            className="relative z-20 px-[2.4cqw] py-[1.35cqw] border rounded-xs flex items-center justify-between gap-[1.6cqw] shrink-0"
+            style={{
+              backgroundColor: 'rgba(252, 246, 238, 0.98)',
+              borderColor: colors.metallicAccent,
+              boxShadow: '0 10px 26px rgba(24, 3, 7, 0.35)',
+            }}
+          >
+            <div className="min-w-0 flex-1 flex flex-col gap-[0.6cqw]">
+              <div
+                className="flex items-center justify-between gap-[1cqw] flex-wrap border-b pb-[0.4cqw]"
+                style={{ borderColor: 'rgba(134, 25, 34, 0.18)' }}
+              >
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${2.05 * scaleMod}cqw`,
+                    fontWeight: 800,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    color: colors.deepAccent,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {s1.preOrderStart}
+                </span>
+                <span
+                  className="px-[1.2cqw] py-[0.28cqw] rounded-xs"
+                  style={{
+                    backgroundColor: colors.deepAccent,
+                    color: '#FAF2E8',
+                    ...bodyStyle,
+                    fontSize: `${1.65 * scaleMod}cqw`,
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {s1.ctaText}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-[0.75cqw]">
+                {coverPriceTiers.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="flex flex-col items-center text-center py-[0.42cqw] px-[0.35cqw] border rounded-xs"
+                    style={{
+                      backgroundColor: '#FFFDF9',
+                      borderColor: 'rgba(197, 162, 103, 0.55)',
+                    }}
+                  >
+                    <span
+                      style={{
+                        ...bodyStyle,
+                        fontSize: `${1.52 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        color: colors.inkPrimary,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {tier.stemCount}
+                    </span>
+                    <span
+                      style={{
+                        ...headingStyle,
+                        fontSize: `${2.72 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        color: colors.deepAccent,
+                        fontVariantNumeric: 'tabular-nums',
+                        lineHeight: 1.05,
+                      }}
+                    >
+                      {tier.price}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.76 * scaleMod}cqw`,
+                  lineHeight: 1.26,
+                  fontWeight: 600,
+                  color: colors.inkPrimary,
+                }}
+              >
+                {s1.subheading}
+              </p>
+            </div>
+            <EmbossedWaxSeal colors={colors} sizeCqw={7.8 * scaleMod} label="02·14" />
+          </div>
+        </div>
+      );
+    }
+
+    // 0C. BLUSH GINGHAM & AIRMAIL STAMPS — Soft woven blush gingham, Par Avion border, perforated postage floral photo & legible ledger
+    case 'valentine_airmail_suite': {
+      const headlineStr = (s1.headline || "Love Letters '27").trim();
+      const headScale = headlineStr.length > 17 ? 0.78 : headlineStr.length > 12 ? 0.88 : 1;
+
+      return (
+        <div
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.8cqw] py-[2.0cqw]"
+          style={{ backgroundColor: '#FBF2EE' }}
+        >
+          <GinghamAirmailBackdrop colors={colors} />
+
+          {/* Header Masthead Plaque */}
+          <div
+            className="relative z-20 px-[2.4cqw] py-[1.1cqw] border rounded-xs flex flex-col items-center text-center gap-[0.3cqw] shrink-0"
+            style={{
+              backgroundColor: 'rgba(255, 251, 245, 0.96)',
+              borderColor: colors.deepAccent,
+              boxShadow: '0 4px 14px rgba(93, 31, 40, 0.1)',
+            }}
+          >
+            <div className="flex items-center justify-between w-full gap-[1cqw] border-b pb-[0.35cqw]" style={{ borderColor: colors.borderHairline }}>
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.75 * scaleMod}cqw`,
+                  letterSpacing: '0.16em',
+                  textTransform: 'uppercase',
+                  color: colors.terracotta,
+                  fontWeight: 700,
+                }}
+              >
+                {s1.eyebrow}
+              </span>
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.75 * scaleMod}cqw`,
+                  letterSpacing: '0.14em',
+                  color: colors.deepAccent,
+                  fontWeight: 700,
+                }}
+              >
+                PAR AVION · 02/14
+              </span>
+            </div>
+            <h1
+              className="text-balance mt-[0.15cqw]"
+              style={{
+                ...headingStyle,
+                fontSize: `${6.1 * scaleMod * headScale}cqw`,
+                lineHeight: 0.96,
+                color: colors.deepAccent,
+              }}
+            >
+              {headlineStr}
+            </h1>
+            {s1.subHeadline && (
+              <p
+                style={{
+                  fontFamily: scriptFont,
+                  fontSize: `${3.65 * scaleMod}cqw`,
+                  lineHeight: 0.95,
+                  color: colors.terracotta,
+                }}
+              >
+                {s1.subHeadline}
+              </p>
+            )}
+          </div>
+
+          {/* Center Perforated Scalloped Postage Stamp Postcard Photo */}
+          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-[-0.35cqw]">
+            <AirmailPostcardHero
+              colors={colors}
+              placement={placement}
+              tagline="25 · 50 · 75 · 100 Fresh Roses"
+            />
+          </div>
+
+          {/* Bottom Love-Letter Stationery Preorder Ledger */}
+          <div
+            className="relative z-20 px-[2.4cqw] py-[1.25cqw] border rounded-xs flex flex-col gap-[0.65cqw] shrink-0"
+            style={{
+              backgroundColor: 'rgba(255, 251, 245, 0.97)',
+              borderColor: colors.metallicAccent,
+              boxShadow: '0 6px 18px rgba(93, 31, 40, 0.14)',
+            }}
+          >
+            <div
+              className="flex items-center justify-between gap-[1cqw] flex-wrap border-b pb-[0.45cqw]"
+              style={{ borderColor: 'rgba(134, 25, 34, 0.18)' }}
+            >
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${2.04 * scaleMod}cqw`,
+                  fontWeight: 800,
+                  letterSpacing: '0.07em',
+                  textTransform: 'uppercase',
+                  color: colors.deepAccent,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {s1.preOrderStart}
+              </span>
+              <span
+                className="px-[1.5cqw] py-[0.3cqw] rounded-xs"
+                style={{
+                  backgroundColor: colors.deepAccent,
+                  color: '#FAF2E8',
+                  ...bodyStyle,
+                  fontSize: `${1.68 * scaleMod}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {s1.ctaText}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-[0.85cqw]">
+              {coverPriceTiers.map((tier) => (
+                <div
+                  key={tier.id}
+                  className="flex flex-col items-center text-center py-[0.48cqw] px-[0.4cqw] border rounded-xs"
+                  style={{
+                    backgroundColor: '#FAF2E8',
+                    borderColor: 'rgba(134, 25, 34, 0.25)',
+                  }}
+                >
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.58 * scaleMod}cqw`,
+                      fontWeight: 700,
+                      color: colors.inkPrimary,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {tier.stemCount}
+                  </span>
+                  <span
+                    style={{
+                      ...headingStyle,
+                      fontSize: `${2.85 * scaleMod}cqw`,
+                      fontWeight: 700,
+                      color: colors.deepAccent,
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1.05,
+                    }}
+                  >
+                    {tier.price}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p
+              className="text-center"
+              style={{
+                ...bodyStyle,
+                fontSize: `${1.8 * scaleMod}cqw`,
+                lineHeight: 1.28,
+                fontWeight: 600,
+                color: colors.inkPrimary,
+              }}
+            >
+              {s1.subheading}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // 0D. ALL ROSE BOUQUETS '27 — Crimson striped backdrop framed by 4 real wrapped bouquets + bold centered menu
+    case 'valentine_bouquet_showcase': {
+      const deepCrimson = colors.deepAccent || '#861922';
+      const creamInk = '#FAF2E8';
+      const blushInk = '#FBE6E9';
+      const gold = colors.metallicAccent || '#C5A267';
+      const headlineStr = (s1.headline || 'ALL ROSE').trim();
+      const headScale = headlineStr.length > 14 ? 0.78 : headlineStr.length > 10 ? 0.88 : 1;
+
+      const topRightFeaturedPhoto =
+        placement?.photoId === 'custom' && placement.customDataUrl
+          ? placement.customDataUrl
+          : getFloralPhoto(placement?.photoId || 'roses_crimson_velvet', colors).src;
+      const topLeftPhoto = getFloralPhoto('roses_blush_pink', colors).src;
+      const bottomLeftPhoto = getFloralPhoto('light_pink_white_roses', colors).src;
+      const bottomRightPhoto = getFloralPhoto('grand_hundred_bouquet', colors).src;
+
+      return (
+        <div
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.2cqw] pt-[2.0cqw] pb-[1.8cqw]"
+          style={{ backgroundColor: deepCrimson }}
+        >
+          <StripedPostageBackdrop colors={colors} showCornerFlowers={true} />
+
+          {/* Outer gold archival frame */}
+          <div
+            className="absolute inset-[1.0cqw] border pointer-events-none z-10"
+            style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}
+          />
+
+          {/* Top Editorial Masthead: ALL ROSE + cursive Bouquets */}
+          <div className="relative z-30 flex flex-col shrink-0">
+            <div className="flex items-baseline justify-between gap-[1.2cqw]">
+              <h1
+                className="text-balance tracking-[0.03em]"
+                style={{
+                  ...headingStyle,
+                  fontSize: `${7.4 * scaleMod * headScale}cqw`,
+                  lineHeight: 0.92,
+                  color: creamInk,
+                  textShadow: '0 3px 16px rgba(28, 3, 6, 0.5)',
+                }}
+              >
+                {headlineStr}
+              </h1>
+              <span
+                className="shrink-0"
+                style={{
+                  fontFamily: scriptFont,
+                  fontSize: `${4.6 * scaleMod}cqw`,
+                  lineHeight: 0.85,
+                  color: blushInk,
+                  textShadow: '0 2px 10px rgba(28, 3, 6, 0.45)',
+                  transform: 'rotate(-4deg)',
+                }}
+              >
+                {s1.subHeadline || 'Bouquets'}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-[1cqw] mt-[0.35cqw] pb-[0.55cqw] border-b" style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}>
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.68 * scaleMod}cqw`,
+                  letterSpacing: '0.16em',
+                  textTransform: 'uppercase',
+                  color: blushInk,
+                  fontWeight: 700,
+                }}
+              >
+                {s1.eyebrow || 'PINK · RED · LIGHT PINK · YELLOW · WHITE · BLUE'}
+              </span>
+              <span
+                className="shrink-0 px-[1.0cqw] py-[0.18cqw] border"
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.55 * scaleMod}cqw`,
+                  letterSpacing: '0.14em',
+                  color: creamInk,
+                  borderColor: 'rgba(250, 242, 232, 0.5)',
+                  backgroundColor: 'rgba(54, 8, 12, 0.52)',
+                  fontWeight: 700,
+                }}
+              >
+                02 · 14 · ’27
+              </span>
+            </div>
+          </div>
+
+          {/* Middle 4-Corner Real Bouquet Showcase Framing Centered Pricing Stack */}
+          <div className="relative z-20 flex-1 min-h-0 w-full flex items-center justify-center my-[0.4cqw]">
+            {/* Top-Left Real Wrapped Bouquet */}
+            <div
+              className="absolute top-[0.5cqw] -left-[1.2cqw] w-[25.5cqw] h-[24cqw] p-[0.65cqw] shadow-2xl border-2 -rotate-6 z-10 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: gold,
+                borderRadius: '1.2cqw',
+              }}
+            >
+              <img
+                src={topLeftPhoto}
+                alt="Blush Pink Garden Rose Bouquet"
+                className="w-full h-full object-cover rounded-xs block"
+              />
+            </div>
+
+            {/* Top-Right Featured Bouquet (Follows Selected Floral Photo!) */}
+            <div
+              className="absolute top-[0.5cqw] -right-[1.2cqw] w-[25.5cqw] h-[24cqw] p-[0.65cqw] shadow-2xl border-2 rotate-6 z-10 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: gold,
+                borderRadius: '1.2cqw',
+              }}
+            >
+              <img
+                src={topRightFeaturedPhoto}
+                alt="Featured Luxury Crimson Rose Bouquet"
+                className="w-full h-full object-cover rounded-xs block"
+                style={{
+                  objectPosition: `${placement?.posX ?? 50}% ${placement?.posY ?? 50}%`,
+                }}
+              />
+            </div>
+
+            {/* Bottom-Left Real Wrapped Bouquet */}
+            <div
+              className="absolute bottom-[0.5cqw] -left-[1.2cqw] w-[25.5cqw] h-[24cqw] p-[0.65cqw] shadow-2xl border-2 rotate-5 z-10 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: '#FBE6E9',
+                borderRadius: '1.2cqw',
+              }}
+            >
+              <img
+                src={bottomLeftPhoto}
+                alt="Light Pink and White Rose Bouquet"
+                className="w-full h-full object-cover rounded-xs block"
+              />
+            </div>
+
+            {/* Bottom-Right Real Wrapped Bouquet */}
+            <div
+              className="absolute bottom-[0.5cqw] -right-[1.2cqw] w-[25.5cqw] h-[24cqw] p-[0.65cqw] shadow-2xl border-2 -rotate-5 z-10 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: '#FBE6E9',
+                borderRadius: '1.2cqw',
+              }}
+            >
+              <img
+                src={bottomRightPhoto}
+                alt="Grand 100-Rose Couture Bouquet"
+                className="w-full h-full object-cover rounded-xs block"
+              />
+            </div>
+
+            {/* Centered High-Contrast Menu Medallion */}
+            <div
+              className="relative z-30 w-[56cqw] px-[2.4cqw] py-[1.8cqw] border-2 shadow-2xl flex flex-col items-center text-center gap-[0.95cqw]"
+              style={{
+                backgroundColor: 'rgba(64, 10, 16, 0.92)',
+                borderColor: gold,
+                boxShadow: '0 14px 36px rgba(18, 2, 5, 0.55)',
+                borderRadius: '0.6cqw',
+              }}
+            >
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${1.58 * scaleMod}cqw`,
+                  letterSpacing: '0.2em',
+                  textTransform: 'uppercase',
+                  color: blushInk,
+                  fontWeight: 700,
+                }}
+              >
+                PREORDER MENU ’27
+              </span>
+
+              <div className="w-full flex flex-col gap-[0.65cqw]">
+                {coverPriceTiers.map((tier, idx) => (
+                  <div
+                    key={tier.id}
+                    className="flex items-center justify-between gap-[1.2cqw] pb-[0.55cqw]"
+                    style={{
+                      borderBottom:
+                        idx < coverPriceTiers.length - 1
+                          ? '1px dashed rgba(250, 242, 232, 0.32)'
+                          : undefined,
+                    }}
+                  >
+                    <span
+                      style={{
+                        ...headingStyle,
+                        fontSize: `${2.75 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        color: creamInk,
+                        letterSpacing: '0.03em',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {tier.stemCount.toUpperCase()}
+                    </span>
+                    <span
+                      className="px-[1.15cqw] py-[0.18cqw] rounded-xs"
+                      style={{
+                        backgroundColor: creamInk,
+                        color: deepCrimson,
+                        ...headingStyle,
+                        fontSize: `${2.65 * scaleMod}cqw`,
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {tier.price}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <span
+                className="px-[1.2cqw] py-[0.3cqw] border rounded-xs"
+                style={{
+                  borderColor: 'rgba(250, 242, 232, 0.45)',
+                  backgroundColor: 'rgba(250, 242, 232, 0.12)',
+                  ...bodyStyle,
+                  fontSize: `${1.45 * scaleMod}cqw`,
+                  fontWeight: 600,
+                  color: creamInk,
+                }}
+              >
+                Ribbon Add-On $10 · Free on 50+ Roses
+              </span>
+            </div>
+          </div>
+
+          {/* Bottom Preorder Window & CTA Plaque */}
+          <div
+            className="relative z-30 px-[2.4cqw] py-[1.05cqw] border rounded-xs flex flex-col gap-[0.45cqw] shrink-0"
+            style={{
+              backgroundColor: 'rgba(250, 242, 232, 0.97)',
+              borderColor: gold,
+              boxShadow: '0 8px 24px rgba(24, 3, 7, 0.35)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-[1cqw] flex-wrap">
+              <span
+                style={{
+                  ...bodyStyle,
+                  fontSize: `${2.0 * scaleMod}cqw`,
+                  fontWeight: 800,
+                  letterSpacing: '0.07em',
+                  textTransform: 'uppercase',
+                  color: deepCrimson,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {s1.preOrderStart}
+              </span>
+              <span
+                className="px-[1.4cqw] py-[0.26cqw] rounded-xs"
+                style={{
+                  backgroundColor: deepCrimson,
+                  color: creamInk,
+                  ...bodyStyle,
+                  fontSize: `${1.62 * scaleMod}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {s1.ctaText}
+              </span>
+            </div>
+            <p
+              className="text-center"
+              style={{
+                ...bodyStyle,
+                fontSize: `${1.72 * scaleMod}cqw`,
+                lineHeight: 1.24,
+                fontWeight: 600,
+                color: colors.inkPrimary,
+              }}
+            >
+              {s1.subheading}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
     // 1. EDITORIAL LUXURY — Oversized display typography anchored above dramatic floral photography
     case 'editorial_luxury':
       return (

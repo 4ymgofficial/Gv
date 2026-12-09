@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { fileURLToPath } from 'url';
@@ -112,7 +113,9 @@ async function startServer() {
   const port = process.env.PORT || 3000;
 
   if (isProduction) {
-    const distPath = path.resolve(__dirname, 'dist');
+    const distPath = __dirname.endsWith(`${path.sep}dist`)
+      ? __dirname
+      : path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

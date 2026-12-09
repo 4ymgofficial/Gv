@@ -1,6 +1,11 @@
-export type TemplateThemeId = 'tuscan_terracotta' | 'tuscan_sunset';
+export type TemplateThemeId = 'tuscan_terracotta' | 'tuscan_sunset' | 'valentine_atelier';
 
 export type LayoutArchetypeId =
+  // Flagship Valentine's 2027 reference-inspired stationery & heirloom compositions
+  | 'valentine_postage'
+  | 'valentine_ribbon_heirloom'
+  | 'valentine_airmail_suite'
+  | 'valentine_bouquet_showcase'
   // Original 5 curated layouts
   | 'editorial_cover'
   | 'split_gallery'
@@ -43,6 +48,7 @@ export type NumberingStyleId =
 
 // Studio Font Families (Expanded Editorial & Modern Collection)
 export type StudioFontId =
+  | 'timesnewroman'
   | 'cormorant'
   | 'playfair'
   | 'bodoni'
@@ -57,6 +63,7 @@ export type StudioFontId =
   | 'outfit';
 
 export type SerifFontType =
+  | 'timesnewroman'
   | 'cormorant'
   | 'playfair'
   | 'bodoni'
@@ -68,6 +75,7 @@ export type SerifFontType =
   | 'manrope';
 
 export type SansFontType =
+  | 'timesnewroman'
   | 'dmsans'
   | 'manrope'
   | 'jakarta'
@@ -78,6 +86,7 @@ export type SansFontType =
 export type ScriptFontType = 'greatvibes' | 'allura' | 'pinyon' | 'alexbrush' | 'sacramento';
 
 export type TypographyPresetId =
+  | 'times_new_roman_classic'
   | 'luxury_editorial'
   | 'fashion_campaign'
   | 'modern_romance'
@@ -155,7 +164,11 @@ export type FloralPhotoId =
   | 'red_obsession_roses'
   | 'grand_hundred_bouquet'
   | 'light_pink_white_roses'
-  | 'scattered_crimson_petals';
+  | 'scattered_crimson_petals'
+  | 'bouquet_blush_peony'
+  | 'bouquet_crimson_atelier'
+  | 'bouquet_crimson_rose'
+  | 'bouquet_white_lily';
 
 export interface FloralPhotoAsset {
   id: FloralPhotoId;
@@ -434,6 +447,7 @@ export interface CampaignPreset {
 export interface StylePreferences {
   themeId: TemplateThemeId;
   layoutArchetype: LayoutArchetypeId;
+  slideLayouts?: Partial<Record<number, LayoutArchetypeId>>;
   typographyPresetId: TypographyPresetId;
   serifFont: SerifFontType;
   sansFont: SansFontType;
@@ -453,14 +467,14 @@ export interface StylePreferences {
   slidePhotos: Record<number, PhotoPlacement>;
   slideIllustrations: Record<number, IllustrationPlacement>;
   slideLayers?: Record<number, CanvasMediaLayer[]>;
-  slideLogos?: Record<number, string>; // 'wreath_main' | 'lily_classic' | 'custom' or direct URL per slide
+  slideLogos?: Record<number, string>; // 'grace_bouquet' | 'wreath_main' | 'lily_classic' | 'custom' or direct URL per slide
   textureLayer?: TextureLayerConfig;
   slideTextures?: Record<number, TextureLayerConfig>;
   activeTextureId?: string;
   textureOpacity?: number;
 }
 
-export type BrandLogoId = 'wreath_main' | 'lily_classic' | 'custom';
+export type BrandLogoId = 'grace_bouquet' | 'wreath_main' | 'lily_classic' | 'custom';
 
 export interface BrandLogoOption {
   id: BrandLogoId;

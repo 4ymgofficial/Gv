@@ -184,7 +184,7 @@ export const CampaignCollectionsModal: React.FC<CampaignCollectionsModalProps> =
               borderColor: activeTab === 'collections' ? colors.deepAccent : colors.borderHairline,
             }}
           >
-            8 Curated Vector Collections (7 Non-Repeating Slides)
+            8 Curated Floral Collections (7 Non-Repeating Slides)
           </button>
         </div>
 
@@ -263,7 +263,7 @@ export const CampaignCollectionsModal: React.FC<CampaignCollectionsModalProps> =
                             {col.name}
                           </h4>
                           <span className="text-[10px] font-medium opacity-75 block">
-                            7 Distinct Slides · {col.themeId === 'tuscan_terracotta' ? 'Tuscan Terracotta' : 'Tuscan Sunset'}
+                            7 Distinct Slides · {BRAND_THEMES.find((t) => t.id === col.themeId)?.name || 'Tuscan Terracotta'}
                           </span>
                         </div>
                       </div>

@@ -178,7 +178,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             Mixed-Media Canvas · Slide {activeSlide}
           </span>
           <span className="text-[10px] text-[#6D4548] block">
-            Combine vector floral scenes &amp; crisp SVG botanicals · drag directly on stage
+            Combine real bouquet photography &amp; crisp SVG botanicals · drag directly on stage
           </span>
         </div>
         {layers.length > 0 && (
@@ -222,7 +222,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
           }`}
         >
           <ImageIcon className="w-3.5 h-3.5" />
-          Vector Scenes (12)
+          Real Flowers ({FLORAL_PHOTO_LIST.length})
         </button>
         <button
           type="button"
@@ -329,7 +329,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
         <div className="p-2.5 rounded border border-[#B8965A] bg-[#FAF6F0] flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="font-semibold text-[#5D1F28]">
-              {replacingLayerId ? 'Replace Vector Scene Layer' : 'Add Editorial Vector Floral Scene'}
+              {replacingLayerId ? 'Replace Flower Layer' : 'Add Real Bouquet / Flower Layer'}
             </span>
             <button
               type="button"

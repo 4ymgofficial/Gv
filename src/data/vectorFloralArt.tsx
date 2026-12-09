@@ -325,6 +325,10 @@ export const PHOTO_SLOT_TO_VECTOR_ID: Record<FloralPhotoId, string> = {
   tulips_lilies: 'vec_french_tulip_arch',
   roses_blue_white: 'vec_midnight_cobalt_rose',
   scattered_crimson_petals: 'vec_crimson_petal_drift',
+  bouquet_blush_peony: 'vec_blush_peony_crest',
+  bouquet_crimson_atelier: 'vec_grand_hundred_bouquet',
+  bouquet_crimson_rose: 'vec_crimson_atelier_rose',
+  bouquet_white_lily: 'vec_oriental_lily_folio',
 };
 
 export function getVectorFloralMeta(id?: string): VectorFloralComposition | undefined {

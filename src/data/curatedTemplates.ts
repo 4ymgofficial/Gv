@@ -17,7 +17,8 @@ export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
   {
     id: 'valentines_preorder',
     name: "Valentine's 2027",
-    description: '5 flagship 7-slide preorder looks (Jan 3–31, 2027) with rose pricing, payment logos & notice.',
+    description:
+      '9 flagship 7-slide preorder looks (Jan 3–31, 2027) including 4 Love-Letter, Wrapped Bouquet & Stationery editions with corrected pricing ($95–$365).',
   },
   {
     id: 'birthday_special',
@@ -65,6 +66,34 @@ export const LAYOUT_ARCHETYPE_LABELS: Record<
   LayoutArchetypeId,
   { name: string; direction: string; summary: string; isNew?: boolean }
 > = {
+  valentine_postage: {
+    name: "00 · Love-Letter Postage '27",
+    direction: "Valentine's Atelier Stationery",
+    summary:
+      'Striped crimson backdrop, ribbon-tied heart locket cover, and scalloped postage-stamp parchment across all slides.',
+    isNew: true,
+  },
+  valentine_ribbon_heirloom: {
+    name: "00B · Crimson Ribbon & Wax Seal '27",
+    direction: "Heirloom Velvet & Wax Seal",
+    summary:
+      'Deep crimson velvet mat, ivory satin bow arched cameo cover, gold filigree card frame, and embossed 02·14 wax seal.',
+    isNew: true,
+  },
+  valentine_airmail_suite: {
+    name: "00C · Blush Gingham & Airmail '27",
+    direction: "French Gingham & Par Avion",
+    summary:
+      'Painterly blush gingham backdrop, Par Avion diagonal trim, perforated cream stationery, and tilted stamp photo.',
+    isNew: true,
+  },
+  valentine_bouquet_showcase: {
+    name: "00D · All Rose Bouquets '27",
+    direction: "4-Corner Wrapped Bouquet Showcase",
+    summary:
+      'Striped crimson backdrop framed by 4 real luxury wrapped rose bouquets, bold Times New Roman menu & 25/50/75/100 pricing.',
+    isNew: true,
+  },
   editorial_luxury: {
     name: '01 · Editorial Luxury',
     direction: 'High-Contrast Display',
@@ -1316,7 +1345,7 @@ const CURATED_BLUEPRINTS: CuratedTemplateBlueprint[] = [
     ],
     slide3Headline: 'Holiday Rose Tiers',
     slide3LeftTitle: 'Rose Quantities',
-    slide3LeftItems: ['25, 50, 75 & 100 Roses', '125, 150, 175 & 200 Roses'],
+    slide3LeftItems: ['25 & 50 Roses ($95 / $185)', '75 & 100 Roses ($275 / $365)'],
     slide3RightTitle: 'Personalization',
     slide3RightItems: ['Personalized ribbon — $10', 'Free ribbon on 50+ roses', "Baby's breath letters — $15 each"],
     slide4Headline: 'Holiday Policies',
@@ -2135,7 +2164,7 @@ const CURATED_BLUEPRINTS: CuratedTemplateBlueprint[] = [
     defaultPhotoId: 'roses_crimson_velvet',
     slide1: {
       eyebrow: 'RED ROSE LONGEVITY',
-      headline: 'Caring for 25–200 Roses',
+      headline: 'Caring for 25–100 Roses',
       subheading: 'How to unpack and hydrate luxury red rose bouquets safely.',
       dateWindow: 'Large Bouquet Care',
       ctaText: 'View Unpacking Steps',
