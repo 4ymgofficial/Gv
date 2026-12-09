@@ -1,16 +1,40 @@
 import {
   BrandAssetsState,
   BrandColors,
+  BrandLogoId,
+  BrandLogoOption,
   StudioFontId,
   StylePreferences,
   TemplateTheme,
   TypographyPreset,
 } from '../types';
 
-export const OFFICIAL_MASTER_LOGO_PATH =
+export const MAIN_WREATH_LOGO_PATH =
+  '/assets/aistudio/SmartSelect_20261209-075651_Instagram_Lite_2e471eed.jpg';
+
+export const SECONDARY_LILY_LOGO_PATH =
   '/assets/aistudio/file_000000009ce48246b8121d182dbf2461_0eed71de.png';
 
-export const BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v2';
+export const OFFICIAL_MASTER_LOGO_PATH = MAIN_WREATH_LOGO_PATH;
+
+export const BRAND_LOGO_OPTIONS: BrandLogoOption[] = [
+  {
+    id: 'wreath_main',
+    name: 'Peony Wreath · Main',
+    subtitle: 'Official circular floral wreath emblem',
+    url: MAIN_WREATH_LOGO_PATH,
+    isMainDefault: true,
+  },
+  {
+    id: 'lily_classic',
+    name: 'Lily Crest · Classic',
+    subtitle: 'Grace & Vine sculpted lily monogram',
+    url: SECONDARY_LILY_LOGO_PATH,
+  },
+];
+
+export const BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v3';
+const LEGACY_BRAND_STORAGE_KEY = 'gv_floral_brand_assets_v2';
 
 export const BRAND_INFO = {
   name: 'Grace & Vine Floral',
@@ -21,29 +45,86 @@ export const BRAND_INFO = {
 };
 
 export const LOGO_GUIDELINES = {
-  minClearSpaceCqw: 2.2,
-  defaultHeightCqw: 12.5,
-  minHeightCqw: 9.0,
-  maxHeightCqw: 17.5,
+  minClearSpaceCqw: 2.0,
+  defaultHeightCqw: 15.0,
+  minHeightCqw: 9.5,
+  maxHeightCqw: 22.0,
   position: 'TOP_CENTER_LOCKED' as const,
 };
 
 export const DEFAULT_BRAND_ASSETS: BrandAssetsState = {
-  masterLogoUrl: OFFICIAL_MASTER_LOGO_PATH,
-  logoFileName: 'grace-and-vine-master-logo.png',
+  masterLogoUrl: MAIN_WREATH_LOGO_PATH,
+  logoFileName: 'grace-and-vine-wreath-main.png',
   isDefaultLogo: true,
+  activeLogoId: 'wreath_main',
+  customLogoUrl: null,
+  customLogoName: undefined,
 };
+
+export function resolveLogoOptionUrl(
+  logoKey: string | undefined,
+  brandAssets: BrandAssetsState
+): string | null {
+  if (!logoKey) return brandAssets.masterLogoUrl;
+  if (logoKey === 'wreath_main') return MAIN_WREATH_LOGO_PATH;
+  if (logoKey === 'lily_classic') return SECONDARY_LILY_LOGO_PATH;
+  if (logoKey === 'custom') return brandAssets.customLogoUrl || brandAssets.masterLogoUrl;
+  return logoKey;
+}
+
+export function resolveSlideLogoUrl(
+  slideId: number,
+  brandAssets: BrandAssetsState,
+  slideLogos?: Record<number, string>
+): string | null {
+  const overrideKey = slideLogos?.[slideId];
+  if (overrideKey) {
+    return resolveLogoOptionUrl(overrideKey, brandAssets);
+  }
+  return brandAssets.masterLogoUrl;
+}
+
+export function resolveActiveLogoId(brandAssets: BrandAssetsState): BrandLogoId {
+  if (brandAssets.activeLogoId) return brandAssets.activeLogoId;
+  if (brandAssets.masterLogoUrl === SECONDARY_LILY_LOGO_PATH) return 'lily_classic';
+  if (brandAssets.masterLogoUrl === MAIN_WREATH_LOGO_PATH || brandAssets.isDefaultLogo) {
+    return 'wreath_main';
+  }
+  return 'custom';
+}
 
 export function loadBrandAssets(): BrandAssetsState {
   try {
     const raw = localStorage.getItem(BRAND_STORAGE_KEY);
-    if (!raw) return DEFAULT_BRAND_ASSETS;
-    const parsed = JSON.parse(raw) as BrandAssetsState;
-    return {
-      masterLogoUrl: parsed.masterLogoUrl === undefined ? OFFICIAL_MASTER_LOGO_PATH : parsed.masterLogoUrl,
-      logoFileName: parsed.logoFileName || 'grace-and-vine-master-logo.png',
-      isDefaultLogo: Boolean(parsed.isDefaultLogo),
-    };
+    if (raw) {
+      const parsed = JSON.parse(raw) as BrandAssetsState;
+      return {
+        masterLogoUrl:
+          parsed.masterLogoUrl === undefined ? MAIN_WREATH_LOGO_PATH : parsed.masterLogoUrl,
+        logoFileName: parsed.logoFileName || 'grace-and-vine-wreath-main.png',
+        isDefaultLogo: Boolean(parsed.isDefaultLogo),
+        activeLogoId: parsed.activeLogoId,
+        customLogoUrl: parsed.customLogoUrl ?? null,
+        customLogoName: parsed.customLogoName,
+      };
+    }
+    // Migrate v2 cleanly: preserve truly custom uploads, upgrade legacy default Lily -> new Main Peony Wreath
+    const legacyRaw = localStorage.getItem(LEGACY_BRAND_STORAGE_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as BrandAssetsState;
+      if (
+        legacy.masterLogoUrl &&
+        !legacy.isDefaultLogo &&
+        legacy.masterLogoUrl !== SECONDARY_LILY_LOGO_PATH
+      ) {
+        return {
+          ...DEFAULT_BRAND_ASSETS,
+          customLogoUrl: legacy.masterLogoUrl,
+          customLogoName: legacy.logoFileName,
+        };
+      }
+    }
+    return DEFAULT_BRAND_ASSETS;
   } catch {
     return DEFAULT_BRAND_ASSETS;
   }

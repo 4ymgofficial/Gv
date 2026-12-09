@@ -14,6 +14,7 @@ import { resolveFontCss } from '../brand/brandSystem';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { getFloralPhoto } from '../data/floralPhotos';
 import { BrandFooter, BrandHeader } from './BrandIdentity';
+import { resolveSlideLogoUrl } from '../brand/brandSystem';
 import { CoverCompositionRenderer, FloralMediaFrame, LargeArtworkImg } from './CoverCompositions';
 import { getLargeFloralArtwork } from '../data/floralArtwork';
 import { TEXTURE_PRESETS } from '../data/textures';
@@ -99,7 +100,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     fontStyle: preferences.headingItalic ? 'italic' : 'normal',
     textTransform: preferences.headingUppercase ? 'uppercase' : 'none',
     letterSpacing: `${preferences.letterSpacingEm ?? 0.01}em`,
-    lineHeight: preferences.lineHeight ?? 1.0,
+    lineHeight: Math.max(1.04, preferences.lineHeight ?? 1.04),
   };
 
   const isStory = aspectRatio === '9:16';
@@ -270,16 +271,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
       return (
         <div className="flex-1 w-full flex flex-col justify-between px-[5cqw] py-[2.5cqw] gap-[2cqw] overflow-hidden">
-          <div className="grid grid-cols-12 gap-[2.5cqw] items-center">
-            <div className="col-span-8 flex flex-col gap-[0.6cqw]">
+          <div className="grid grid-cols-12 gap-[2.5cqw] items-center shrink-0">
+            <div className="col-span-8 flex flex-col gap-[0.9cqw]">
               <span
                 style={{
                   fontFamily: sans,
                   fontSize: fsCaption,
-                  letterSpacing: '0.16em',
+                  letterSpacing: '0.14em',
                   textTransform: 'uppercase',
                   color: colors.inkMuted,
                   fontWeight: 600,
+                  lineHeight: 1.25,
                 }}
               >
                 {s2.subtitle || 'Custom Rose Collection'}
@@ -1691,7 +1693,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
       {/* Top Reusable Master Logo Brand Header — Present on EVERY slide, clear space preserved */}
       <div className="w-full relative z-35">
         <BrandHeader
-          brandAssets={brandAssets}
+          brandAssets={{
+            ...brandAssets,
+            masterLogoUrl: resolveSlideLogoUrl(slideId, brandAssets, preferences.slideLogos),
+          }}
           colors={colors}
           logoHeightCqw={preferences.logoHeightCqw}
           variant="light-band"

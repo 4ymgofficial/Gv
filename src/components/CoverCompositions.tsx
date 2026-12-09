@@ -210,7 +210,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
     fontStyle: preferences.headingItalic ? 'italic' : 'normal',
     textTransform: preferences.headingUppercase ? 'uppercase' : 'none',
     letterSpacing: `${preferences.letterSpacingEm ?? 0.01}em`,
-    lineHeight: preferences.lineHeight ?? 0.98,
+    lineHeight: Math.max(1.04, preferences.lineHeight ?? 1.04),
   };
   const bodyStyle: React.CSSProperties = {
     fontFamily: bodyFont,
@@ -226,15 +226,16 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
     case 'editorial_luxury':
       return (
         <div className="flex-1 w-full flex flex-col justify-between px-[5cqw] pt-[2.2cqw] pb-[2.8cqw] gap-[2cqw] overflow-hidden">
-          <div className="flex flex-col items-center text-center gap-[0.8cqw]">
+          <div className="flex flex-col items-center text-center gap-[1.0cqw] shrink-0">
             <span
               style={{
                 ...bodyStyle,
                 fontSize: fsMicro,
-                letterSpacing: '0.24em',
+                letterSpacing: '0.2em',
                 color: colors.inkMuted,
                 textTransform: 'uppercase',
                 fontWeight: 600,
+                lineHeight: 1.25,
               }}
             >
               {s1.eyebrow}
@@ -243,7 +244,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               className="text-balance"
               style={{
                 ...headingStyle,
-                fontSize: `${9.2 * scaleMod}cqw`,
+                fontSize: `${8.8 * scaleMod}cqw`,
                 color: colors.deepAccent,
               }}
             >
@@ -253,7 +254,8 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               <p
                 style={{
                   ...headingStyle,
-                  fontSize: `${4.3 * scaleMod}cqw`,
+                  fontSize: `${4.1 * scaleMod}cqw`,
+                  lineHeight: 1.12,
                   color: colors.terracotta === '#F1C3AF' ? colors.mutedAccent : colors.terracotta,
                 }}
               >

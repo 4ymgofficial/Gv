@@ -1,4 +1,5 @@
 import { toCanvas } from 'html-to-image';
+import JSZip from 'jszip';
 import { ExportImageFormat } from '../types';
 
 export interface CaptureSlideOptions {
@@ -8,6 +9,13 @@ export interface CaptureSlideOptions {
   format: Exclude<ExportImageFormat, 'pdf'>;
   backgroundColor: string;
   supersample?: number;
+}
+
+export interface CapturedSlideResult {
+  dataUrl: string;
+  blob: Blob;
+  outputWidth: number;
+  outputHeight: number;
 }
 
 const SYSTEM_FONT_SKIP = new Set([
@@ -57,26 +65,30 @@ function collectUsedFontFamilies(root: HTMLElement): Set<string> {
 }
 
 async function getGoogleFontsCssText(): Promise<string> {
-  if (cachedGoogleCssText !== null) return cachedGoogleCssText;
+  if (cachedGoogleCssText) return cachedGoogleCssText;
   if (typeof document === 'undefined') return '';
 
-  const linkEl = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com"]');
+  // Must specifically match rel="stylesheet" (and NOT <link rel="preconnect" href="https://fonts.googleapis.com">)
+  const linkEl = document.querySelector<HTMLLinkElement>(
+    'link[rel="stylesheet"][href*="fonts.googleapis.com"]'
+  );
   if (!linkEl?.href) {
-    cachedGoogleCssText = '';
     return '';
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(linkEl.href, { signal: controller.signal });
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(linkEl.href, { signal: controller.signal, mode: 'cors' });
     clearTimeout(timer);
     if (!res.ok) {
-      cachedGoogleCssText = '';
       return '';
     }
-    cachedGoogleCssText = await res.text();
-    return cachedGoogleCssText;
+    const text = await res.text();
+    if (text && text.includes('@font-face')) {
+      cachedGoogleCssText = text;
+    }
+    return text;
   } catch {
     return '';
   }
@@ -88,8 +100,8 @@ async function fetchFontAsDataUrl(fontUrl: string): Promise<string | null> {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch(fontUrl, { signal: controller.signal });
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(fontUrl, { signal: controller.signal, mode: 'cors' });
     clearTimeout(timer);
     if (!res.ok) return null;
     const blob = await res.blob();
@@ -110,9 +122,9 @@ async function fetchFontAsDataUrl(fontUrl: string): Promise<string | null> {
 }
 
 /**
- * Builds compact @font-face CSS containing only the Latin-subset web fonts
- * actively rendered on the target slide, preventing html-to-image SecurityErrors
- * and eliminating 30s stalls across 100+ unused language subset rules.
+ * Builds compact @font-face CSS containing the Latin-subset web fonts actively rendered
+ * on the target slide, embedding them as Base64 data URLs inside the SVG foreignObject
+ * so exported JPEGs, PNGs, WebPs, ZIPs, and PDFs match the live preview pixel-for-pixel.
  */
 async function buildUsedWebFontsEmbedCss(node: HTMLElement): Promise<string> {
   const usedFonts = collectUsedFontFamilies(node);
@@ -132,14 +144,14 @@ async function buildUsedWebFontsEmbedCss(node: HTMLElement): Promise<string> {
 
     const rangeMatch = block.match(/unicode-range:\s*([^;]+);/i);
     if (!rangeMatch) return true;
-    // Keep Latin primary glyphs only (skip cyrillic, vietnamese, greek, latin-ext)
-    return /U\+0000-00FF/i.test(rangeMatch[1]) || /U\+0{1,4}-/i.test(rangeMatch[1]);
+    // Match primary Latin glyphs block (U+0000-00FF)
+    return /U\+0000-00FF/i.test(rangeMatch[1]) || /U\+0{1,4}-00FF/i.test(rangeMatch[1]);
   });
 
   if (matchedBlocks.length === 0) return '';
 
   const embeddedBlocks = await Promise.all(
-    matchedBlocks.slice(0, 18).map(async (block) => {
+    matchedBlocks.slice(0, 48).map(async (block) => {
       const urlMatch = block.match(/url\((['"]?)([^'")]+)\1\)/i);
       if (!urlMatch) return block;
       const dataUrl = await fetchFontAsDataUrl(urlMatch[2]);
@@ -173,19 +185,18 @@ export async function waitForNodeAssetsReady(node: HTMLElement): Promise<void> {
             };
             img.addEventListener('load', done);
             img.addEventListener('error', done);
-            setTimeout(done, 2500);
+            setTimeout(done, 3000);
           });
         }
         if (typeof img.decode === 'function') {
           await img.decode().catch(() => {});
         }
       } catch {
-        // Ignore single broken external image decode
+        // Ignore single broken image decode
       }
     })
   );
 
-  // Two animation frames ensure container query (cqw) typography and SVGs flush cleanly
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   );
@@ -193,7 +204,7 @@ export async function waitForNodeAssetsReady(node: HTMLElement): Promise<void> {
 
 /**
  * Capture crisp, non-blurry high-DPI slide output using 2x supersampled rendering
- * followed by high-quality canvas encoding (Lossless PNG, Ultra 98% JPEG, or 96% WebP).
+ * followed by direct Blob & DataURL encoding (Lossless PNG, Ultra 98% JPEG, or 96% WebP).
  */
 export async function captureCrispSlideDataUrl({
   node,
@@ -202,7 +213,7 @@ export async function captureCrispSlideDataUrl({
   format,
   backgroundColor,
   supersample = 2,
-}: CaptureSlideOptions): Promise<{ dataUrl: string; outputWidth: number; outputHeight: number }> {
+}: CaptureSlideOptions): Promise<CapturedSlideResult> {
   await waitForNodeAssetsReady(node);
   const fontEmbedCSS = await buildUsedWebFontsEmbedCss(node);
 
@@ -228,7 +239,6 @@ export async function captureCrispSlideDataUrl({
   try {
     sourceCanvas = await toCanvas(node, renderOptions(supersample));
   } catch {
-    // Graceful fallback if mobile GPU canvas memory limit is hit at 2x
     sourceCanvas = await toCanvas(node, renderOptions(1.5));
   }
 
@@ -244,7 +254,6 @@ export async function captureCrispSlideDataUrl({
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // Always fill opaque studio background first for JPEG/WebP to avoid black/soft alpha edges
   if (format === 'jpeg' || format === 'webp') {
     ctx.fillStyle = backgroundColor || '#FAF6F0';
     ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
@@ -260,27 +269,63 @@ export async function captureCrispSlideDataUrl({
       : 'image/png';
   const quality = format === 'jpeg' ? 0.98 : format === 'webp' ? 0.96 : 1.0;
 
+  const dataUrl = outCanvas.toDataURL(mimeType, quality);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    outCanvas.toBlob(
+      (b) => {
+        if (b) resolve(b);
+        else reject(new Error('Failed to encode slide image blob'));
+      },
+      mimeType,
+      quality
+    );
+  });
+
   return {
-    dataUrl: outCanvas.toDataURL(mimeType, quality),
+    dataUrl,
+    blob,
     outputWidth: outCanvas.width,
     outputHeight: outCanvas.height,
   };
 }
 
 /**
- * Trigger reliable browser download via Blob + ObjectURL (avoids Chromium data-URL limits on large 4K PNGs).
+ * Reliable device download helper using Blob + ObjectURL with extended 30s lifetime
+ * so mobile browsers & download managers finish saving large 4K files cleanly.
  */
-export async function downloadDataUrlAsFile(dataUrl: string, filename: string): Promise<void> {
-  const response = await fetch(dataUrl);
-  const blob = await response.blob();
+export async function downloadBlobAsFile(blob: Blob, filename: string): Promise<void> {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
   link.download = filename;
+  link.rel = 'noopener';
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
 }
 
+export async function downloadDataUrlAsFile(dataUrl: string, filename: string): Promise<void> {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  await downloadBlobAsFile(blob, filename);
+}
+
+/**
+ * Bundle multiple rendered slides into a single clean ZIP archive containing every slide file.
+ */
+export async function buildAndDownloadSlidesZip(
+  entries: { filename: string; blob: Blob }[],
+  zipFilename: string
+): Promise<void> {
+  const zip = new JSZip();
+  for (const entry of entries) {
+    zip.file(entry.filename, entry.blob);
+  }
+  const zipBlob = await zip.generateAsync({
+    type: 'blob',
+    compression: 'STORE',
+  });
+  await downloadBlobAsFile(zipBlob, zipFilename);
+}

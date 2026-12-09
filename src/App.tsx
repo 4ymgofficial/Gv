@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Award,
   Check,
   Download,
@@ -23,6 +24,7 @@ import { jsPDF } from 'jspdf';
 import {
   BrandAssetsState,
   BrandColors,
+  BrandLogoId,
   CampaignPreset,
   CanvasMediaLayer,
   CarouselData,
@@ -42,14 +44,19 @@ import {
 } from './types';
 import {
   BRAND_INFO,
+  BRAND_LOGO_OPTIONS,
   BRAND_THEMES,
   DEFAULT_BRAND_ASSETS,
   LOGO_GUIDELINES,
+  MAIN_WREATH_LOGO_PATH,
   NUMBERING_STYLE_OPTIONS,
   PRICING_STYLE_OPTIONS,
+  SECONDARY_LILY_LOGO_PATH,
   STUDIO_FONT_FAMILIES,
   loadBrandAssets,
+  resolveActiveLogoId,
   resolveFontCss,
+  resolveLogoOptionUrl,
   resolveTypographyPreset,
   saveBrandAssets,
 } from './brand/brandSystem';
@@ -81,7 +88,12 @@ import { SlideEditorAccordion } from './components/SlideEditorAccordion';
 import { SocialMediaCompanionSuite } from './components/SocialMediaCompanionSuite';
 import { MotionStudio } from './components/MotionStudio';
 import { processTransparentLogo } from './utils/logoProcessor';
-import { captureCrispSlideDataUrl, downloadDataUrlAsFile } from './utils/slideExporter';
+import {
+  CapturedSlideResult,
+  buildAndDownloadSlidesZip,
+  captureCrispSlideDataUrl,
+  downloadBlobAsFile,
+} from './utils/slideExporter';
 import { getFloralPhoto } from './data/floralPhotos';
 import { SocialPlatformIcon } from './components/SocialIcons';
 import { TextureStudio } from './components/TextureStudio';
@@ -137,6 +149,7 @@ export default function App() {
   const [showCompanionDrawer, setShowCompanionDrawer] = useState<boolean>(false);
   const [mobilePane, setMobilePane] = useState<MobilePane>('stage');
   const [trimmedLogoUrl, setTrimmedLogoUrl] = useState<string | null>(brandAssets.masterLogoUrl);
+  const [processedLogos, setProcessedLogos] = useState<Record<string, string>>({});
 
   const [selectedCategory, setSelectedCategory] = useState<string>('valentines_preorder');
   const [keepThemeLocked, setKeepThemeLocked] = useState<boolean>(true);
@@ -149,6 +162,26 @@ export default function App() {
   const [notification, setNotification] = useState<string | null>(null);
   const [showTextureModal, setShowTextureModal] = useState<boolean>(false);
   const [showCollectionModal, setShowCollectionModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    const sources: Record<string, string | null | undefined> = {
+      wreath_main: MAIN_WREATH_LOGO_PATH,
+      lily_classic: SECONDARY_LILY_LOGO_PATH,
+      custom: brandAssets.customLogoUrl,
+    };
+    Object.entries(sources).forEach(([id, src]) => {
+      if (!src) return;
+      processTransparentLogo(src).then((clean) => {
+        if (active && clean) {
+          setProcessedLogos((prev) => ({ ...prev, [id]: clean }));
+        }
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [brandAssets.customLogoUrl]);
 
   useEffect(() => {
     let active = true;
@@ -646,24 +679,74 @@ export default function App() {
           masterLogoUrl: transparentDataUrl,
           logoFileName: file.name,
           isDefaultLogo: false,
+          activeLogoId: 'custom',
+          customLogoUrl: transparentDataUrl,
+          customLogoName: file.name,
         };
         setBrandAssets(next);
         saveBrandAssets(next);
-        triggerNotification(`Updated & processed transparent master logo (${file.name})`);
+        setPreferences((prev) => ({ ...prev, slideLogos: undefined }));
+        triggerNotification(`Uploaded & processed transparent logo (${file.name})`);
       }
     };
     reader.readAsDataURL(file);
     e.target.value = '';
   };
 
+  const handleSelectGlobalLogo = (logoId: BrandLogoId) => {
+    const resolvedUrl = resolveLogoOptionUrl(logoId, brandAssets);
+    if (!resolvedUrl) return;
+    const option = BRAND_LOGO_OPTIONS.find((o) => o.id === logoId);
+    const next: BrandAssetsState = {
+      ...brandAssets,
+      masterLogoUrl: resolvedUrl,
+      logoFileName:
+        logoId === 'custom'
+          ? brandAssets.customLogoName || 'custom-logo.png'
+          : logoId === 'lily_classic'
+            ? 'grace-and-vine-lily-crest.png'
+            : 'grace-and-vine-wreath-main.png',
+      isDefaultLogo: logoId === 'wreath_main',
+      activeLogoId: logoId,
+    };
+    setBrandAssets(next);
+    saveBrandAssets(next);
+    setPreferences((prev) => ({ ...prev, slideLogos: undefined }));
+    triggerNotification(`Applied ${option?.name || 'Custom Logo'} across all slides`);
+  };
+
+  const handleSelectSlideLogo = (slideId: number, logoId: BrandLogoId) => {
+    const option = BRAND_LOGO_OPTIONS.find((o) => o.id === logoId);
+    setPreferences((prev) => ({
+      ...prev,
+      slideLogos: {
+        ...(prev.slideLogos || {}),
+        [slideId]: logoId,
+      },
+    }));
+    triggerNotification(`Switched Slide ${slideId} to ${option?.name || 'Custom Logo'}`);
+  };
+
+  const handleClearSlideLogoOverrides = () => {
+    setPreferences((prev) => ({ ...prev, slideLogos: undefined }));
+    triggerNotification('All slides synced to Main Logo');
+  };
+
   const handleRestoreOfficialLogo = () => {
-    setBrandAssets(DEFAULT_BRAND_ASSETS);
-    saveBrandAssets(DEFAULT_BRAND_ASSETS);
-    triggerNotification('Restored official Grace & Vine PNG logo');
+    const next: BrandAssetsState = {
+      ...DEFAULT_BRAND_ASSETS,
+      customLogoUrl: brandAssets.customLogoUrl ?? null,
+      customLogoName: brandAssets.customLogoName,
+    };
+    setBrandAssets(next);
+    saveBrandAssets(next);
+    setPreferences((prev) => ({ ...prev, slideLogos: undefined }));
+    triggerNotification('Restored Peony Wreath · Main Logo across all slides');
   };
 
   const handleClearLogoAsset = () => {
     const cleared: BrandAssetsState = {
+      ...brandAssets,
       masterLogoUrl: null,
       logoFileName: '',
       isDefaultLogo: false,
@@ -741,10 +824,10 @@ export default function App() {
   const captureSlideImage = async (
     slideNum: number,
     format: Exclude<ExportImageFormat, 'pdf'>
-  ): Promise<{ dataUrl: string; outputWidth: number; outputHeight: number }> => {
+  ): Promise<CapturedSlideResult> => {
     setExportSlideId(slideNum);
     setIsExporting(true);
-    await new Promise((r) => setTimeout(r, 320));
+    await new Promise((r) => setTimeout(r, 340));
     const targetNode = document.getElementById('high-res-capture-node');
     if (!targetNode) throw new Error('High-resolution capture canvas unavailable');
 
@@ -769,10 +852,10 @@ export default function App() {
     try {
       const label = fmt.toUpperCase();
       setExportProgress(`Rendering crisp 2× SSAA Slide ${slideNum} (${label})...`);
-      const { dataUrl, outputWidth, outputHeight } = await captureSlideImage(slideNum, fmt);
+      const { blob, outputWidth, outputHeight } = await captureSlideImage(slideNum, fmt);
       const filename = `grace_and_vine_slide_${slideNum}_${aspectRatio.replace(':', 'x')}.${getFileExt(fmt)}`;
-      await downloadDataUrlAsFile(dataUrl, filename);
-      triggerNotification(`Exported Slide ${slideNum} ${label} (${outputWidth}×${outputHeight}px)`);
+      await downloadBlobAsFile(blob, filename);
+      triggerNotification(`Saved Slide ${slideNum} ${label} (${outputWidth}×${outputHeight}px)`);
     } catch (err: any) {
       triggerNotification(`Export error: ${err?.message || 'Failed'}`);
     } finally {
@@ -787,15 +870,42 @@ export default function App() {
     try {
       const label = fmt.toUpperCase();
       for (let i = 1; i <= slideCount; i++) {
-        setExportProgress(`Exporting Slide ${i} of ${slideCount} (Ultra-Sharp ${label})...`);
-        const { dataUrl } = await captureSlideImage(i, fmt);
-        const filename = `grace_and_vine_slide_${i}_${aspectRatio.replace(':', 'x')}.${getFileExt(fmt)}`;
-        await downloadDataUrlAsFile(dataUrl, filename);
-        await new Promise((r) => setTimeout(r, 260));
+        setExportProgress(`Saving Slide ${i} of ${slideCount} (Ultra-Sharp ${label})...`);
+        const { blob } = await captureSlideImage(i, fmt);
+        const filename = `grace_and_vine_slide_${String(i).padStart(2, '0')}_${aspectRatio.replace(':', 'x')}.${getFileExt(fmt)}`;
+        await downloadBlobAsFile(blob, filename);
+        await new Promise((r) => setTimeout(r, 420));
       }
-      triggerNotification(`Exported all ${slideCount} ultra-sharp ${label} slides`);
+      triggerNotification(`Saved all ${slideCount} ultra-sharp ${label} slides to device`);
     } catch (err: any) {
       triggerNotification(`Batch export error: ${err?.message || 'Failed'}`);
+    } finally {
+      setIsExporting(false);
+      setExportProgress('');
+    }
+  };
+
+  const handleExportAllAsZip = async (
+    fmt: Exclude<ExportImageFormat, 'pdf'> = exportFormat
+  ) => {
+    try {
+      const label = fmt.toUpperCase();
+      const entries: { filename: string; blob: Blob }[] = [];
+      for (let i = 1; i <= slideCount; i++) {
+        setExportProgress(`Packaging ZIP: Slide ${i} of ${slideCount} (Crisp ${label})...`);
+        const { blob } = await captureSlideImage(i, fmt);
+        const filename = `grace_and_vine_slide_${String(i).padStart(2, '0')}_${aspectRatio.replace(':', 'x')}.${getFileExt(fmt)}`;
+        entries.push({ filename, blob });
+      }
+      setExportProgress(`Compressing ${slideCount} complete ${label} files into ZIP archive...`);
+      const prefix = carouselData.isValentinesCampaign
+        ? 'Grace_and_Vine_Valentines_Preorder_2027'
+        : 'Grace_and_Vine_Carousel';
+      const zipFilename = `${prefix}_${aspectRatio.replace(':', 'x')}_${label}s.zip`;
+      await buildAndDownloadSlidesZip(entries, zipFilename);
+      triggerNotification(`Downloaded ZIP with all ${slideCount} ${label} slides`);
+    } catch (err: any) {
+      triggerNotification(`ZIP export error: ${err?.message || 'Failed'}`);
     } finally {
       setIsExporting(false);
       setExportProgress('');
@@ -811,6 +921,7 @@ export default function App() {
         unit: 'px',
         format: [width, height],
         compress: true,
+        hotfixes: ['px_scaling'],
       });
 
       for (let i = 1; i <= slideCount; i++) {
@@ -824,8 +935,9 @@ export default function App() {
         ? `Grace_and_Vine_Valentines_Preorder_2027_${aspectRatio.replace(':', 'x')}.pdf`
         : `Grace_and_Vine_Carousel_${aspectRatio.replace(':', 'x')}.pdf`;
 
-      pdf.save(filename);
-      triggerNotification(`Exported ultra-sharp ${slideCount}-page PDF Lookbook`);
+      const pdfBlob = pdf.output('blob');
+      await downloadBlobAsFile(pdfBlob, filename);
+      triggerNotification(`Saved ultra-sharp ${slideCount}-page PDF Lookbook`);
     } catch (err: any) {
       triggerNotification(`PDF export error: ${err?.message || 'Failed'}`);
     } finally {
@@ -1078,30 +1190,112 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* 1. Official Master PNG Logo Card (Full Clarity & Sizing Control) */}
+                {/* 1. Studio 2-Logo Library & Transparent Master Control */}
                 <section className="flex flex-col gap-3 p-3.5 rounded-md bg-[#FAF6F0] border border-[#B8965A]">
                   <div className="flex items-center justify-between">
                     <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                      Official Master Logo PNG
+                      Brand Logo Library (Transparent PNG)
                     </span>
                     <span className="text-[10px] font-semibold text-[#5D1F28]">
-                      {brandAssets.masterLogoUrl ? 'Active Top-Locked' : 'Missing'}
+                      {brandAssets.masterLogoUrl ? 'Clean Alpha Active' : 'Missing'}
                     </span>
                   </div>
 
-                  <div className="w-full h-32 rounded border border-[#D9C2B6] bg-white flex items-center justify-center p-3 overflow-hidden">
-                    {trimmedLogoUrl ? (
-                      <img
-                        src={trimmedLogoUrl}
-                        alt={BRAND_INFO.name}
-                        className="h-full w-auto object-contain"
-                      />
-                    ) : (
-                      <div className="text-center text-[11px] text-[#6D4548]">
-                        Upload transparent PNG logo to display across all slides
-                      </div>
-                    )}
+                  {/* Two Official Transparent Logos + Optional Custom */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      ...BRAND_LOGO_OPTIONS,
+                      ...(brandAssets.customLogoUrl
+                        ? [
+                            {
+                              id: 'custom' as BrandLogoId,
+                              name: 'Custom Upload',
+                              subtitle: brandAssets.customLogoName || 'Uploaded PNG',
+                              url: brandAssets.customLogoUrl,
+                              isMainDefault: false,
+                            },
+                          ]
+                        : []),
+                    ].map((opt) => {
+                      const activeGlobal = resolveActiveLogoId(brandAssets) === opt.id;
+                      const activeSlideOverride = preferences.slideLogos?.[activeSlide];
+                      const activeOnSlide = activeSlideOverride
+                        ? activeSlideOverride === opt.id
+                        : activeGlobal;
+                      const thumbUrl = processedLogos[opt.id] || opt.url;
+                      return (
+                        <div
+                          key={opt.id}
+                          className={`flex flex-col gap-1.5 p-2 rounded border bg-white transition-all ${
+                            activeGlobal
+                              ? 'border-[#5D1F28] ring-1 ring-[#5D1F28]/20'
+                              : 'border-[#D9C2B6]'
+                          }`}
+                        >
+                          <div className="h-20 rounded bg-[#FAF6F0] border border-[#D9C2B6]/60 flex items-center justify-center p-1.5 overflow-hidden relative">
+                            <img
+                              src={thumbUrl}
+                              alt={opt.name}
+                              className="h-full w-auto object-contain"
+                            />
+                            {opt.isMainDefault && (
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#5D1F28] text-[#FAF6F0] text-[8px] font-bold uppercase tracking-wider">
+                                Main
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[11px] font-semibold text-[#361318] block truncate">
+                              {opt.name}
+                            </span>
+                            <span className="text-[9px] text-[#6D4548] block truncate">
+                              {opt.subtitle}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectGlobalLogo(opt.id)}
+                              className={`py-1 px-1.5 rounded text-[9px] font-semibold cursor-pointer ${
+                                activeGlobal
+                                  ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                  : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6] hover:border-[#5D1F28]'
+                              }`}
+                            >
+                              {activeGlobal ? 'Main ✓' : 'Set Main'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSlideLogo(activeSlide, opt.id)}
+                              className={`py-1 px-1.5 rounded text-[9px] font-semibold cursor-pointer ${
+                                activeOnSlide && activeSlideOverride === opt.id
+                                  ? 'bg-[#C46D53] text-white'
+                                  : 'bg-white text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
+                              }`}
+                            >
+                              Slide {activeSlide}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
+
+                  {preferences.slideLogos && Object.keys(preferences.slideLogos).length > 0 && (
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded bg-white border border-[#D9C2B6] text-[10px]">
+                      <span className="text-[#5D1F28] font-medium">
+                        Custom per-slide logo active on Slide{' '}
+                        {Object.keys(preferences.slideLogos).join(', ')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearSlideLogoOverrides}
+                        className="text-[#C46D53] font-semibold hover:underline cursor-pointer"
+                      >
+                        Sync All
+                      </button>
+                    </div>
+                  )}
 
                   <div>
                     <div className="flex items-center justify-between text-[11px] text-[#5D1F28] mb-1">
@@ -1133,7 +1327,7 @@ export default function App() {
                       className="flex-1 flex items-center justify-center gap-1.5 bg-[#5D1F28] text-[#FAF6F0] py-2 px-3 rounded text-xs font-semibold cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      Upload PNG Logo
+                      Upload Custom Logo
                     </button>
                     {!brandAssets.isDefaultLogo && (
                       <button
@@ -1141,7 +1335,7 @@ export default function App() {
                         onClick={handleRestoreOfficialLogo}
                         className="py-2 px-3 rounded border border-[#D9C2B6] bg-white text-xs font-semibold text-[#5D1F28] cursor-pointer"
                       >
-                        Restore Master
+                        Reset to Main
                       </button>
                     )}
                     {brandAssets.masterLogoUrl && (
@@ -1659,36 +1853,82 @@ export default function App() {
                         </div>
                       </section>
 
-                      {/* Official Master PNG Logo */}
+                      {/* Slide & Master Brand Logo Switcher (2 Official Logos + Custom) */}
                       <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#D9C2B6]">
                         <div className="flex items-center justify-between">
                           <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                            Official Master Logo PNG
+                            Slide &amp; Main Brand Logos
                           </span>
                           <span className="text-[10px] text-[#6D4548] font-medium">
-                            {brandAssets.masterLogoUrl ? 'Active Top-Locked' : 'Missing'}
+                            2 Transparent Logos
                           </span>
                         </div>
-                        <div className="flex items-center gap-3 bg-white p-2 rounded border border-[#D9C2B6]">
-                          {brandAssets.masterLogoUrl ? (
-                            <img
-                              src={brandAssets.masterLogoUrl}
-                              alt={BRAND_INFO.name}
-                              className="w-12 h-12 object-contain shrink-0"
-                            />
-                          ) : (
-                            <div className="w-12 h-12 border border-dashed border-[#5D1F28] flex items-center justify-center text-[9px] text-[#5D1F28] text-center p-1">
-                              Missing
-                            </div>
-                          )}
-                          <div className="text-[11px] min-w-0 flex-1">
-                            <span className="font-semibold text-[#361318] block truncate">
-                              {brandAssets.logoFileName || 'No logo file loaded'}
-                            </span>
-                            <span className="text-[10px] text-[#6D4548]">
-                              Original PNG proportions locked on all exports
-                            </span>
-                          </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            ...BRAND_LOGO_OPTIONS,
+                            ...(brandAssets.customLogoUrl
+                              ? [
+                                  {
+                                    id: 'custom' as BrandLogoId,
+                                    name: 'Custom Upload',
+                                    subtitle: brandAssets.customLogoName || 'Uploaded',
+                                    url: brandAssets.customLogoUrl,
+                                  },
+                                ]
+                              : []),
+                          ].map((opt) => {
+                            const activeGlobal = resolveActiveLogoId(brandAssets) === opt.id;
+                            const slideOverride = preferences.slideLogos?.[activeSlide];
+                            const isUsedHere = slideOverride
+                              ? slideOverride === opt.id
+                              : activeGlobal;
+                            const thumbUrl = processedLogos[opt.id] || opt.url;
+                            return (
+                              <div
+                                key={opt.id}
+                                className={`flex flex-col gap-1.5 p-2 rounded border bg-white ${
+                                  isUsedHere
+                                    ? 'border-[#5D1F28] ring-1 ring-[#5D1F28]/20'
+                                    : 'border-[#D9C2B6]'
+                                }`}
+                              >
+                                <div className="h-14 rounded bg-[#FAF6F0] flex items-center justify-center p-1 overflow-hidden">
+                                  <img
+                                    src={thumbUrl}
+                                    alt={opt.name}
+                                    className="h-full w-auto object-contain"
+                                  />
+                                </div>
+                                <span className="text-[10px] font-semibold text-[#361318] truncate text-center">
+                                  {opt.name}
+                                </span>
+                                <div className="grid grid-cols-2 gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectSlideLogo(activeSlide, opt.id)}
+                                    className={`py-1 rounded text-[9px] font-semibold cursor-pointer ${
+                                      isUsedHere
+                                        ? 'bg-[#C46D53] text-white'
+                                        : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+                                    }`}
+                                  >
+                                    S{activeSlide}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSelectGlobalLogo(opt.id)}
+                                    className={`py-1 rounded text-[9px] font-semibold cursor-pointer ${
+                                      activeGlobal && !slideOverride
+                                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                        : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                                    }`}
+                                  >
+                                    All
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           <button
@@ -1699,22 +1939,13 @@ export default function App() {
                             <Upload className="w-3.5 h-3.5" />
                             Upload PNG
                           </button>
-                          {!brandAssets.isDefaultLogo && (
+                          {preferences.slideLogos?.[activeSlide] && (
                             <button
                               type="button"
-                              onClick={handleRestoreOfficialLogo}
+                              onClick={handleClearSlideLogoOverrides}
                               className="py-1.5 px-2.5 rounded border border-[#D9C2B6] bg-white text-[11px] font-medium text-[#5D1F28] cursor-pointer"
                             >
-                              Restore Master
-                            </button>
-                          )}
-                          {brandAssets.masterLogoUrl && (
-                            <button
-                              type="button"
-                              onClick={handleClearLogoAsset}
-                              className="py-1.5 px-2 rounded border border-[#D9C2B6] bg-white text-[10px] text-[#6D4548] cursor-pointer"
-                            >
-                              Clear
+                              Sync All
                             </button>
                           )}
                         </div>
@@ -2552,10 +2783,20 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  data-export-zip-btn="true"
+                  onClick={() => handleExportAllAsZip(exportFormat)}
+                  disabled={isExporting}
+                  className="flex items-center gap-1.5 bg-[#5D1F28] border border-[#5D1F28] text-[#FAF6F0] px-2.5 py-1.5 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  ZIP ({slideCount})
+                </button>
+                <button
+                  type="button"
                   data-export-all-btn="true"
                   onClick={() => handleExportAllImages(exportFormat)}
                   disabled={isExporting}
-                  className="flex items-center gap-1.5 bg-[#5D1F28] border border-[#5D1F28] text-[#FAF6F0] px-2.5 py-1.5 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-white border border-[#D9C2B6] text-[#5D1F28] text-xs font-semibold hover:border-[#5D1F28] cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   All {exportFormat.toUpperCase()}s ({slideCount})
@@ -2563,8 +2804,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Slide Switcher & View Mode Controls */}
-            <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3 mb-4">
+            {/* Slide Switcher, Per-Slide Logo Selector & View Mode Controls */}
+            <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2.5 mb-4">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {slideIndices.map((num) => (
                   <button
@@ -2580,6 +2821,52 @@ export default function App() {
                     Slide {num}
                   </button>
                 ))}
+              </div>
+
+              {/* Compact Quick Switcher to change logo on active slide */}
+              <div className="flex items-center gap-1 bg-white rounded p-0.5 border border-[#D9C2B6]">
+                <span className="px-1.5 text-[10px] font-semibold text-[#6D4548]">
+                  S{activeSlide} Logo:
+                </span>
+                {BRAND_LOGO_OPTIONS.map((opt) => {
+                  const activeLogoOnSlide =
+                    preferences.slideLogos?.[activeSlide] || resolveActiveLogoId(brandAssets);
+                  const isActive = activeLogoOnSlide === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectSlideLogo(activeSlide, opt.id)}
+                      className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-semibold cursor-pointer transition-all ${
+                        isActive
+                          ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                          : 'text-[#5D1F28] hover:bg-[#FAF6F0]'
+                      }`}
+                      title={`Switch Slide ${activeSlide} logo to ${opt.name}`}
+                    >
+                      <img
+                        src={processedLogos[opt.id] || opt.url}
+                        alt=""
+                        className="w-3.5 h-3.5 object-contain rounded-xs bg-[#FAF6F0]"
+                      />
+                      <span>{opt.id === 'wreath_main' ? 'Wreath' : 'Lily'}</span>
+                    </button>
+                  );
+                })}
+                {brandAssets.customLogoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSlideLogo(activeSlide, 'custom')}
+                    className={`px-2 py-1 rounded text-[10px] font-semibold cursor-pointer ${
+                      (preferences.slideLogos?.[activeSlide] || resolveActiveLogoId(brandAssets)) ===
+                      'custom'
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'text-[#5D1F28] hover:bg-[#FAF6F0]'
+                    }`}
+                  >
+                    Custom
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-2">

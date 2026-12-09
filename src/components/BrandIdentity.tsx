@@ -233,7 +233,7 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
         borderTop: `1px solid ${dividerColor}`,
       }}
     >
-      <div className="flex items-center gap-[1.8cqw] min-w-0">
+      <div className="flex items-center gap-[1.5cqw] min-w-0 shrink">
         {showMonogram && (
           <GvMonogram
             colors={
@@ -241,15 +241,15 @@ export const BrandFooter: React.FC<BrandFooterProps> = ({
                 ? { ...colors, deepAccent: '#FAF6F0', metallicAccent: '#E2B4B2' }
                 : colors
             }
-            sizeCqw={4.4}
+            sizeCqw={4.2}
           />
         )}
         <span
-          className="truncate"
+          className="whitespace-nowrap"
           style={{
             fontFamily: '"DM Sans", sans-serif',
-            fontSize: '1.95cqw',
-            letterSpacing: '0.14em',
+            fontSize: '1.78cqw',
+            letterSpacing: '0.11em',
             textTransform: 'uppercase',
             color: mutedColor,
           }}

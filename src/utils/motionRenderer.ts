@@ -16,6 +16,7 @@ import {
 import { getSceneTimelineWindows, getTotalMotionDuration } from '../data/motionCampaign';
 import { TUSCAN_TERRACOTTA_COLORS, resolveFontCss } from '../brand/brandSystem';
 import { generateTextureTileDataUrl } from './textureEngine';
+import { processTransparentLogo } from './logoProcessor';
 
 export interface LoadedMotionAssets {
   photos: Record<string, HTMLImageElement>;
@@ -72,7 +73,11 @@ export async function preloadMotionAssets(
     if (img) photos[id] = img;
   }
 
-  const masterLogo = masterLogoUrl ? await loadImage(masterLogoUrl) : null;
+  let masterLogo: HTMLImageElement | null = null;
+  if (masterLogoUrl) {
+    const cleanLogoUrl = await processTransparentLogo(masterLogoUrl).catch(() => masterLogoUrl);
+    masterLogo = await loadImage(cleanLogoUrl || masterLogoUrl);
+  }
   return { photos, masterLogo };
 }
 
@@ -862,19 +867,23 @@ export function renderMotionFrame(
     drawDriftingPetals(ctx, w, h, clampedTime, scene.petalDensity);
   }
 
-  // 5. Top Clear Corner Master Brand Header on Scenes 1-6 (Official PNG Logo untouched)
+  // 5. Top Clear Corner Master Brand Header on Scenes 1-6 (Clean Transparent PNG Logo)
   if (!isIvoryFinale && assets.masterLogo) {
-    const badgeH = Math.round(h * 0.056);
     const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
+    const isCircularEmblem = ratio >= 0.78 && ratio <= 1.28;
+    const badgeH = Math.round(h * (isCircularEmblem ? 0.088 : 0.064));
     const badgeW = badgeH * ratio;
-    const padX = badgeW * 0.18;
-    const padY = badgeH * 0.16;
+    const padX = badgeW * (isCircularEmblem ? 0.14 : 0.18);
+    const padY = badgeH * (isCircularEmblem ? 0.14 : 0.16);
     const bx = (w - badgeW) * 0.5;
-    const by = Math.round(h * 0.042);
+    const by = Math.round(h * 0.036);
+    const boxW = badgeW + padX * 2;
+    const boxH = badgeH + padY * 2;
+    const cornerRadius = isCircularEmblem ? Math.min(boxW, boxH) * 0.5 : Math.max(4, w * 0.006);
 
     ctx.save();
-    drawRoundedRectPath(ctx, bx - padX, by - padY, badgeW + padX * 2, badgeH + padY * 2, Math.max(4, w * 0.006));
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    drawRoundedRectPath(ctx, bx - padX, by - padY, boxW, boxH, cornerRadius);
+    ctx.fillStyle = 'rgba(250, 246, 240, 0.96)';
     ctx.fill();
     ctx.strokeStyle = colors.metallicAccent || '#B8965A';
     ctx.lineWidth = 1;
@@ -965,8 +974,7 @@ export function renderMotionFrame(
     ctx.scale(revealScale, revealScale);
 
     if (assets.masterLogo) {
-      ctx.globalCompositeOperation = 'multiply';
-      const targetH = Math.min(h * 0.34, w * 0.56);
+      const targetH = Math.min(h * 0.36, w * 0.56);
       const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
       const targetW = targetH * ratio;
       ctx.drawImage(assets.masterLogo, -targetW / 2, -targetH / 2, targetW, targetH);

@@ -453,16 +453,30 @@ export interface StylePreferences {
   slidePhotos: Record<number, PhotoPlacement>;
   slideIllustrations: Record<number, IllustrationPlacement>;
   slideLayers?: Record<number, CanvasMediaLayer[]>;
+  slideLogos?: Record<number, string>; // 'wreath_main' | 'lily_classic' | 'custom' or direct URL per slide
   textureLayer?: TextureLayerConfig;
   slideTextures?: Record<number, TextureLayerConfig>;
   activeTextureId?: string;
   textureOpacity?: number;
 }
 
+export type BrandLogoId = 'wreath_main' | 'lily_classic' | 'custom';
+
+export interface BrandLogoOption {
+  id: BrandLogoId;
+  name: string;
+  subtitle: string;
+  url: string;
+  isMainDefault?: boolean;
+}
+
 export interface BrandAssetsState {
   masterLogoUrl: string | null;
   logoFileName: string;
   isDefaultLogo: boolean;
+  activeLogoId?: BrandLogoId;
+  customLogoUrl?: string | null;
+  customLogoName?: string;
 }
 
 // Phase 4: Social Media Calendar & Campaign Planner
