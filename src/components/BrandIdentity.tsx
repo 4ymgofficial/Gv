@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrandAssetsState, BrandColors } from '../types';
 import { BRAND_INFO, LOGO_GUIDELINES } from '../brand/brandSystem';
+import { getCachedProcessedLogo } from '../utils/logoProcessor';
 import { Upload } from 'lucide-react';
 import { SocialPlatformIcon } from './SocialIcons';
 
@@ -103,7 +104,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
   onRequestUploadLogo,
 }) => {
   const [resolvedLogoUrl, setResolvedLogoUrl] = React.useState<string | null>(
-    brandAssets.masterLogoUrl
+    () => getCachedProcessedLogo(brandAssets.masterLogoUrl) || brandAssets.masterLogoUrl
   );
 
   React.useEffect(() => {
@@ -111,6 +112,11 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
     const raw = brandAssets.masterLogoUrl;
     if (!raw) {
       setResolvedLogoUrl(null);
+      return;
+    }
+    const immediate = getCachedProcessedLogo(raw);
+    if (immediate) {
+      setResolvedLogoUrl(immediate);
       return;
     }
     setResolvedLogoUrl(raw);

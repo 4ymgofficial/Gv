@@ -4,6 +4,7 @@ import {
   MotionSceneConfig,
   MotionSceneTransition,
   MotionTextAnimation,
+  PhotoPlacement,
   RoseMenuTier,
   StudioFontId,
   TextureLayerConfig,
@@ -15,15 +16,71 @@ import {
 } from '../data/vectorFloralArt';
 import { getSceneTimelineWindows, getTotalMotionDuration } from '../data/motionCampaign';
 import { TUSCAN_TERRACOTTA_COLORS, resolveFontCss } from '../brand/brandSystem';
-import { generateTextureTileDataUrl } from './textureEngine';
+import { generateTextureTileDataUrl, isCoverSpreadTexture } from './textureEngine';
 import { processTransparentLogo } from './logoProcessor';
 
 export interface LoadedMotionAssets {
   photos: Record<string, HTMLImageElement>;
+  customSlidePhotos: Record<number, HTMLImageElement>;
   masterLogo: HTMLImageElement | null;
 }
 
+type LayoutProfile = 'tall' | 'portrait' | 'square' | 'wide';
+
 const motionTexCache = new Map<string, HTMLImageElement>();
+const bokehSpriteCache = new Map<string, HTMLCanvasElement>();
+const scrimSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getLayoutProfile(w: number, h: number): LayoutProfile {
+  const ratio = w / Math.max(1, h);
+  if (ratio > 1.22) return 'wide';      // 16:9 (1920x1080)
+  if (ratio >= 0.92) return 'square';   // 1:1 (1080x1080)
+  if (ratio >= 0.72) return 'portrait'; // 4:5 (1080x1350)
+  return 'tall';                        // 9:16 (1080x1920)
+}
+
+function getBokehGlowSprite(goldHex: string): HTMLCanvasElement {
+  const cached = bokehSpriteCache.get(goldHex);
+  if (cached) return cached;
+  const size = 96;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const gctx = c.getContext('2d');
+  if (gctx) {
+    const half = size / 2;
+    const g = gctx.createRadialGradient(half, half, 0, half, half, half);
+    g.addColorStop(0, 'rgba(255, 244, 214, 0.95)');
+    g.addColorStop(0.32, `${goldHex}80`);
+    g.addColorStop(1, 'rgba(184, 150, 90, 0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, size, size);
+  }
+  bokehSpriteCache.set(goldHex, c);
+  return c;
+}
+
+function getScrimSprite(h: number): HTMLCanvasElement {
+  const key = String(h);
+  const cached = scrimSpriteCache.get(key);
+  if (cached) return cached;
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = Math.max(64, h);
+  const sctx = c.getContext('2d');
+  if (sctx) {
+    const scrim = sctx.createLinearGradient(0, 0, 0, c.height);
+    scrim.addColorStop(0, 'rgba(32, 8, 12, 0.56)');
+    scrim.addColorStop(0.42, 'rgba(32, 8, 12, 0.28)');
+    scrim.addColorStop(0.68, 'rgba(28, 7, 11, 0.76)');
+    scrim.addColorStop(1, 'rgba(22, 5, 9, 0.94)');
+    sctx.fillStyle = scrim;
+    sctx.fillRect(0, 0, c.width, c.height);
+  }
+  if (scrimSpriteCache.size > 8) scrimSpriteCache.clear();
+  scrimSpriteCache.set(key, c);
+  return c;
+}
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -45,12 +102,15 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 }
 
 /**
- * Preload all 12 vector floral illustrations rasterized at high 4x resolution (1680x2080)
- * matched to the active Tuscan theme, plus the unaltered Official Master PNG Logo.
+ * Preload all 12 vector floral illustrations rasterized at crisp 4x resolution
+ * matched to the active Tuscan theme, plus the clean transparent Master PNG Logo.
  */
 export async function preloadMotionAssets(
   masterLogoUrl: string | null,
-  brandColors?: BrandColors
+  brandColors?: BrandColors,
+  slidePhotos?: Record<number, PhotoPlacement>,
+  textureLayer?: TextureLayerConfig,
+  slideTextures?: Record<number, TextureLayerConfig>
 ): Promise<LoadedMotionAssets> {
   const photoEntries = await Promise.all(
     FLORAL_PHOTO_LIST.map(async (item) => {
@@ -73,12 +133,46 @@ export async function preloadMotionAssets(
     if (img) photos[id] = img;
   }
 
+  const customSlidePhotos: Record<number, HTMLImageElement> = {};
+  if (slidePhotos) {
+    await Promise.all(
+      Object.entries(slidePhotos).map(async ([k, placement]) => {
+        if (placement?.customDataUrl) {
+          const img = await loadImage(placement.customDataUrl);
+          if (img) customSlidePhotos[Number(k)] = img;
+        }
+      })
+    );
+  }
+
+  // Preload active texture tiles so frame 0 renders with full texture in preview and MP4
+  const texIdsToWarm = new Set<string>();
+  if (textureLayer?.visible && textureLayer.textureId && textureLayer.textureId !== 'none') {
+    texIdsToWarm.add(textureLayer.textureId);
+  }
+  if (slideTextures) {
+    Object.values(slideTextures).forEach((t) => {
+      if (t?.visible && t.textureId && t.textureId !== 'none') {
+        texIdsToWarm.add(t.textureId);
+      }
+    });
+  }
+  await Promise.all(
+    Array.from(texIdsToWarm).map(async (tid) => {
+      if (motionTexCache.has(tid)) return;
+      const url = generateTextureTileDataUrl(tid);
+      if (!url) return;
+      const texImg = await loadImage(url);
+      if (texImg) motionTexCache.set(tid, texImg);
+    })
+  );
+
   let masterLogo: HTMLImageElement | null = null;
   if (masterLogoUrl) {
     const cleanLogoUrl = await processTransparentLogo(masterLogoUrl).catch(() => masterLogoUrl);
     masterLogo = await loadImage(cleanLogoUrl || masterLogoUrl);
   }
-  return { photos, masterLogo };
+  return { photos, customSlidePhotos, masterLogo };
 }
 
 function clamp01(v: number): number {
@@ -216,22 +310,18 @@ function drawFloatingGoldBokeh(
   count: number,
   goldHex: string
 ) {
+  const sprite = getBokehGlowSprite(goldHex);
+  const minDim = Math.min(w, h);
   ctx.save();
   for (let i = 0; i < count; i++) {
     const seed = (i * 97.3) % 100;
     const x = ((seed + Math.sin(timeSec * 0.55 + i) * 6) / 100) * w;
     const y = ((1 - ((seed * 0.01 + timeSec * (0.028 + (i % 4) * 0.009)) % 1.15)) + 0.05) * h;
-    const r = w * (0.004 + (i % 4) * 0.0045);
-    const pulse = 0.2 + 0.22 * Math.sin(timeSec * 2.2 + i * 1.4);
+    const diameter = minDim * (0.022 + (i % 4) * 0.022);
+    const pulse = 0.24 + 0.24 * Math.sin(timeSec * 2.2 + i * 1.4);
 
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.8);
-    g.addColorStop(0, `rgba(255, 244, 214, ${pulse})`);
-    g.addColorStop(0.45, `${goldHex}40`);
-    g.addColorStop(1, 'rgba(184, 150, 90, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r * 2.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = pulse;
+    ctx.drawImage(sprite, x - diameter * 0.5, y - diameter * 0.5, diameter, diameter);
   }
   ctx.restore();
 }
@@ -243,14 +333,15 @@ function drawBotanicalLineArtParallax(
   progress: number,
   tone: 'light' | 'burgundy'
 ) {
+  const minDim = Math.min(w, h);
   ctx.save();
-  ctx.strokeStyle = tone === 'light' ? 'rgba(250, 246, 240, 0.36)' : 'rgba(93, 31, 40, 0.24)';
-  ctx.lineWidth = Math.max(1.5, w * 0.0022);
+  ctx.strokeStyle = tone === 'light' ? 'rgba(250, 246, 240, 0.34)' : 'rgba(93, 31, 40, 0.24)';
+  ctx.lineWidth = Math.max(1.5, minDim * 0.0022);
   const shiftY = (easeInOutSine(progress) - 0.5) * h * 0.09;
 
   ctx.save();
-  ctx.translate(w * 0.13, h * 0.74 - shiftY);
-  ctx.scale(w * 0.0012, w * 0.0012);
+  ctx.translate(w * 0.12, h * 0.72 - shiftY);
+  ctx.scale(minDim * 0.0012, minDim * 0.0012);
   ctx.beginPath();
   ctx.moveTo(0, 220);
   ctx.bezierCurveTo(-18, 120, 24, 30, 8, -110);
@@ -266,8 +357,8 @@ function drawBotanicalLineArtParallax(
   ctx.restore();
 
   ctx.save();
-  ctx.translate(w * 0.87, h * 0.26 + shiftY);
-  ctx.scale(w * 0.0011, w * 0.0011);
+  ctx.translate(w * 0.88, h * 0.26 + shiftY);
+  ctx.scale(minDim * 0.0011, minDim * 0.0011);
   ctx.beginPath();
   ctx.moveTo(0, -180);
   ctx.bezierCurveTo(20, -90, -16, 10, -4, 140);
@@ -289,6 +380,7 @@ function drawDriftingPetals(
   avoidCenterBox?: { x: number; y: number; rw: number; rh: number; settleProgress?: number }
 ) {
   if (count <= 0) return;
+  const minDim = Math.min(w, h);
   const palette = ['#8E1B24', '#C46D53', '#D47B8B', '#F1C3AF', '#5D1F28'];
 
   for (let i = 0; i < count; i++) {
@@ -299,7 +391,7 @@ function drawDriftingPetals(
 
     let px = ((seed * 1.9 + Math.sin(timeSec * 1.15 + i) * 16) % 100) / 100;
     if (avoidCenterBox) {
-      px = i % 2 === 0 ? 0.05 + (i % 5) * 0.036 : 0.95 - (i % 5) * 0.036;
+      px = i % 2 === 0 ? 0.045 + (i % 5) * 0.032 : 0.955 - (i % 5) * 0.032;
     }
 
     let x = px * w;
@@ -316,9 +408,8 @@ function drawDriftingPetals(
       }
     }
 
-    const size = Math.max(8, w * (0.011 + (i % 4) * 0.0042));
+    const size = Math.max(8, minDim * (0.0105 + (i % 4) * 0.004));
     const rot = seed + timeSec * (0.85 + (i % 3) * 0.35) * (1 - settle * 0.8);
-    // Realistic 3D tumbling flutter scaling along X
     const flutterX = 0.55 + 0.45 * Math.cos(timeSec * 2.1 + i * 0.9);
 
     ctx.save();
@@ -326,7 +417,7 @@ function drawDriftingPetals(
     ctx.rotate(rot);
     ctx.scale(flutterX, 1);
     ctx.fillStyle = palette[i % palette.length];
-    ctx.globalAlpha = avoidCenterBox ? 0.88 : 0.74;
+    ctx.globalAlpha = avoidCenterBox ? 0.88 : 0.72;
     ctx.beginPath();
     ctx.moveTo(0, -size);
     ctx.bezierCurveTo(size * 0.9, -size * 0.4, size * 0.8, size * 0.85, 0, size);
@@ -372,6 +463,7 @@ function drawTransitionOverlay(
   if (progress >= 1) return;
   const eased = easeOutQuint(progress);
   const inv = 1 - eased;
+  const minDim = Math.min(w, h);
 
   ctx.save();
   switch (transition) {
@@ -382,11 +474,10 @@ function drawTransitionOverlay(
       const radius = Math.hypot(w, h) * 0.62 * eased;
       ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2, true);
       ctx.fill('evenodd');
-      // Delicate antique gold aperture rim
       ctx.beginPath();
       ctx.arc(w / 2, h / 2, radius, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(184, 150, 90, ${inv * 0.9})`;
-      ctx.lineWidth = Math.max(2, w * 0.004);
+      ctx.lineWidth = Math.max(2, minDim * 0.004);
       ctx.stroke();
       break;
     }
@@ -422,7 +513,7 @@ function drawTransitionOverlay(
       ctx.fillStyle = colors.primarySurface;
       ctx.fillRect(xPos, 0, w - xPos, h);
       ctx.fillStyle = colors.metallicAccent;
-      ctx.fillRect(xPos, 0, Math.max(3, w * 0.004), h);
+      ctx.fillRect(xPos, 0, Math.max(3, minDim * 0.004), h);
       break;
     }
     case 'cross_zoom':
@@ -437,13 +528,14 @@ function drawTransitionOverlay(
 }
 
 /**
- * Draws a sleek Valentine's 2027 Promotional Infographic Overlay
- * tailored specifically to Scenes 2 (Rose Pricing), 3 (6 Colours), 4 (Personalization), and 6 (Booking & Payments).
+ * Aspect-calibrated Valentine's 2027 Promotional Infographic Overlay
+ * tailored cleanly across 9:16 (Tall), 4:5 (Portrait), 1:1 (Square), and 16:9 (Widescreen).
  */
 function drawValentinePromoOverlay(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
+  profile: LayoutProfile,
   sceneNum: number,
   localT: number,
   colors: BrandColors,
@@ -451,10 +543,9 @@ function drawValentinePromoOverlay(
   bodyCss: string,
   carouselData?: CarouselData
 ) {
-  const isWide = w > h;
+  const minDim = Math.min(w, h);
 
   if (sceneNum === 2) {
-    // Showcase top 4 rose tiers from live Carousel data (25, 50, 100, 200 Roses)
     const allTiers: RoseMenuTier[] = carouselData?.slide2?.roseTiers?.length
       ? carouselData.slide2.roseTiers
       : [
@@ -463,58 +554,73 @@ function drawValentinePromoOverlay(
           { id: 'r100', stemCount: '100 Roses', price: '$295', colorRule: 'Complimentary ribbon' },
           { id: 'r200', stemCount: '200 Roses', price: '$550', colorRule: 'Complimentary ribbon' },
         ];
-    const featured = [allTiers[0], allTiers[1], allTiers[3] || allTiers[2], allTiers[allTiers.length - 1]].filter(
-      Boolean
-    );
+    const featured = [
+      allTiers[0],
+      allTiers[1],
+      allTiers[3] || allTiers[2],
+      allTiers[allTiers.length - 1],
+    ].filter(Boolean);
 
-    const gridW = isWide ? w * 0.68 : w * 0.86;
-    const cardW = (gridW - w * 0.024) / 2;
-    const cardH = isWide ? h * 0.115 : h * 0.072;
+    const gridW = profile === 'wide' ? w * 0.66 : profile === 'square' ? w * 0.86 : w * 0.86;
+    const gap = minDim * 0.024;
+    const cardW = (gridW - gap) / 2;
+    const cardH =
+      profile === 'wide'
+        ? h * 0.105
+        : profile === 'square'
+        ? h * 0.095
+        : profile === 'portrait'
+        ? h * 0.086
+        : h * 0.072;
     const startX = (w - gridW) / 2;
-    const startY = isWide ? h * 0.24 : h * 0.25;
+    const startY =
+      profile === 'wide'
+        ? h * 0.215
+        : profile === 'square'
+        ? h * 0.21
+        : profile === 'portrait'
+        ? h * 0.22
+        : h * 0.24;
 
     featured.forEach((tier, i) => {
-      const stagger = easeOutQuint(clamp01((localT - 0.35 - i * 0.14) / 0.65));
+      const stagger = easeOutQuint(clamp01((localT - 0.32 - i * 0.13) / 0.62));
       if (stagger <= 0.01) return;
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const cx = startX + col * (cardW + w * 0.024);
-      const cy = startY + row * (cardH + h * 0.016) + (1 - stagger) * h * 0.022;
+      const cx = startX + col * (cardW + gap);
+      const cy = startY + row * (cardH + h * 0.016) + (1 - stagger) * h * 0.02;
 
       ctx.save();
       ctx.globalAlpha = stagger;
-      drawRoundedRectPath(ctx, cx, cy, cardW, cardH, Math.max(8, w * 0.012));
-      ctx.fillStyle = 'rgba(36, 9, 14, 0.82)';
+      drawRoundedRectPath(ctx, cx, cy, cardW, cardH, Math.max(8, minDim * 0.012));
+      ctx.fillStyle = 'rgba(36, 9, 14, 0.84)';
       ctx.fill();
       ctx.strokeStyle = colors.metallicAccent;
-      ctx.lineWidth = Math.max(1.2, w * 0.002);
+      ctx.lineWidth = Math.max(1.2, minDim * 0.002);
       ctx.stroke();
 
-      // Stem count
       ctx.fillStyle = '#FAF6F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${Math.round(isWide ? w * 0.02 : w * 0.032)}px ${headingCss}`;
-      ctx.fillText(tier.stemCount, cx + cardW * 0.08, cy + cardH * 0.5);
+      ctx.font = `600 ${Math.round(minDim * (profile === 'wide' ? 0.032 : 0.03))}px ${headingCss}`;
+      ctx.fillText(tier.stemCount, cx + cardW * 0.075, cy + cardH * 0.5);
 
-      // Bold gold-trimmed price tag on right
       const priceText = tier.price || 'Preorder';
       const pillW = cardW * 0.34;
       const pillH = cardH * 0.62;
-      const px = cx + cardW - pillW - cardW * 0.06;
+      const px = cx + cardW - pillW - cardW * 0.055;
       const py = cy + (cardH - pillH) / 2;
-      drawRoundedRectPath(ctx, px, py, pillW, pillH, Math.max(5, w * 0.008));
+      drawRoundedRectPath(ctx, px, py, pillW, pillH, Math.max(5, minDim * 0.008));
       ctx.fillStyle = '#FAF6F0';
       ctx.fill();
 
       ctx.fillStyle = colors.deepAccent;
       ctx.textAlign = 'center';
-      ctx.font = `800 ${Math.round(isWide ? w * 0.018 : w * 0.029)}px ${bodyCss}`;
+      ctx.font = `800 ${Math.round(minDim * (profile === 'wide' ? 0.028 : 0.027))}px ${bodyCss}`;
       ctx.fillText(priceText, px + pillW / 2, py + pillH * 0.52);
       ctx.restore();
     });
   } else if (sceneNum === 3) {
-    // Animated 6 Signature Rose Colour Swatches
     const swatches = [
       { label: 'Red', hex: '#8E1B24' },
       { label: 'Pink', hex: '#D97B8D' },
@@ -523,24 +629,39 @@ function drawValentinePromoOverlay(
       { label: 'White', hex: '#F9F6F1' },
       { label: 'Blue', hex: '#284C8C' },
     ];
-    const barW = isWide ? w * 0.78 : w * 0.88;
-    const pillW = (barW - w * 0.04) / 3;
-    const pillH = isWide ? h * 0.07 : h * 0.045;
+    const barW = profile === 'wide' ? w * 0.74 : w * 0.88;
+    const gapX = minDim * 0.02;
+    const pillW = (barW - gapX * 2) / 3;
+    const pillH =
+      profile === 'wide'
+        ? h * 0.072
+        : profile === 'square'
+        ? h * 0.068
+        : profile === 'portrait'
+        ? h * 0.056
+        : h * 0.045;
     const startX = (w - barW) / 2;
-    const startY = isWide ? h * 0.25 : h * 0.26;
+    const startY =
+      profile === 'wide'
+        ? h * 0.22
+        : profile === 'square'
+        ? h * 0.215
+        : profile === 'portrait'
+        ? h * 0.225
+        : h * 0.25;
 
     swatches.forEach((sw, i) => {
-      const stagger = easeOutQuint(clamp01((localT - 0.3 - i * 0.1) / 0.55));
+      const stagger = easeOutQuint(clamp01((localT - 0.28 - i * 0.09) / 0.52));
       if (stagger <= 0.01) return;
       const col = i % 3;
       const row = Math.floor(i / 3);
-      const px = startX + col * (pillW + w * 0.02);
-      const py = startY + row * (pillH + h * 0.014) + (1 - stagger) * h * 0.018;
+      const px = startX + col * (pillW + gapX);
+      const py = startY + row * (pillH + h * 0.015) + (1 - stagger) * h * 0.016;
 
       ctx.save();
       ctx.globalAlpha = stagger;
       drawRoundedRectPath(ctx, px, py, pillW, pillH, pillH / 2);
-      ctx.fillStyle = 'rgba(250, 246, 240, 0.92)';
+      ctx.fillStyle = 'rgba(250, 246, 240, 0.94)';
       ctx.fill();
       ctx.strokeStyle = colors.metallicAccent;
       ctx.lineWidth = 1.2;
@@ -558,30 +679,43 @@ function drawValentinePromoOverlay(
       ctx.fillStyle = '#361318';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = `700 ${Math.round(isWide ? w * 0.014 : w * 0.024)}px ${bodyCss}`;
+      ctx.font = `700 ${Math.round(minDim * (profile === 'wide' ? 0.025 : 0.024))}px ${bodyCss}`;
       ctx.fillText(sw.label, px + pillH * 0.96, py + pillH * 0.52);
       ctx.restore();
     });
   } else if (sceneNum === 4) {
-    // 2 Finishing Add-On Cards (Personalized Ribbon $10 / Baby's Breath Letters $15)
     const cards = [
       { title: 'Personalized Satin Ribbon', price: '$10', note: 'Complimentary on 50+ roses' },
       { title: "Baby's Breath Letters / Numbers", price: '$15 ea', note: 'Custom sculpted initials' },
     ];
-    const cardW = isWide ? w * 0.56 : w * 0.84;
-    const cardH = isWide ? h * 0.095 : h * 0.062;
+    const cardW = profile === 'wide' ? w * 0.54 : w * 0.84;
+    const cardH =
+      profile === 'wide'
+        ? h * 0.096
+        : profile === 'square'
+        ? h * 0.092
+        : profile === 'portrait'
+        ? h * 0.078
+        : h * 0.064;
     const startX = (w - cardW) / 2;
-    const startY = isWide ? h * 0.24 : h * 0.255;
+    const startY =
+      profile === 'wide'
+        ? h * 0.22
+        : profile === 'square'
+        ? h * 0.21
+        : profile === 'portrait'
+        ? h * 0.225
+        : h * 0.25;
 
     cards.forEach((c, i) => {
-      const stagger = easeOutQuint(clamp01((localT - 0.35 - i * 0.18) / 0.65));
+      const stagger = easeOutQuint(clamp01((localT - 0.32 - i * 0.16) / 0.6));
       if (stagger <= 0.01) return;
-      const cy = startY + i * (cardH + h * 0.016) + (1 - stagger) * h * 0.02;
+      const cy = startY + i * (cardH + h * 0.016) + (1 - stagger) * h * 0.018;
 
       ctx.save();
       ctx.globalAlpha = stagger;
-      drawRoundedRectPath(ctx, startX, cy, cardW, cardH, Math.max(8, w * 0.01));
-      ctx.fillStyle = 'rgba(36, 9, 14, 0.84)';
+      drawRoundedRectPath(ctx, startX, cy, cardW, cardH, Math.max(8, minDim * 0.01));
+      ctx.fillStyle = 'rgba(36, 9, 14, 0.86)';
       ctx.fill();
       ctx.strokeStyle = colors.metallicAccent;
       ctx.lineWidth = 1.4;
@@ -590,50 +724,64 @@ function drawValentinePromoOverlay(
       ctx.fillStyle = '#FAF6F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.font = `600 ${Math.round(isWide ? w * 0.018 : w * 0.03)}px ${headingCss}`;
+      ctx.font = `600 ${Math.round(minDim * 0.029)}px ${headingCss}`;
       ctx.fillText(c.title, startX + cardW * 0.05, cy + cardH * 0.48);
 
       ctx.fillStyle = '#F1C3AF';
-      ctx.font = `500 ${Math.round(isWide ? w * 0.012 : w * 0.02)}px ${bodyCss}`;
+      ctx.font = `500 ${Math.round(minDim * 0.02)}px ${bodyCss}`;
       ctx.fillText(c.note, startX + cardW * 0.05, cy + cardH * 0.78);
 
-      const pillW = cardW * 0.22;
-      const pillH = cardH * 0.56;
-      const px = startX + cardW - pillW - cardW * 0.045;
+      const pillW = cardW * 0.21;
+      const pillH = cardH * 0.58;
+      const px = startX + cardW - pillW - cardW * 0.04;
       const py = cy + (cardH - pillH) / 2;
-      drawRoundedRectPath(ctx, px, py, pillW, pillH, Math.max(5, w * 0.006));
+      drawRoundedRectPath(ctx, px, py, pillW, pillH, Math.max(5, minDim * 0.007));
       ctx.fillStyle = '#FAF6F0';
       ctx.fill();
 
       ctx.fillStyle = colors.deepAccent;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${Math.round(isWide ? w * 0.016 : w * 0.026)}px ${bodyCss}`;
+      ctx.font = `800 ${Math.round(minDim * 0.025)}px ${bodyCss}`;
       ctx.fillText(c.price, px + pillW / 2, py + pillH * 0.52);
       ctx.restore();
     });
   } else if (sceneNum === 6) {
-    // 3-Step Booking Cards + Accepted Payments Strip (Zelle · Cash App · Venmo · Apple Pay)
     const steps = [
       { num: '01', text: 'Order Form' },
       { num: '02', text: '24h Invoice' },
       { num: '03', text: '50% Deposit' },
     ];
-    const barW = isWide ? w * 0.76 : w * 0.88;
-    const stepW = (barW - w * 0.03) / 3;
-    const stepH = isWide ? h * 0.11 : h * 0.072;
+    const barW = profile === 'wide' ? w * 0.74 : w * 0.88;
+    const stepGap = minDim * 0.02;
+    const stepW = (barW - stepGap * 2) / 3;
+    const stepH =
+      profile === 'wide'
+        ? h * 0.108
+        : profile === 'square'
+        ? h * 0.095
+        : profile === 'portrait'
+        ? h * 0.084
+        : h * 0.072;
     const startX = (w - barW) / 2;
-    const startY = isWide ? h * 0.21 : h * 0.22;
+    const startY =
+      profile === 'wide'
+        ? h * 0.205
+        : profile === 'square'
+        ? h * 0.20
+        : profile === 'portrait'
+        ? h * 0.205
+        : h * 0.215;
 
     steps.forEach((st, i) => {
-      const stagger = easeOutQuint(clamp01((localT - 0.28 - i * 0.15) / 0.6));
+      const stagger = easeOutQuint(clamp01((localT - 0.26 - i * 0.14) / 0.55));
       if (stagger <= 0.01) return;
-      const sx = startX + i * (stepW + w * 0.015);
-      const sy = startY + (1 - stagger) * h * 0.02;
+      const sx = startX + i * (stepW + stepGap);
+      const sy = startY + (1 - stagger) * h * 0.018;
 
       ctx.save();
       ctx.globalAlpha = stagger;
-      drawRoundedRectPath(ctx, sx, sy, stepW, stepH, Math.max(6, w * 0.009));
+      drawRoundedRectPath(ctx, sx, sy, stepW, stepH, Math.max(6, minDim * 0.009));
       ctx.fillStyle = 'rgba(250, 246, 240, 0.95)';
       ctx.fill();
       ctx.strokeStyle = colors.metallicAccent;
@@ -643,30 +791,37 @@ function drawValentinePromoOverlay(
       ctx.fillStyle = colors.terracotta;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `800 ${Math.round(isWide ? w * 0.016 : w * 0.028)}px ${bodyCss}`;
+      ctx.font = `800 ${Math.round(minDim * 0.027)}px ${bodyCss}`;
       ctx.fillText(st.num, sx + stepW / 2, sy + stepH * 0.34);
 
       ctx.fillStyle = '#361318';
-      ctx.font = `700 ${Math.round(isWide ? w * 0.0135 : w * 0.024)}px ${bodyCss}`;
-      ctx.fillText(st.text, sx + stepW / 2, sy + stepH * 0.7);
+      ctx.font = `700 ${Math.round(minDim * 0.0235)}px ${bodyCss}`;
+      ctx.fillText(st.text, sx + stepW / 2, sy + stepH * 0.71);
       ctx.restore();
     });
 
-    // Spacious 2x2 Payment Method Lockup on Portrait (4-across on 16:9 Widescreen)
-    const payAnim = easeOutQuint(clamp01((localT - 0.78) / 0.65));
+    // 4-across crisp payment row on 16:9 / 1:1; balanced 2x2 lockup on 9:16 / 4:5
+    const payAnim = easeOutQuint(clamp01((localT - 0.72) / 0.6));
     if (payAnim > 0.01) {
-      const payY = startY + stepH + h * 0.02;
+      const payY = startY + stepH + h * 0.018;
       const methods = [
         { name: 'Zelle', dot: '#6D1ED4' },
         { name: 'Cash App', dot: '#00D632' },
         { name: 'Venmo', dot: '#008CFF' },
         { name: 'Apple Pay', dot: '#111111' },
       ];
-      const cols = isWide ? 4 : 2;
-      const gapX = w * 0.018;
+      const cols = profile === 'wide' || profile === 'square' ? 4 : 2;
+      const gapX = minDim * 0.018;
       const gapY = h * 0.012;
       const pillW = (barW - gapX * (cols - 1)) / cols;
-      const pillH = isWide ? h * 0.068 : h * 0.048;
+      const pillH =
+        profile === 'wide'
+          ? h * 0.068
+          : profile === 'square'
+          ? h * 0.064
+          : profile === 'portrait'
+          ? h * 0.056
+          : h * 0.048;
 
       methods.forEach((m, idx) => {
         const col = idx % cols;
@@ -684,15 +839,17 @@ function drawValentinePromoOverlay(
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(px + pillH * 0.48, py + pillH / 2, pillH * 0.21, 0, Math.PI * 2);
+        ctx.arc(px + pillH * 0.48, py + pillH / 2, pillH * 0.2, 0, Math.PI * 2);
         ctx.fillStyle = m.dot;
         ctx.fill();
 
         ctx.fillStyle = '#24090E';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.font = `700 ${Math.round(isWide ? w * 0.0135 : w * 0.026)}px ${bodyCss}`;
-        ctx.fillText(m.name, px + pillH * 0.84, py + pillH * 0.52);
+        ctx.font = `700 ${Math.round(
+          minDim * (cols === 4 && profile === 'square' ? 0.0205 : 0.024)
+        )}px ${bodyCss}`;
+        ctx.fillText(m.name, px + pillH * 0.82, py + pillH * 0.52);
         ctx.restore();
       });
     }
@@ -706,6 +863,7 @@ export interface MotionRenderOptions {
   headingFontId: StudioFontId;
   bodyFontId: StudioFontId;
   textureLayer?: TextureLayerConfig;
+  slideTextures?: Record<number, TextureLayerConfig>;
   brandColors?: BrandColors;
   carouselData?: CarouselData;
 }
@@ -723,10 +881,13 @@ export function renderMotionFrame(
     headingFontId,
     bodyFontId,
     textureLayer,
+    slideTextures,
     brandColors,
     carouselData,
   } = opts;
   const colors = brandColors || TUSCAN_TERRACOTTA_COLORS;
+  const profile = getLayoutProfile(w, h);
+  const minDim = Math.min(w, h);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -763,26 +924,27 @@ export function renderMotionFrame(
   const floatPanX = Math.sin(clampedTime * 0.45) * 0.015;
   const floatPanY = Math.cos(clampedTime * 0.35) * 0.01;
 
-  // 2. Scene Visual Vector Botanical Layer (4x Supersampled SVG Artwork)
-  const primaryPhoto = assets.photos[scene.photoId];
+  // 2. Scene Visual Vector Botanical Layer (or user's uploaded custom slide photo if set)
+  const primaryPhoto =
+    assets.customSlidePhotos?.[scene.sceneNumber] || assets.photos[scene.photoId];
   const secondaryPhoto = scene.secondaryPhotoId ? assets.photos[scene.secondaryPhotoId] : undefined;
 
   if (isIvoryFinale) {
-    const grad = ctx.createRadialGradient(w / 2, h / 2, w * 0.05, w / 2, h / 2, w * 0.72);
+    const grad = ctx.createRadialGradient(w / 2, h / 2, minDim * 0.05, w / 2, h / 2, Math.max(w, h) * 0.65);
     grad.addColorStop(0, '#FFFFFF');
     grad.addColorStop(1, colors.secondarySurface || '#F2E5DD');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Double editorial antique gold border framing Scene 7
-    const inset = Math.round(w * 0.042);
+    // Double editorial antique gold border framing Scene 7 cleanly in any ratio
+    const inset = Math.round(minDim * 0.042);
     ctx.strokeStyle = colors.metallicAccent || 'rgba(184, 150, 90, 0.72)';
-    ctx.lineWidth = Math.max(1.8, w * 0.0022);
+    ctx.lineWidth = Math.max(1.8, minDim * 0.0022);
     ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
 
-    const innerInset = inset + Math.round(w * 0.012);
+    const innerInset = inset + Math.round(minDim * 0.012);
     ctx.strokeStyle = 'rgba(184, 150, 90, 0.35)';
-    ctx.lineWidth = Math.max(1, w * 0.0012);
+    ctx.lineWidth = Math.max(1, minDim * 0.0012);
     ctx.strokeRect(innerInset, innerInset, w - innerInset * 2, h - innerInset * 2);
   } else if (scene.sceneNumber === 2) {
     const photoFade = clamp01((sceneProgress - 0.25) / 0.48);
@@ -795,8 +957,8 @@ export function renderMotionFrame(
     drawRadialUnfoldingRose(
       ctx,
       w * 0.5,
-      h * 0.48,
-      Math.min(w, h) * 0.48,
+      h * 0.5,
+      minDim * 0.46,
       clamp01(sceneProgress * 1.45),
       1 - photoFade * 0.78,
       colors.terracotta || '#C46D53'
@@ -830,16 +992,9 @@ export function renderMotionFrame(
     }
   }
 
-  // 3. Atmospheric Scrim, Floating Gold Bokeh & Champagne Light Sweep
+  // 3. Cached Atmospheric Scrim, Gold Bokeh & Champagne Light Sweep
   if (!isIvoryFinale) {
-    const scrim = ctx.createLinearGradient(0, 0, 0, h);
-    scrim.addColorStop(0, 'rgba(32, 8, 12, 0.54)');
-    scrim.addColorStop(0.42, 'rgba(32, 8, 12, 0.28)');
-    scrim.addColorStop(0.68, 'rgba(28, 7, 11, 0.76)');
-    scrim.addColorStop(1, 'rgba(22, 5, 9, 0.94)');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 0, w, h);
-
+    ctx.drawImage(getScrimSprite(h), 0, 0, w, h);
     drawFloatingGoldBokeh(ctx, w, h, clampedTime, 12, colors.metallicAccent || '#B8965A');
   }
 
@@ -855,31 +1010,57 @@ export function renderMotionFrame(
 
   // 4. Shaded 3D Tumbling Rose Petals
   if (isIvoryFinale) {
-    const logoZone = {
-      x: w * 0.5,
-      y: h * 0.39,
-      rw: w * 0.34,
-      rh: h * 0.22,
-      settleProgress: easeOutCubic(clamp01(sceneProgress * 1.25)),
-    };
+    const logoZone =
+      profile === 'wide'
+        ? {
+            x: w * 0.5,
+            y: h * 0.5,
+            rw: w * 0.41,
+            rh: h * 0.35,
+            settleProgress: easeOutCubic(clamp01(sceneProgress * 1.25)),
+          }
+        : {
+            x: w * 0.5,
+            y: h * 0.54,
+            rw: w * 0.38,
+            rh: h * 0.36,
+            settleProgress: easeOutCubic(clamp01(sceneProgress * 1.25)),
+          };
     drawDriftingPetals(ctx, w, h, clampedTime, scene.petalDensity, logoZone);
   } else {
     drawDriftingPetals(ctx, w, h, clampedTime, scene.petalDensity);
   }
 
-  // 5. Top Clear Corner Master Brand Header on Scenes 1-6 (Clean Transparent PNG Logo)
+  // 5. Top Clear Corner Master Brand Header on Scenes 1-6 (Proportionally scaled per ratio)
   if (!isIvoryFinale && assets.masterLogo) {
     const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
     const isCircularEmblem = ratio >= 0.78 && ratio <= 1.28;
-    const badgeH = Math.round(h * (isCircularEmblem ? 0.088 : 0.064));
+    const badgeH = Math.round(
+      h *
+        (profile === 'wide'
+          ? isCircularEmblem
+            ? 0.11
+            : 0.082
+          : profile === 'square'
+          ? isCircularEmblem
+            ? 0.105
+            : 0.08
+          : profile === 'portrait'
+          ? isCircularEmblem
+            ? 0.095
+            : 0.072
+          : isCircularEmblem
+          ? 0.088
+          : 0.064)
+    );
     const badgeW = badgeH * ratio;
     const padX = badgeW * (isCircularEmblem ? 0.14 : 0.18);
     const padY = badgeH * (isCircularEmblem ? 0.14 : 0.16);
     const bx = (w - badgeW) * 0.5;
-    const by = Math.round(h * 0.036);
+    const by = Math.round(h * (profile === 'tall' ? 0.036 : 0.028));
     const boxW = badgeW + padX * 2;
     const boxH = badgeH + padY * 2;
-    const cornerRadius = isCircularEmblem ? Math.min(boxW, boxH) * 0.5 : Math.max(4, w * 0.006);
+    const cornerRadius = isCircularEmblem ? Math.min(boxW, boxH) * 0.5 : Math.max(4, minDim * 0.006);
 
     ctx.save();
     drawRoundedRectPath(ctx, bx - padX, by - padY, boxW, boxH, cornerRadius);
@@ -898,6 +1079,7 @@ export function renderMotionFrame(
       ctx,
       w,
       h,
+      profile,
       scene.sceneNumber,
       localT,
       colors,
@@ -911,7 +1093,7 @@ export function renderMotionFrame(
   const textEnter = easeOutQuint(clamp01((localT - 0.16) / 0.9));
   const animParams = (
     anim: MotionTextAnimation
-  ): { dy: number; scale: number; alpha: number; letterPx: number; blurPx: number; ruleRatio: number } => {
+  ): { dy: number; scale: number; alpha: number; letterPx: number; shimmerSpread: number; ruleRatio: number } => {
     switch (anim) {
       case 'scale_reveal':
         return {
@@ -919,7 +1101,7 @@ export function renderMotionFrame(
           scale: 1.07 - 0.07 * textEnter,
           alpha: textEnter,
           letterPx: 1,
-          blurPx: 0,
+          shimmerSpread: 0,
           ruleRatio: textEnter,
         };
       case 'kinetic_split':
@@ -928,7 +1110,7 @@ export function renderMotionFrame(
           scale: 1,
           alpha: textEnter,
           letterPx: 2,
-          blurPx: 0,
+          shimmerSpread: 0,
           ruleRatio: easeOutQuint(clamp01((localT - 0.25) / 0.75)),
         };
       case 'letter_glide':
@@ -936,17 +1118,17 @@ export function renderMotionFrame(
           dy: (1 - textEnter) * h * 0.01,
           scale: 1,
           alpha: textEnter,
-          letterPx: Math.round((1 - textEnter) * (w * 0.014)),
-          blurPx: 0,
+          letterPx: Math.round((1 - textEnter) * (minDim * 0.014)),
+          shimmerSpread: 0,
           ruleRatio: textEnter,
         };
       case 'blur_focus':
         return {
           dy: (1 - textEnter) * h * 0.018,
-          scale: 1.03 - 0.03 * textEnter,
+          scale: 1.035 - 0.035 * textEnter,
           alpha: textEnter,
           letterPx: 1,
-          blurPx: Math.round((1 - textEnter) * 7),
+          shimmerSpread: (1 - textEnter) * 0.06,
           ruleRatio: textEnter,
         };
       case 'editorial_rise':
@@ -956,7 +1138,7 @@ export function renderMotionFrame(
           scale: 1,
           alpha: textEnter,
           letterPx: 1,
-          blurPx: 0,
+          shimmerSpread: 0,
           ruleRatio: textEnter,
         };
     }
@@ -965,65 +1147,178 @@ export function renderMotionFrame(
   const motionOffset = animParams(scene.textAnimation);
 
   if (isIvoryFinale) {
-    const logoCenterY = h * 0.37;
-    const revealEase = easeOutQuint(clamp01(localT / 1.1));
-    const revealScale = 0.92 + 0.08 * revealEase;
-    ctx.save();
-    ctx.globalAlpha = easeOutCubic(clamp01(localT / 0.7));
-    ctx.translate(w / 2, logoCenterY);
-    ctx.scale(revealScale, revealScale);
+    if (profile === 'wide') {
+      // 16:9 Widescreen Cinema Scene 7 Finale: Grand Horizontal Split Atelier Plate
+      const revealEase = easeOutQuint(clamp01(localT / 1.1));
+      const revealScale = 0.93 + 0.07 * revealEase;
 
-    if (assets.masterLogo) {
-      const targetH = Math.min(h * 0.36, w * 0.56);
-      const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
-      const targetW = targetH * ratio;
-      ctx.drawImage(assets.masterLogo, -targetW / 2, -targetH / 2, targetW, targetH);
-    } else {
-      ctx.fillStyle = colors.deepAccent;
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(clamp01(localT / 0.7));
+      ctx.translate(w * 0.28, h * 0.5);
+      ctx.scale(revealScale, revealScale);
+      if (assets.masterLogo) {
+        const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
+        const maxH = h * 0.56;
+        const maxW = w * 0.34;
+        let targetH = maxH;
+        let targetW = targetH * ratio;
+        if (targetW > maxW) {
+          targetW = maxW;
+          targetH = targetW / ratio;
+        }
+        ctx.drawImage(assets.masterLogo, -targetW / 2, -targetH / 2, targetW, targetH);
+      } else {
+        ctx.fillStyle = colors.deepAccent;
+        ctx.textAlign = 'center';
+        ctx.font = `600 ${Math.round(minDim * 0.06)}px ${headingCss}`;
+        ctx.fillText('Grace & Vine Floral', 0, 0);
+      }
+      ctx.restore();
+
+      // Center vertical antique gold hairline divider
+      const divH = h * 0.44 * motionOffset.ruleRatio;
+      ctx.fillStyle = colors.metallicAccent || '#B8965A';
+      ctx.fillRect(w * 0.495, h * 0.5 - divH / 2, Math.max(2, minDim * 0.0022), divH);
+
+      // Right-column Grand CTA, Preorder Dates Pill, Handle & Tagline
+      const rx = w * 0.72;
+      ctx.save();
+      ctx.globalAlpha = motionOffset.alpha;
+      ctx.translate(0, motionOffset.dy);
       ctx.textAlign = 'center';
-      ctx.font = `600 ${Math.round(w * 0.04)}px ${headingCss}`;
-      ctx.fillText('Grace & Vine Floral', 0, 0);
+
+      ctx.fillStyle = colors.deepAccent;
+      ctx.font = `600 ${Math.round(minDim * 0.056)}px ${headingCss}`;
+      ctx.fillText(scene.headline, rx, h * 0.41);
+
+      const dateBadgeW = w * 0.32;
+      const dateBadgeH = h * 0.068;
+      drawRoundedRectPath(ctx, rx - dateBadgeW / 2, h * 0.475, dateBadgeW, dateBadgeH, dateBadgeH / 2);
+      ctx.fillStyle = colors.deepAccent;
+      ctx.fill();
+      ctx.fillStyle = '#FAF6F0';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(minDim * 0.023)}px ${bodyCss}`;
+      ctx.fillText('PREORDERS OPEN JAN 3 – JAN 31, 2027', rx, h * 0.475 + dateBadgeH * 0.52);
+
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#6D4548';
+      ctx.font = `600 ${Math.round(minDim * 0.03)}px ${bodyCss}`;
+      ctx.fillText(scene.kicker || '@gvfloral', rx, h * 0.62);
+
+      ctx.fillStyle = colors.terracotta || '#C46D53';
+      ctx.font = `italic 500 ${Math.round(minDim * 0.032)}px ${headingCss}`;
+      ctx.fillText(scene.subline || 'Rooted in Grace', rx, h * 0.695);
+      ctx.restore();
+    } else {
+      // Stacked Editorial Scene 7 Finale calibrated per 9:16 / 4:5 / 1:1
+      const logoCenterY =
+        profile === 'square' ? h * 0.315 : profile === 'portrait' ? h * 0.345 : h * 0.365;
+      const ruleY =
+        profile === 'square' ? h * 0.535 : profile === 'portrait' ? h * 0.565 : h * 0.585;
+      const headY =
+        profile === 'square' ? h * 0.625 : profile === 'portrait' ? h * 0.645 : h * 0.665;
+      const badgeY =
+        profile === 'square' ? h * 0.67 : profile === 'portrait' ? h * 0.685 : h * 0.705;
+      const kickerY =
+        profile === 'square' ? h * 0.80 : profile === 'portrait' ? h * 0.80 : h * 0.805;
+      const subY =
+        profile === 'square' ? h * 0.86 : profile === 'portrait' ? h * 0.855 : h * 0.85;
+
+      const revealEase = easeOutQuint(clamp01(localT / 1.1));
+      const revealScale = 0.92 + 0.08 * revealEase;
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(clamp01(localT / 0.7));
+      ctx.translate(w / 2, logoCenterY);
+      ctx.scale(revealScale, revealScale);
+
+      if (assets.masterLogo) {
+        const ratio = assets.masterLogo.naturalWidth / Math.max(1, assets.masterLogo.naturalHeight);
+        const maxH = h * (profile === 'square' ? 0.33 : 0.35);
+        const maxW = w * 0.62;
+        let targetH = maxH;
+        let targetW = targetH * ratio;
+        if (targetW > maxW) {
+          targetW = maxW;
+          targetH = targetW / ratio;
+        }
+        ctx.drawImage(assets.masterLogo, -targetW / 2, -targetH / 2, targetW, targetH);
+      } else {
+        ctx.fillStyle = colors.deepAccent;
+        ctx.textAlign = 'center';
+        ctx.font = `600 ${Math.round(minDim * 0.05)}px ${headingCss}`;
+        ctx.fillText('Grace & Vine Floral', 0, 0);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = motionOffset.alpha;
+      ctx.translate(0, motionOffset.dy);
+      ctx.textAlign = 'center';
+
+      const ruleHalfW = minDim * 0.14 * motionOffset.ruleRatio;
+      ctx.fillStyle = colors.metallicAccent || '#B8965A';
+      ctx.fillRect(w / 2 - ruleHalfW, ruleY, ruleHalfW * 2, Math.max(1.8, minDim * 0.0022));
+
+      ctx.fillStyle = colors.deepAccent;
+      ctx.font = `600 ${Math.round(minDim * (profile === 'square' ? 0.044 : 0.048))}px ${headingCss}`;
+      ctx.fillText(scene.headline, w / 2, headY);
+
+      const dateBadgeW = w * (profile === 'square' ? 0.66 : 0.68);
+      const dateBadgeH = h * (profile === 'square' ? 0.058 : profile === 'portrait' ? 0.052 : 0.042);
+      drawRoundedRectPath(ctx, w / 2 - dateBadgeW / 2, badgeY, dateBadgeW, dateBadgeH, dateBadgeH / 2);
+      ctx.fillStyle = colors.deepAccent;
+      ctx.fill();
+      ctx.fillStyle = '#FAF6F0';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(minDim * 0.025)}px ${bodyCss}`;
+      ctx.fillText('PREORDERS OPEN JAN 3 – JAN 31, 2027', w / 2, badgeY + dateBadgeH * 0.52);
+
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#6D4548';
+      ctx.font = `600 ${Math.round(minDim * 0.03)}px ${bodyCss}`;
+      ctx.fillText(scene.kicker || '@gvfloral', w / 2, kickerY);
+
+      ctx.fillStyle = colors.terracotta || '#C46D53';
+      ctx.font = `italic 500 ${Math.round(minDim * 0.031)}px ${headingCss}`;
+      ctx.fillText(scene.subline || 'Rooted in Grace', w / 2, subY);
+      ctx.restore();
     }
-    ctx.restore();
-
-    ctx.save();
-    ctx.globalAlpha = motionOffset.alpha;
-    ctx.translate(0, motionOffset.dy);
-    ctx.textAlign = 'center';
-
-    const ruleHalfW = w * 0.14 * motionOffset.ruleRatio;
-    ctx.fillStyle = colors.metallicAccent || '#B8965A';
-    ctx.fillRect(w / 2 - ruleHalfW, h * 0.59, ruleHalfW * 2, Math.max(1.8, w * 0.0022));
-
-    ctx.fillStyle = colors.deepAccent;
-    ctx.font = `600 ${Math.round(w * (w > h ? 0.038 : 0.048))}px ${headingCss}`;
-    ctx.fillText(scene.headline, w / 2, h * 0.67);
-
-    // Preorder Dates Badge Pill on Finale
-    const dateBadgeW = w * (w > h ? 0.34 : 0.64);
-    const dateBadgeH = h * (w > h ? 0.062 : 0.042);
-    drawRoundedRectPath(ctx, w / 2 - dateBadgeW / 2, h * 0.705, dateBadgeW, dateBadgeH, dateBadgeH / 2);
-    ctx.fillStyle = colors.deepAccent;
-    ctx.fill();
-    ctx.fillStyle = '#FAF6F0';
-    ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.round(w * (w > h ? 0.015 : 0.025))}px ${bodyCss}`;
-    ctx.fillText('PREORDERS OPEN JAN 3 – JAN 31, 2027', w / 2, h * 0.705 + dateBadgeH * 0.52);
-
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#6D4548';
-    ctx.font = `600 ${Math.round(w * (w > h ? 0.02 : 0.03))}px ${bodyCss}`;
-    ctx.fillText(scene.kicker || '@gvfloral', w / 2, h * 0.8);
-
-    ctx.fillStyle = colors.terracotta || '#C46D53';
-    ctx.font = `italic 500 ${Math.round(w * (w > h ? 0.022 : 0.03))}px ${headingCss}`;
-    ctx.fillText(scene.subline || 'Rooted in Grace', w / 2, h * 0.845);
-    ctx.restore();
   } else {
+    // Scenes 1-6: Aspect-aware lower editorial copy & footer lockup
     const hasPromoGridAbove =
       scene.sceneNumber === 2 || scene.sceneNumber === 3 || scene.sceneNumber === 4 || scene.sceneNumber === 6;
-    const textAnchorY = hasPromoGridAbove ? h * 0.72 : h * 0.68;
-    const maxTextW = w * 0.84;
+
+    const textAnchorY =
+      profile === 'wide'
+        ? hasPromoGridAbove
+          ? h * 0.705
+          : h * 0.67
+        : profile === 'square'
+        ? hasPromoGridAbove
+          ? h * 0.695
+          : h * 0.66
+        : profile === 'portrait'
+        ? hasPromoGridAbove
+          ? h * 0.715
+          : h * 0.68
+        : hasPromoGridAbove
+        ? h * 0.72
+        : h * 0.68;
+
+    const maxTextW = profile === 'wide' ? w * 0.76 : w * 0.85;
+    const headFontSize = Math.round(
+      minDim *
+        (profile === 'wide'
+          ? 0.062
+          : profile === 'square'
+          ? 0.05
+          : profile === 'portrait'
+          ? 0.054
+          : 0.064)
+    );
+    const kickerFontSize = Math.round(minDim * (profile === 'wide' ? 0.023 : 0.023));
+    const subFontSize = Math.round(minDim * (profile === 'wide' ? 0.029 : 0.026));
 
     ctx.save();
     ctx.globalAlpha = motionOffset.alpha;
@@ -1031,32 +1326,30 @@ export function renderMotionFrame(
     ctx.scale(motionOffset.scale, motionOffset.scale);
     ctx.textAlign = 'center';
 
-    if (motionOffset.blurPx > 0 && 'filter' in ctx) {
-      ctx.filter = `blur(${motionOffset.blurPx}px)`;
-    }
-
     // Gold hairline accent rule expanding horizontally
-    const ruleW = w * 0.16 * motionOffset.ruleRatio;
+    const ruleW = minDim * 0.16 * motionOffset.ruleRatio;
+    const ruleOffsetY = -h * (profile === 'square' ? 0.13 : profile === 'wide' ? 0.145 : 0.135);
+    const kickerOffsetY = -h * (profile === 'square' ? 0.095 : profile === 'wide' ? 0.105 : 0.102);
+
     ctx.fillStyle = colors.metallicAccent || '#B8965A';
-    ctx.fillRect(-ruleW / 2, -h * 0.138, ruleW, Math.max(1.8, w * 0.002));
+    ctx.fillRect(-ruleW / 2, ruleOffsetY, ruleW, Math.max(1.8, minDim * 0.002));
 
     // Kicker
     ctx.fillStyle = '#F1C3AF';
-    ctx.font = `700 ${Math.round(w * (w > h ? 0.016 : 0.024))}px ${bodyCss}`;
+    ctx.font = `700 ${kickerFontSize}px ${bodyCss}`;
     if ('letterSpacing' in ctx) {
       (ctx as any).letterSpacing = `${Math.max(2, motionOffset.letterPx)}px`;
     }
-    ctx.fillText(scene.kicker.toUpperCase(), 0, -h * 0.105);
+    ctx.fillText(scene.kicker.toUpperCase(), 0, kickerOffsetY);
 
-    // Main Headline with true clip-masked staggered line rise
-    const headFontSize = Math.round(w * (w > h ? 0.044 : 0.064));
+    // Main Headline with clip-masked staggered line rise & zero-lag optical focus settle
     ctx.fillStyle = '#FDF8F0';
     ctx.font = `600 ${headFontSize}px ${headingCss}`;
     if ('letterSpacing' in ctx) {
       (ctx as any).letterSpacing = `${motionOffset.letterPx}px`;
     }
     const lines = wrapTextLines(ctx, scene.headline, maxTextW);
-    let cursorY = -h * 0.042;
+    let cursorY = -h * (profile === 'square' ? 0.032 : 0.04);
     const lineStep = headFontSize * 1.08;
 
     lines.forEach((line, lIdx) => {
@@ -1066,6 +1359,16 @@ export function renderMotionFrame(
       ctx.beginPath();
       ctx.rect(-w / 2, clipTop, w, lineStep * 1.15);
       ctx.clip();
+
+      // Optical focus halo substitute for expensive CSS canvas blur
+      if (motionOffset.shimmerSpread > 0.004) {
+        ctx.save();
+        ctx.scale(1 + motionOffset.shimmerSpread, 1 + motionOffset.shimmerSpread * 0.6);
+        ctx.globalAlpha = motionOffset.alpha * lineT * 0.22;
+        ctx.fillText(line, 0, cursorY + (1 - lineT) * lineStep * 0.7);
+        ctx.restore();
+      }
+
       ctx.globalAlpha = motionOffset.alpha * lineT;
       ctx.fillText(line, 0, cursorY + (1 - lineT) * lineStep * 0.7);
       ctx.restore();
@@ -1075,62 +1378,96 @@ export function renderMotionFrame(
     if ('letterSpacing' in ctx) {
       (ctx as any).letterSpacing = '0px';
     }
-    if ('filter' in ctx) {
-      ctx.filter = 'none';
-    }
 
-    // Subline
+    // Subline (capped cleanly above bottom signature)
     ctx.fillStyle = '#FAF6F0';
-    ctx.font = `400 ${Math.round(w * (w > h ? 0.02 : 0.029))}px ${bodyCss}`;
-    const subLines = wrapTextLines(ctx, scene.subline, maxTextW * 0.92);
-    let subY = cursorY + h * 0.016 + motionOffset.dy * 0.4;
+    ctx.font = `400 ${subFontSize}px ${bodyCss}`;
+    const subLines = wrapTextLines(ctx, scene.subline, maxTextW * 0.94);
+    let subY = cursorY + h * (profile === 'square' || profile === 'wide' ? 0.012 : 0.016) + motionOffset.dy * 0.35;
     for (const sLine of subLines) {
       ctx.fillText(sLine, 0, subY);
-      subY += headFontSize * 0.56;
+      subY += subFontSize * 1.32;
     }
+    ctx.restore();
 
-    // Bottom atelier signature
-    ctx.fillStyle = 'rgba(241, 195, 175, 0.9)';
-    ctx.font = `600 ${Math.round(w * (w > h ? 0.015 : 0.021))}px ${bodyCss}`;
-    ctx.fillText('Grace & Vine Floral · @gvfloral', 0, h * 0.215);
+    // Pinned crisp bottom signature in absolute canvas coordinates synced to slide handle
+    ctx.save();
+    ctx.globalAlpha = motionOffset.alpha;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(241, 195, 175, 0.92)';
+    ctx.font = `600 ${Math.round(minDim * 0.021)}px ${bodyCss}`;
+    const handleSig = carouselData?.slide1?.footer?.trim() || '@gvfloral';
+    ctx.fillText(`Grace & Vine Floral · ${handleSig}`, w / 2, h * 0.948);
     ctx.restore();
   }
 
-  // 8. Active Studio Texture & Film Grain Overlay (when enabled)
-  if (textureLayer && textureLayer.visible && textureLayer.textureId !== 'none') {
-    const tileUrl = generateTextureTileDataUrl(textureLayer.textureId);
+  // 8. Active Studio Texture & Surface Overlay (matches SlideRenderer cover-spread & cqw scaling)
+  const activeTex =
+    (slideTextures && slideTextures[scene.sceneNumber]) || textureLayer;
+
+  if (activeTex && activeTex.visible && activeTex.textureId !== 'none') {
+    const tileUrl = generateTextureTileDataUrl(activeTex.textureId);
     if (tileUrl) {
-      let texImg = motionTexCache.get(textureLayer.textureId);
+      let texImg = motionTexCache.get(activeTex.textureId);
       if (!texImg) {
         texImg = new Image();
         texImg.src = tileUrl;
-        motionTexCache.set(textureLayer.textureId, texImg);
+        motionTexCache.set(activeTex.textureId, texImg);
       }
       if (texImg.complete && texImg.naturalWidth > 0) {
-        const pattern = ctx.createPattern(texImg, 'repeat');
-        if (pattern) {
-          ctx.save();
-          ctx.globalAlpha = Math.max(0.05, Math.min(1, textureLayer.opacity / 100));
-          ctx.globalCompositeOperation =
-            textureLayer.blendMode === 'screen'
-              ? 'screen'
-              : textureLayer.blendMode === 'overlay'
-              ? 'overlay'
-              : textureLayer.blendMode === 'soft-light'
-              ? 'soft-light'
-              : textureLayer.blendMode === 'multiply'
-              ? 'multiply'
-              : 'source-over';
-          const scaleFactor = Math.max(0.4, (textureLayer.scale || 100) / 100);
-          ctx.scale(scaleFactor, scaleFactor);
-          ctx.fillStyle = pattern;
-          ctx.fillRect(0, 0, w / scaleFactor, h / scaleFactor);
-          ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.05, Math.min(1, activeTex.opacity / 100));
+        ctx.globalCompositeOperation =
+          activeTex.blendMode === 'screen'
+            ? 'screen'
+            : activeTex.blendMode === 'overlay'
+            ? 'overlay'
+            : activeTex.blendMode === 'soft-light'
+            ? 'soft-light'
+            : activeTex.blendMode === 'multiply'
+            ? 'multiply'
+            : 'source-over';
+
+        const posXPct = Math.max(0, Math.min(100, activeTex.posX ?? 50)) / 100;
+        const posYPct = Math.max(0, Math.min(100, activeTex.posY ?? 50)) / 100;
+
+        if (isCoverSpreadTexture(activeTex.textureId)) {
+          const zoom = Math.max(1, (activeTex.scale || 100) / 100);
+          const drawW = w * zoom;
+          const drawH = h * zoom;
+          const drawX = (w - drawW) * posXPct;
+          const drawY = (h - drawH) * posYPct;
+          ctx.drawImage(texImg, drawX, drawY, drawW, drawH);
+        } else {
+          const pattern = ctx.createPattern(texImg, 'repeat');
+          if (pattern) {
+            // Proportional 56% container-width scaling matching SlideRenderer cqw scale
+            const tileDisplayPx = (w * Math.max(14, (activeTex.scale || 100) * 0.56)) / 100;
+            const ratio = tileDisplayPx / texImg.naturalWidth;
+            const offsetX = (posXPct - 0.5) * w;
+            const offsetY = (posYPct - 0.5) * h;
+            if (typeof pattern.setTransform === 'function') {
+              const m = new DOMMatrix();
+              m.translateSelf(offsetX, offsetY);
+              m.scaleSelf(ratio, ratio);
+              pattern.setTransform(m);
+              ctx.fillStyle = pattern;
+              ctx.fillRect(0, 0, w, h);
+            } else {
+              ctx.translate(offsetX, offsetY);
+              ctx.scale(ratio, ratio);
+              ctx.fillStyle = pattern;
+              ctx.fillRect(-offsetX / ratio, -offsetY / ratio, w / ratio, h / ratio);
+            }
+          }
         }
+        ctx.restore();
       }
     }
   }
 
-  // 9. Per-Scene Opening Transition Effect
-  drawTransitionOverlay(ctx, w, h, scene.transition, clamp01(localT / 0.72), colors);
+  // 9. Per-Scene Opening Transition Effect (Scene 1 starts partially open so Frame 0 thumbnail is never blank)
+  const rawTransProg = clamp01(localT / 0.72);
+  const transProg = scene.sceneNumber === 1 ? 0.48 + rawTransProg * 0.52 : rawTransProg;
+  drawTransitionOverlay(ctx, w, h, scene.transition, transProg, colors);
 }

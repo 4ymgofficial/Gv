@@ -1,6 +1,11 @@
 const trimmedLogoCache = new Map<string, string>();
 const inFlightLogoCache = new Map<string, Promise<string>>();
 
+export function getCachedProcessedLogo(dataUrl: string | null | undefined): string | null {
+  if (!dataUrl) return null;
+  return trimmedLogoCache.get(dataUrl) || null;
+}
+
 /**
  * Produces a crystal-clear, halo-free transparent PNG from any Grace & Vine logo source:
  * 1. Auto-detects and strips dark/mismatched screenshot frame borders (e.g. SmartSelect edges).

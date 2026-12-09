@@ -16,15 +16,47 @@ function seededRand(seed: number): () => number {
   };
 }
 
+/**
+ * Textures whose look relies on full-canvas lighting, directional gradients, plush radial velvet,
+ * brushed champagne sheen, or flowing marble veining — must cover the full slide (no-repeat)
+ * rather than repeating as small tiled squares.
+ */
+export function isCoverSpreadTexture(textureId?: string): boolean {
+  if (!textureId || textureId === 'none') return false;
+  return (
+    textureId.startsWith('grad_') ||
+    textureId.startsWith('overlay_light') ||
+    textureId.startsWith('overlay_grad') ||
+    textureId === 'overlay_haze' ||
+    textureId === 'overlay_shadows' ||
+    textureId === 'fabric_velvet' ||
+    textureId === 'fabric_satin' ||
+    textureId === 'fabric_silk' ||
+    textureId === 'surface_marble' ||
+    textureId === 'surface_metallic_gold' ||
+    textureId === 'surface_terracotta'
+  );
+}
+
+/**
+ * Draw a callback toroidally across all 9 wrapped offsets so repeating tiles have ZERO seams.
+ */
+function drawToroidalWrapped(size: number, drawFn: (ox: number, oy: number) => void): void {
+  for (let dy = -size; dy <= size; dy += size) {
+    for (let dx = -size; dx <= size; dx += size) {
+      drawFn(dx, dy);
+    }
+  }
+}
+
 export function generateTextureTileDataUrl(textureId: string): string {
   if (!textureId || textureId === 'none') return '';
   const cached = tileCache.get(textureId);
   if (cached) return cached;
 
   if (typeof document === 'undefined') return '';
-  const size = textureId.startsWith('grad_') || textureId.startsWith('overlay_light') || textureId.startsWith('fabric_satin') || textureId.startsWith('fabric_silk')
-    ? 512
-    : 320;
+  const coverSpread = isCoverSpreadTexture(textureId);
+  const size = coverSpread ? 960 : 384;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -42,29 +74,34 @@ export function generateTextureTileDataUrl(textureId: string): string {
     case 'paper_fine_luxury':
     case 'paper_soft_ivory':
     case 'paper_fine_stationery': {
-      // Tactile fine stationery grain + delicate micro speckles
+      // Tactile fine stationery grain + delicate micro speckles (384x384 seamless)
       const img = ctx.createImageData(size, size);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
-        const v = 225 + (rand() - 0.5) * 34;
+        const v = 228 + (rand() - 0.5) * 30;
         d[i] = Math.min(255, Math.max(0, v));
         d[i + 1] = Math.min(255, Math.max(0, v - 6));
         d[i + 2] = Math.min(255, Math.max(0, v - 14));
-        d[i + 3] = Math.round(95 + rand() * 65);
+        d[i + 3] = Math.round(92 + rand() * 58);
       }
       ctx.putImageData(img, 0, 0);
-      // Soft cotton tooth streaks
+
+      // Toroidally wrapped cotton tooth streaks — zero border clipping
       ctx.strokeStyle = 'rgba(130, 95, 78, 0.14)';
-      ctx.lineWidth = 0.7;
+      ctx.lineWidth = 0.8;
       for (let i = 0; i < 420; i++) {
         const x = rand() * size;
         const y = rand() * size;
-        const len = 3 + rand() * 9;
+        const len = 3 + rand() * 10;
         const ang = rand() * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
-        ctx.stroke();
+        const ex = x + Math.cos(ang) * len;
+        const ey = y + Math.sin(ang) * len;
+        drawToroidalWrapped(size, (ox, oy) => {
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy);
+          ctx.lineTo(ex + ox, ey + oy);
+          ctx.stroke();
+        });
       }
       break;
     }
@@ -72,47 +109,79 @@ export function generateTextureTileDataUrl(textureId: string): string {
     case 'paper_handmade_cotton':
     case 'paper_watercolour':
     case 'paper_embossed': {
-      // Heavy cold-press watercolor & deckle cotton fiber pits
+      // Authentic cold-press deckle cotton paper — organic periodic clouds + wrapped cotton fibers
       const img = ctx.createImageData(size, size);
       const d = img.data;
       for (let y = 0; y < size; y++) {
+        const py = (y / size) * Math.PI * 2;
         for (let x = 0; x < size; x++) {
+          const px = (x / size) * Math.PI * 2;
           const i = (y * size + x) * 4;
-          const wave =
-            Math.sin((x / size) * Math.PI * 12) * Math.cos((y / size) * Math.PI * 10) * 14 +
-            Math.sin(((x + y) / size) * Math.PI * 22) * 8;
-          const n = 224 + wave + (rand() - 0.5) * 36;
+          const organicTooth =
+            Math.sin(px * 2 + 0.4) * Math.cos(py * 2 - 0.3) * 7 +
+            Math.sin(px * 3 - py * 2 + 1.1) * 5 +
+            Math.cos(px * 5 + py * 3) * 3.5;
+          const n = 225 + organicTooth + (rand() - 0.5) * 34;
           d[i] = Math.min(255, Math.max(0, n));
           d[i + 1] = Math.min(255, Math.max(0, n - 8));
-          d[i + 2] = Math.min(255, Math.max(0, n - 18));
-          d[i + 3] = 145;
+          d[i + 2] = Math.min(255, Math.max(0, n - 17));
+          d[i + 3] = 148;
         }
       }
       ctx.putImageData(img, 0, 0);
-      // Organic cotton threads
-      for (let i = 0; i < 550; i++) {
-        ctx.strokeStyle = rand() > 0.5 ? 'rgba(110,75,58,0.18)' : 'rgba(255,252,246,0.35)';
+
+      // Soft periodic cotton pulp clouds (toroidally wrapped)
+      for (let i = 0; i < 42; i++) {
+        const rx = rand() * size;
+        const ry = rand() * size;
+        const r = 18 + rand() * 34;
+        const warm = rand() > 0.45;
+        drawToroidalWrapped(size, (ox, oy) => {
+          const cx = rx + ox;
+          const cy = ry + oy;
+          if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) return;
+          const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+          g.addColorStop(0, warm ? 'rgba(176, 134, 110, 0.10)' : 'rgba(255, 252, 246, 0.16)');
+          g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Natural curved organic cotton threads (toroidally wrapped)
+      for (let i = 0; i < 480; i++) {
+        ctx.strokeStyle = rand() > 0.48 ? 'rgba(110, 75, 58, 0.18)' : 'rgba(255, 252, 246, 0.34)';
         ctx.lineWidth = 0.8 + rand() * 0.6;
         const x = rand() * size;
         const y = rand() * size;
         const len = 5 + rand() * 14;
         const ang = rand() * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(
-          x + Math.cos(ang + 0.4) * len * 0.5,
-          y + Math.sin(ang + 0.4) * len * 0.5,
-          x + Math.cos(ang) * len,
-          y + Math.sin(ang) * len
-        );
-        ctx.stroke();
+        const ctrlX = x + Math.cos(ang + 0.45) * len * 0.52;
+        const ctrlY = y + Math.sin(ang + 0.45) * len * 0.52;
+        const endX = x + Math.cos(ang) * len;
+        const endY = y + Math.sin(ang) * len;
+        drawToroidalWrapped(size, (ox, oy) => {
+          if (
+            Math.max(x + ox, endX + ox) < -4 ||
+            Math.min(x + ox, endX + ox) > size + 4 ||
+            Math.max(y + oy, endY + oy) < -4 ||
+            Math.min(y + oy, endY + oy) > size + 4
+          ) {
+            return;
+          }
+          ctx.beginPath();
+          ctx.moveTo(x + ox, y + oy);
+          ctx.quadraticCurveTo(ctrlX + ox, ctrlY + oy, endX + ox, endY + oy);
+          ctx.stroke();
+        });
       }
       break;
     }
 
     case 'paper_vintage_textured':
     case 'paper_recycled_grain': {
-      // Aged warm parchment + organic flecks
       const img = ctx.createImageData(size, size);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
@@ -125,9 +194,15 @@ export function generateTextureTileDataUrl(textureId: string): string {
       ctx.putImageData(img, 0, 0);
       for (let i = 0; i < 650; i++) {
         ctx.fillStyle = rand() > 0.35 ? 'rgba(92, 56, 40, 0.25)' : 'rgba(165, 118, 72, 0.22)';
-        ctx.beginPath();
-        ctx.arc(rand() * size, rand() * size, 0.5 + rand() * 1.4, 0, Math.PI * 2);
-        ctx.fill();
+        const px = rand() * size;
+        const py = rand() * size;
+        const pr = 0.5 + rand() * 1.4;
+        drawToroidalWrapped(size, (ox, oy) => {
+          if (px + ox < -4 || px + ox > size + 4 || py + oy < -4 || py + oy > size + 4) return;
+          ctx.beginPath();
+          ctx.arc(px + ox, py + oy, pr, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
       break;
     }
@@ -139,7 +214,7 @@ export function generateTextureTileDataUrl(textureId: string): string {
     case 'grain_monochromatic':
     case 'grain_subtle_photo': {
       const strength =
-        textureId === 'grain_cinematic' || textureId === 'grain_vintage_film' ? 58 : 42;
+        textureId === 'grain_cinematic' || textureId === 'grain_vintage_film' ? 58 : 44;
       const img = ctx.createImageData(size, size);
       const d = img.data;
       for (let i = 0; i < d.length; i += 4) {
@@ -148,7 +223,7 @@ export function generateTextureTileDataUrl(textureId: string): string {
         d[i] = Math.min(255, Math.max(0, g + warmShift));
         d[i + 1] = Math.min(255, Math.max(0, g));
         d[i + 2] = Math.min(255, Math.max(0, g - warmShift));
-        d[i + 3] = 170;
+        d[i + 3] = 175;
       }
       ctx.putImageData(img, 0, 0);
       break;
@@ -158,23 +233,23 @@ export function generateTextureTileDataUrl(textureId: string): string {
     case 'fabric_canvas':
     case 'fabric_woven': {
       const step = textureId === 'fabric_canvas' ? 6 : 4;
-      ctx.fillStyle = 'rgba(235, 224, 212, 0.25)';
+      ctx.fillStyle = 'rgba(235, 224, 212, 0.24)';
       ctx.fillRect(0, 0, size, size);
-      // Crossed warp and weft threads
+      // Clean integer-aligned warp and weft threads (384 is divisible by both 4 and 6)
       for (let pos = 0; pos < size; pos += step) {
         ctx.strokeStyle =
           pos % (step * 2) === 0 ? 'rgba(105, 65, 58, 0.24)' : 'rgba(255, 250, 244, 0.36)';
         ctx.lineWidth = textureId === 'fabric_canvas' ? 1.8 : 1.1;
         ctx.beginPath();
-        ctx.moveTo(0, pos + (rand() - 0.5) * 0.6);
-        ctx.lineTo(size, pos + (rand() - 0.5) * 0.6);
+        ctx.moveTo(0, pos);
+        ctx.lineTo(size, pos);
         ctx.stroke();
 
         ctx.strokeStyle =
           pos % (step * 2) === 0 ? 'rgba(92, 52, 46, 0.22)' : 'rgba(255, 252, 248, 0.3)';
         ctx.beginPath();
-        ctx.moveTo(pos + (rand() - 0.5) * 0.6, 0);
-        ctx.lineTo(pos + (rand() - 0.5) * 0.6, size);
+        ctx.moveTo(pos, 0);
+        ctx.lineTo(pos, size);
         ctx.stroke();
       }
       break;
@@ -190,30 +265,46 @@ export function generateTextureTileDataUrl(textureId: string): string {
       grad.addColorStop(1, 'rgba(255, 252, 248, 0.5)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
-      // Fine silk sheen filaments
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i < 180; i++) {
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 240; i++) {
         const y = rand() * size;
         ctx.beginPath();
         ctx.moveTo(0, y);
-        ctx.bezierCurveTo(size * 0.33, y + 6, size * 0.66, y - 6, size, y);
+        ctx.bezierCurveTo(size * 0.33, y + 14, size * 0.66, y - 14, size, y);
         ctx.stroke();
       }
       break;
     }
 
     case 'fabric_velvet': {
-      const grad = ctx.createRadialGradient(size * 0.45, size * 0.35, 10, size * 0.5, size * 0.5, size * 0.85);
-      grad.addColorStop(0, 'rgba(130, 32, 46, 0.35)');
-      grad.addColorStop(0.6, 'rgba(72, 18, 28, 0.58)');
-      grad.addColorStop(1, 'rgba(35, 8, 12, 0.72)');
+      // Full-slide 960x960 chiaroscuro burgundy velvet sheen — ZERO grid seam lines
+      const grad = ctx.createRadialGradient(
+        size * 0.48,
+        size * 0.42,
+        size * 0.04,
+        size * 0.5,
+        size * 0.5,
+        size * 0.78
+      );
+      grad.addColorStop(0, 'rgba(148, 38, 56, 0.28)');
+      grad.addColorStop(0.55, 'rgba(84, 18, 30, 0.52)');
+      grad.addColorStop(1, 'rgba(38, 7, 13, 0.72)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
-      // Soft velvet nap grain
-      for (let i = 0; i < 1800; i++) {
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(241, 195, 175, 0.08)' : 'rgba(20, 4, 8, 0.14)';
-        ctx.fillRect(rand() * size, rand() * size, 1.5, 1.5);
+
+      // Soft oblique plush velvet drape shimmer
+      const drape = ctx.createLinearGradient(0, 0, size, size * 0.85);
+      drape.addColorStop(0, 'rgba(241, 195, 175, 0.12)');
+      drape.addColorStop(0.45, 'rgba(54, 12, 20, 0.04)');
+      drape.addColorStop(1, 'rgba(22, 4, 8, 0.22)');
+      ctx.fillStyle = drape;
+      ctx.fillRect(0, 0, size, size);
+
+      // Fine velvet nap filaments across 960x960 canvas
+      for (let i = 0; i < 6500; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(241, 195, 175, 0.08)' : 'rgba(20, 4, 8, 0.13)';
+        ctx.fillRect(rand() * size, rand() * size, 1.8, 1.8);
       }
       break;
     }
@@ -221,21 +312,24 @@ export function generateTextureTileDataUrl(textureId: string): string {
     case 'surface_plaster':
     case 'surface_stone':
     case 'surface_embossed_botanical': {
-      // Clouded Venetian plaster / travertine patches
       for (let i = 0; i < 95; i++) {
         const rx = rand() * size;
         const ry = rand() * size;
         const r = 24 + rand() * 58;
-        const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, r);
         const warm = rand() > 0.45;
-        g.addColorStop(0, warm ? 'rgba(196, 152, 134, 0.16)' : 'rgba(255, 252, 246, 0.24)');
-        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(rx, ry, r, 0, Math.PI * 2);
-        ctx.fill();
+        drawToroidalWrapped(size, (ox, oy) => {
+          const cx = rx + ox;
+          const cy = ry + oy;
+          if (cx + r < 0 || cx - r > size || cy + r < 0 || cy - r > size) return;
+          const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+          g.addColorStop(0, warm ? 'rgba(196, 152, 134, 0.16)' : 'rgba(255, 252, 246, 0.24)');
+          g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
-      // Mineral pores
       for (let i = 0; i < 400; i++) {
         ctx.fillStyle = 'rgba(110, 72, 58, 0.16)';
         ctx.fillRect(rand() * size, rand() * size, 1 + rand() * 2, 1);
@@ -244,34 +338,51 @@ export function generateTextureTileDataUrl(textureId: string): string {
     }
 
     case 'surface_terracotta': {
-      const grad = ctx.createRadialGradient(size * 0.5, size * 0.4, 20, size * 0.5, size * 0.5, size * 0.8);
-      grad.addColorStop(0, 'rgba(206, 114, 86, 0.52)');
-      grad.addColorStop(1, 'rgba(154, 68, 48, 0.68)');
+      const grad = ctx.createRadialGradient(size * 0.5, size * 0.42, 30, size * 0.5, size * 0.5, size * 0.78);
+      grad.addColorStop(0, 'rgba(206, 114, 86, 0.46)');
+      grad.addColorStop(1, 'rgba(154, 68, 48, 0.64)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
-      for (let i = 0; i < 1600; i++) {
-        ctx.fillStyle = rand() > 0.5 ? 'rgba(92, 32, 20, 0.18)' : 'rgba(246, 204, 184, 0.16)';
+      for (let i = 0; i < 3200; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(92, 32, 20, 0.16)' : 'rgba(246, 204, 184, 0.16)';
         ctx.beginPath();
-        ctx.arc(rand() * size, rand() * size, 0.6 + rand() * 1.4, 0, Math.PI * 2);
+        ctx.arc(rand() * size, rand() * size, 0.8 + rand() * 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
       break;
     }
 
     case 'surface_marble': {
-      ctx.fillStyle = 'rgba(252, 249, 244, 0.35)';
+      // Full-slide 960x960 unbroken Calacatta gold & warm slate marble veining
+      ctx.fillStyle = 'rgba(252, 249, 244, 0.36)';
       ctx.fillRect(0, 0, size, size);
-      // Organic Calacatta & bronze veining
-      for (let v = 0; v < 9; v++) {
-        ctx.strokeStyle = v % 3 === 0 ? 'rgba(184, 150, 90, 0.28)' : 'rgba(128, 108, 102, 0.22)';
-        ctx.lineWidth = 0.8 + rand() * 2.2;
+
+      // Subtle cloudy mineral washes
+      for (let i = 0; i < 24; i++) {
+        const cx = rand() * size;
+        const cy = rand() * size;
+        const cr = 90 + rand() * 180;
+        const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, cr);
+        g.addColorStop(0, 'rgba(218, 202, 192, 0.18)');
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Flowing full-height diagonal marble veins
+      for (let v = 0; v < 14; v++) {
+        ctx.strokeStyle =
+          v % 3 === 0 ? 'rgba(184, 150, 90, 0.34)' : 'rgba(128, 108, 102, 0.24)';
+        ctx.lineWidth = 1.2 + rand() * 3.0;
         ctx.beginPath();
         let px = rand() * size;
-        let py = 0;
+        let py = -10;
         ctx.moveTo(px, py);
-        for (let step = 1; step <= 12; step++) {
-          px += (rand() - 0.38) * 34;
-          py = (step / 12) * size;
+        for (let step = 1; step <= 20; step++) {
+          px += (rand() - 0.38) * 58;
+          py = (step / 20) * (size + 20) - 10;
           ctx.lineTo(px, py);
         }
         ctx.stroke();
@@ -280,34 +391,37 @@ export function generateTextureTileDataUrl(textureId: string): string {
     }
 
     case 'surface_metallic_gold': {
+      // Full-slide 960x960 brushed antique champagne gold sheen — zero sawtooth seams
       const grad = ctx.createLinearGradient(0, 0, size, size);
-      grad.addColorStop(0, 'rgba(218, 182, 106, 0.42)');
-      grad.addColorStop(0.5, 'rgba(248, 224, 160, 0.52)');
-      grad.addColorStop(1, 'rgba(164, 124, 52, 0.48)');
+      grad.addColorStop(0, 'rgba(218, 182, 106, 0.44)');
+      grad.addColorStop(0.32, 'rgba(248, 224, 160, 0.56)');
+      grad.addColorStop(0.65, 'rgba(196, 154, 76, 0.44)');
+      grad.addColorStop(1, 'rgba(164, 124, 52, 0.50)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, size, size);
-      ctx.strokeStyle = 'rgba(255, 248, 210, 0.22)';
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i < 240; i++) {
+
+      ctx.strokeStyle = 'rgba(255, 248, 210, 0.24)';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 420; i++) {
         const y = rand() * size;
         ctx.beginPath();
         ctx.moveTo(0, y);
-        ctx.lineTo(size, y + (rand() - 0.5) * 14);
+        ctx.lineTo(size, y + (rand() - 0.5) * 28);
         ctx.stroke();
       }
       break;
     }
 
     case 'overlay_light_leaks': {
-      const g1 = ctx.createRadialGradient(size * 0.14, size * 0.18, 10, size * 0.14, size * 0.18, size * 0.65);
-      g1.addColorStop(0, 'rgba(255, 198, 126, 0.72)');
-      g1.addColorStop(0.45, 'rgba(232, 128, 96, 0.34)');
+      const g1 = ctx.createRadialGradient(size * 0.16, size * 0.18, 20, size * 0.16, size * 0.18, size * 0.68);
+      g1.addColorStop(0, 'rgba(255, 198, 126, 0.78)');
+      g1.addColorStop(0.45, 'rgba(232, 128, 96, 0.38)');
       g1.addColorStop(1, 'rgba(232, 128, 96, 0)');
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, size, size);
 
-      const g2 = ctx.createRadialGradient(size * 0.88, size * 0.84, 8, size * 0.88, size * 0.84, size * 0.5);
-      g2.addColorStop(0, 'rgba(255, 216, 160, 0.55)');
+      const g2 = ctx.createRadialGradient(size * 0.86, size * 0.84, 16, size * 0.86, size * 0.84, size * 0.54);
+      g2.addColorStop(0, 'rgba(255, 216, 160, 0.62)');
       g2.addColorStop(1, 'rgba(255, 216, 160, 0)');
       ctx.fillStyle = g2;
       ctx.fillRect(0, 0, size, size);
@@ -316,13 +430,18 @@ export function generateTextureTileDataUrl(textureId: string): string {
 
     case 'overlay_dust':
     case 'overlay_speckles': {
-      for (let i = 0; i < 320; i++) {
+      for (let i = 0; i < 360; i++) {
         ctx.fillStyle =
           rand() > 0.4 ? 'rgba(255, 248, 236, 0.58)' : 'rgba(140, 88, 72, 0.36)';
+        const px = rand() * size;
+        const py = rand() * size;
         const r = 0.5 + rand() * 1.8;
-        ctx.beginPath();
-        ctx.arc(rand() * size, rand() * size, r, 0, Math.PI * 2);
-        ctx.fill();
+        drawToroidalWrapped(size, (ox, oy) => {
+          if (px + ox < -4 || px + ox > size + 4 || py + oy < -4 || py + oy > size + 4) return;
+          ctx.beginPath();
+          ctx.arc(px + ox, py + oy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
       break;
     }
@@ -332,14 +451,19 @@ export function generateTextureTileDataUrl(textureId: string): string {
         const bx = rand() * size;
         const by = rand() * size;
         const br = 16 + rand() * 44;
-        const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
-        bg.addColorStop(0, 'rgba(255, 224, 212, 0.34)');
-        bg.addColorStop(0.78, 'rgba(241, 195, 175, 0.22)');
-        bg.addColorStop(1, 'rgba(241, 195, 175, 0)');
-        ctx.fillStyle = bg;
-        ctx.beginPath();
-        ctx.arc(bx, by, br, 0, Math.PI * 2);
-        ctx.fill();
+        drawToroidalWrapped(size, (ox, oy) => {
+          const cx = bx + ox;
+          const cy = by + oy;
+          if (cx + br < 0 || cx - br > size || cy + br < 0 || cy - br > size) return;
+          const bg = ctx.createRadialGradient(cx, cy, 2, cx, cy, br);
+          bg.addColorStop(0, 'rgba(255, 224, 212, 0.34)');
+          bg.addColorStop(0.78, 'rgba(241, 195, 175, 0.22)');
+          bg.addColorStop(1, 'rgba(241, 195, 175, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, br, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
       break;
     }
@@ -385,3 +509,4 @@ export function generateTextureTileDataUrl(textureId: string): string {
   tileCache.set(textureId, dataUrl);
   return dataUrl;
 }
+

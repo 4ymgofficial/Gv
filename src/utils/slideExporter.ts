@@ -197,6 +197,41 @@ export async function waitForNodeAssetsReady(node: HTMLElement): Promise<void> {
     })
   );
 
+  // Also ensure CSS background-image URLs (such as active studio texture tiles) are decoded
+  const bgUrls = new Set<string>();
+  const allEls = [node, ...Array.from(node.querySelectorAll<HTMLElement>('*'))];
+  for (const el of allEls) {
+    const bg = el.style.backgroundImage;
+    if (bg && bg.includes('url(')) {
+      const match = bg.match(/url\((['"]?)([^'")]+)\1\)/);
+      if (match?.[2]) bgUrls.add(match[2]);
+    }
+  }
+  await Promise.all(
+    Array.from(bgUrls).map(
+      (url) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = async () => {
+            if (typeof img.decode === 'function') {
+              await img.decode().catch(() => {});
+            }
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = url;
+          if (img.complete) {
+            if (typeof img.decode === 'function') {
+              img.decode().catch(() => {}).finally(resolve);
+            } else {
+              resolve();
+            }
+          }
+          setTimeout(resolve, 2000);
+        })
+    )
+  );
+
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   );
@@ -291,9 +326,18 @@ export async function captureCrispSlideDataUrl({
 
 /**
  * Reliable device download helper using Blob + ObjectURL with extended 30s lifetime
- * so mobile browsers & download managers finish saving large 4K files cleanly.
+ * so mobile browsers & download managers finish saving large 4K / MP4 / ZIP / PDF files cleanly.
+ * Also registers the file in ExportVault so the 30-second "View Export" button appears everywhere.
  */
-export async function downloadBlobAsFile(blob: Blob, filename: string): Promise<void> {
+export async function downloadBlobAsFile(
+  blob: Blob,
+  filename: string,
+  options?: { skipVault?: boolean }
+): Promise<void> {
+  if (!options?.skipVault) {
+    const { recordExportInVault } = await import('./exportVault');
+    recordExportInVault(blob, filename);
+  }
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;

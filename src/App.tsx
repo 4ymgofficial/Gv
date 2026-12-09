@@ -57,6 +57,7 @@ import {
   resolveActiveLogoId,
   resolveFontCss,
   resolveLogoOptionUrl,
+  resolveSlideLogoUrl,
   resolveTypographyPreset,
   saveBrandAssets,
 } from './brand/brandSystem';
@@ -94,6 +95,12 @@ import {
   captureCrispSlideDataUrl,
   downloadBlobAsFile,
 } from './utils/slideExporter';
+import {
+  getExportVaultSnapshot,
+  openExportViewer,
+  subscribeExportVault,
+} from './utils/exportVault';
+import { ExportViewerModal } from './components/ExportViewerModal';
 import { getFloralPhoto } from './data/floralPhotos';
 import { SocialPlatformIcon } from './components/SocialIcons';
 import { TextureStudio } from './components/TextureStudio';
@@ -198,6 +205,16 @@ export default function App() {
       active = false;
     };
   }, [brandAssets.masterLogoUrl]);
+
+  const [exportVaultCount, setExportVaultCount] = useState<number>(
+    () => getExportVaultSnapshot().items.length
+  );
+
+  useEffect(() => {
+    const updateCount = () => setExportVaultCount(getExportVaultSnapshot().items.length);
+    updateCount();
+    return subscribeExportVault(updateCount);
+  }, []);
 
   const captureVisualSnapshot = () => {
     setVisualSnapshot({
@@ -825,9 +842,15 @@ export default function App() {
     slideNum: number,
     format: Exclude<ExportImageFormat, 'pdf'>
   ): Promise<CapturedSlideResult> => {
+    const activeLogoSrc = resolveSlideLogoUrl(slideNum, brandAssets, preferences.slideLogos);
+    if (activeLogoSrc) {
+      await processTransparentLogo(activeLogoSrc).catch(() => {});
+    }
     setExportSlideId(slideNum);
     setIsExporting(true);
-    await new Promise((r) => setTimeout(r, 340));
+    await new Promise<void>((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120)))
+    );
     const targetNode = document.getElementById('high-res-capture-node');
     if (!targetNode) throw new Error('High-resolution capture canvas unavailable');
 
@@ -1121,6 +1144,19 @@ export default function App() {
             </>
           )}
 
+          {exportVaultCount > 0 && (
+            <button
+              type="button"
+              onClick={() => openExportViewer()}
+              className="flex items-center gap-1 px-2 sm:px-3 min-h-[38px] lg:min-h-0 lg:py-1.5 rounded border border-[#B8965A] bg-[#FAF6F0] text-[#5D1F28] text-xs font-semibold hover:bg-white whitespace-nowrap shrink-0 cursor-pointer"
+              title="View and save exported files from this session"
+            >
+              <Eye className="w-3.5 h-3.5 text-[#C46D53]" />
+              <span className="hidden sm:inline">Exports</span>
+              <span>({exportVaultCount})</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleResetToDefaults}
@@ -1301,7 +1337,7 @@ export default function App() {
                     <div className="flex items-center justify-between text-[11px] text-[#5D1F28] mb-1">
                       <span className="font-medium">Header Logo Scale on Slides</span>
                       <span className="font-mono font-semibold">
-                        {preferences.logoHeightCqw.toFixed(1)}cqw
+                        {(preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw).toFixed(1)}cqw
                       </span>
                     </div>
                     <input
@@ -1309,7 +1345,7 @@ export default function App() {
                       min={LOGO_GUIDELINES.minHeightCqw}
                       max={LOGO_GUIDELINES.maxHeightCqw}
                       step={0.5}
-                      value={preferences.logoHeightCqw}
+                      value={preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw}
                       onChange={(e) =>
                         setPreferences((p) => ({
                           ...p,
@@ -1376,9 +1412,12 @@ export default function App() {
                       </span>
                       <input
                         type="checkbox"
-                        checked={preferences.showWatermark}
+                        checked={Boolean(preferences.showGvMonogramWatermark)}
                         onChange={(e) =>
-                          setPreferences((p) => ({ ...p, showWatermark: e.target.checked }))
+                          setPreferences((p) => ({
+                            ...p,
+                            showGvMonogramWatermark: e.target.checked,
+                          }))
                         }
                         className="accent-[#5D1F28] w-4 h-4"
                       />
@@ -1389,7 +1428,7 @@ export default function App() {
                       </span>
                       <input
                         type="checkbox"
-                        checked={preferences.showFrameBorder}
+                        checked={Boolean(preferences.showFrameBorder)}
                         onChange={(e) =>
                           setPreferences((p) => ({ ...p, showFrameBorder: e.target.checked }))
                         }
@@ -1405,7 +1444,7 @@ export default function App() {
                       </label>
                       <input
                         type="text"
-                        value={carouselData.slide1.footer}
+                        value={carouselData.slide1.footer ?? ''}
                         onChange={(e) => handleUpdateAllFooters(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-[#FAF6F0] font-medium text-[#5D1F28]"
                         placeholder="@gvfloral"
@@ -1413,15 +1452,16 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-[10px] font-semibold text-[#5D1F28] mb-1">
-                        Preorder Booking Link (Slide 6 CTA)
+                        Preorder Booking Link (Slides 5 &amp; 6 CTA)
                       </label>
                       <input
-                        type="text"
-                        value={carouselData.slide6.ctaLink}
+                        type="url"
+                        placeholder="https://your-order-form-link.com"
+                        value={carouselData.orderFormUrl ?? ''}
                         onChange={(e) =>
                           setCarouselData((prev) => ({
                             ...prev,
-                            slide6: { ...prev.slide6, ctaLink: e.target.value },
+                            orderFormUrl: e.target.value,
                           }))
                         }
                         className="w-full px-2.5 py-1.5 rounded border border-[#D9C2B6] bg-[#FAF6F0] font-medium text-[#5D1F28]"
@@ -1780,7 +1820,7 @@ export default function App() {
                             Typography Pairing (10 Options A–J)
                           </label>
                           <select
-                            value={preferences.typographyPresetId}
+                            value={preferences.typographyPresetId ?? 'tuscan_editorial'}
                             onChange={(e) => {
                               const found = TYPOGRAPHY_PRESETS.find((t) => t.id === e.target.value);
                               if (found) applyTypographyPreset(found);
@@ -2252,14 +2292,14 @@ export default function App() {
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <span className="text-[10px] text-[#6D4548] block">
-                            Zoom ({activePhotoPlacement.scale.toFixed(2)}x)
+                            Zoom ({(activePhotoPlacement.scale ?? 1).toFixed(2)}x)
                           </span>
                           <input
                             type="range"
                             min={0.9}
                             max={1.8}
                             step={0.05}
-                            value={activePhotoPlacement.scale}
+                            value={activePhotoPlacement.scale ?? 1}
                             onChange={(e) =>
                               updateCurrentSlidePhoto({ scale: parseFloat(e.target.value) })
                             }
@@ -2268,14 +2308,14 @@ export default function App() {
                         </div>
                         <div>
                           <span className="text-[10px] text-[#6D4548] block">
-                            Scrim ({preferences.scrimIntensity}%)
+                            Scrim ({preferences.scrimIntensity ?? 50}%)
                           </span>
                           <input
                             type="range"
                             min={25}
                             max={80}
                             step={1}
-                            value={preferences.scrimIntensity}
+                            value={preferences.scrimIntensity ?? 50}
                             onChange={(e) =>
                               setPreferences((p) => ({
                                 ...p,
@@ -2511,7 +2551,7 @@ export default function App() {
                         <input
                           type="checkbox"
                           disabled={!headingFontMeta.supportsItalic}
-                          checked={preferences.headingItalic}
+                          checked={Boolean(preferences.headingItalic)}
                           onChange={(e) =>
                             setPreferences((p) => ({ ...p, headingItalic: e.target.checked }))
                           }
@@ -2522,7 +2562,7 @@ export default function App() {
                       <label className="flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={preferences.headingUppercase}
+                          checked={Boolean(preferences.headingUppercase)}
                           onChange={(e) =>
                             setPreferences((p) => ({
                               ...p,
@@ -2538,14 +2578,14 @@ export default function App() {
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <span className="text-[10px] text-[#6D4548]">
-                          Tracking ({preferences.letterSpacingEm.toFixed(2)}em)
+                          Tracking ({(preferences.letterSpacingEm ?? 0).toFixed(2)}em)
                         </span>
                         <input
                           type="range"
                           min={-0.04}
                           max={0.2}
                           step={0.01}
-                          value={preferences.letterSpacingEm}
+                          value={preferences.letterSpacingEm ?? 0}
                           onChange={(e) =>
                             setPreferences((p) => ({
                               ...p,
@@ -2557,14 +2597,14 @@ export default function App() {
                       </div>
                       <div>
                         <span className="text-[10px] text-[#6D4548]">
-                          Line Height ({preferences.lineHeight.toFixed(2)})
+                          Line Height ({(preferences.lineHeight ?? 1.08).toFixed(2)})
                         </span>
                         <input
                           type="range"
                           min={0.88}
                           max={1.35}
                           step={0.02}
-                          value={preferences.lineHeight}
+                          value={preferences.lineHeight ?? 1.08}
                           onChange={(e) =>
                             setPreferences((p) => ({
                               ...p,
@@ -2578,14 +2618,14 @@ export default function App() {
 
                     <div>
                       <span className="text-[10px] text-[#6D4548]">
-                        Top PNG Logo Height ({preferences.logoHeightCqw.toFixed(1)}cqw)
+                        Top PNG Logo Height ({(preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw).toFixed(1)}cqw)
                       </span>
                       <input
                         type="range"
                         min={LOGO_GUIDELINES.minHeightCqw}
                         max={LOGO_GUIDELINES.maxHeightCqw}
                         step={0.5}
-                        value={preferences.logoHeightCqw}
+                        value={preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw}
                         onChange={(e) =>
                           setPreferences((p) => ({
                             ...p,
@@ -3232,9 +3272,12 @@ export default function App() {
         </div>
       )}
 
+      {/* 30-Second Export Ready Banner & Interactive In-App Viewer Modal */}
+      <ExportViewerModal triggerNotification={triggerNotification} />
+
       {/* Toast Notification */}
       {notification && (
-        <div className="fixed bottom-20 lg:bottom-5 right-4 lg:right-5 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2.5 rounded-md shadow-lg text-xs font-medium z-50 border border-[#B8965A]">
+        <div className="fixed bottom-44 sm:bottom-36 lg:bottom-28 right-4 lg:right-6 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2.5 rounded-md shadow-lg text-xs font-medium z-40 border border-[#B8965A]">
           {notification}
         </div>
       )}

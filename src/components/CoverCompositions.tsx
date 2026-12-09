@@ -7,7 +7,8 @@ import {
   StylePreferences,
 } from '../types';
 import { getFloralPhoto } from '../data/floralPhotos';
-import { getLargeFloralArtwork, resolveFloralArtworkPng } from '../data/floralArtwork';
+import { getLargeFloralArtwork, resolveVectorId } from '../data/floralArtwork';
+import { vectorFloralToDataUrl } from '../data/vectorFloralArt';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { GvMonogram } from './BrandIdentity';
 
@@ -30,28 +31,31 @@ export const LargeArtworkImg: React.FC<{
   alt?: string;
 }> = ({ artworkId, customDataUrl, colors, className = 'w-full h-full object-contain', style, alt }) => {
   const asset = React.useMemo(() => getLargeFloralArtwork(artworkId), [artworkId]);
-  const [pngUrl, setPngUrl] = React.useState<string>(() => customDataUrl || asset?.rawSrc || '');
+  const syncVectorUrl = React.useMemo(() => {
+    if (customDataUrl || !asset) return '';
+    return vectorFloralToDataUrl(resolveVectorId(asset.id), colors, false);
+  }, [asset, customDataUrl, colors]);
+
+  const [resolvedCustomUrl, setResolvedCustomUrl] = React.useState<string>(() => customDataUrl || '');
 
   React.useEffect(() => {
     let active = true;
-    if (customDataUrl && !asset) {
-      import('../utils/artworkCutout').then(({ processIsolatedArtworkToTransparentPng }) => {
-        processIsolatedArtworkToTransparentPng(customDataUrl, 36).then((url) => {
-          if (active && url) setPngUrl(url);
-        });
-      });
-      return () => {
-        active = false;
-      };
+    if (!customDataUrl) {
+      setResolvedCustomUrl('');
+      return;
     }
-    if (!asset) return;
-    resolveFloralArtworkPng(asset, customDataUrl, colors).then((url) => {
-      if (active && url) setPngUrl(url);
+    setResolvedCustomUrl(customDataUrl);
+    import('../utils/artworkCutout').then(({ processIsolatedArtworkToTransparentPng }) => {
+      processIsolatedArtworkToTransparentPng(customDataUrl, asset?.edgeCutoutTolerance ?? 36, true).then((url) => {
+        if (active && url) setResolvedCustomUrl(url);
+      });
     });
     return () => {
       active = false;
     };
-  }, [asset, customDataUrl, colors]);
+  }, [asset, customDataUrl]);
+
+  const pngUrl = customDataUrl ? resolvedCustomUrl : syncVectorUrl || asset?.rawSrc || '';
 
   if (!pngUrl) return null;
   return (

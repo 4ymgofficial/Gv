@@ -1,5 +1,6 @@
 import {
   MotionAspectRatio,
+  MotionAudioStyleId,
   MotionCampaignConfig,
   MotionSceneConfig,
   MotionSceneTransition,
@@ -48,17 +49,59 @@ export const MOTION_TEXT_ANIMATION_LABELS: Record<
   kinetic_split: 'Kinetic Rule & Split Reveal',
   letter_glide: 'Tracked Letter-Spacing Glide',
   scale_reveal: 'Optical Scale Settle',
-  blur_focus: 'Soft Focus Into Clarity',
+  blur_focus: 'Luminous Focus Settle',
 };
 
 export const MOTION_ASPECT_DIMENSIONS: Record<
   MotionAspectRatio,
-  { width: number; height: number; label: string }
+  { width: number; height: number; shortLabel: string; platformTag: string; label: string }
 > = {
-  '9:16': { width: 1080, height: 1920, label: '9:16 Reels / TikTok / Stories' },
-  '4:5': { width: 1080, height: 1350, label: '4:5 Instagram Feed Portrait' },
-  '16:9': { width: 1920, height: 1080, label: '16:9 Widescreen Cinema' },
-  '1:1': { width: 1080, height: 1080, label: '1:1 Square Showcase' },
+  '9:16': {
+    width: 1080,
+    height: 1920,
+    shortLabel: '9:16 Reel',
+    platformTag: 'TikTok · Reels · Stories',
+    label: '9:16 Reels / TikTok / Stories',
+  },
+  '4:5': {
+    width: 1080,
+    height: 1350,
+    shortLabel: '4:5 Portrait',
+    platformTag: 'Instagram Feed',
+    label: '4:5 Instagram Feed Portrait',
+  },
+  '1:1': {
+    width: 1080,
+    height: 1080,
+    shortLabel: '1:1 Square',
+    platformTag: 'Instagram · Facebook',
+    label: '1:1 Square Showcase',
+  },
+  '16:9': {
+    width: 1920,
+    height: 1080,
+    shortLabel: '16:9 Wide',
+    platformTag: 'YouTube · Web Hero',
+    label: '16:9 Widescreen Cinema',
+  },
+};
+
+export const MOTION_AUDIO_STYLES: Record<
+  MotionAudioStyleId,
+  { name: string; description: string }
+> = {
+  emotional_piano_sfx: {
+    name: 'Emotional Piano + SFX',
+    description: 'Expressive felted grand piano melody, warm hall strings & reel transition chimes.',
+  },
+  velvet_piano_chill: {
+    name: 'Intimate Solo Piano',
+    description: 'Warm, nostalgic midnight grand piano arpeggios with delicate sparkle cues.',
+  },
+  cinematic_rose_strings: {
+    name: 'Cinematic Piano & Strings',
+    description: 'Lush sweeping orchestral pads paired with romantic piano octaves & sub swells.',
+  },
 };
 
 /**
@@ -234,14 +277,15 @@ export const MOTION_VIBE_PRESETS: MotionVibePreset[] = [
 export const DEFAULT_MOTION_CAMPAIGN: MotionCampaignConfig = {
   title: "VALENTINE'S PREORDER 2027 — LOVE, IN FULL BLOOM",
   aspectRatio: '9:16',
-  fps: 60,
+  fps: 30,
   scenes: createDefault40sScenes(),
   audio: {
     mode: 'synthesized',
+    audioStyle: 'emotional_piano_sfx',
     uploadedAudioUrl: null,
     uploadedAudioName: '',
-    musicVolume: 0.78,
-    sfxVolume: 0.65,
+    musicVolume: 0.82,
+    sfxVolume: 0.72,
   },
 };
 

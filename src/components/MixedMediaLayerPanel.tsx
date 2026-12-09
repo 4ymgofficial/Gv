@@ -590,7 +590,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
                 max={115}
                 step={1}
                 disabled={selectedLayer.locked}
-                value={selectedLayer.widthPct}
+                value={selectedLayer.widthPct ?? 50}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { widthPct: parseInt(e.target.value, 10) })
                 }
@@ -599,14 +599,14 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             </div>
             <div>
               <span className="text-[10px] text-[#6D4548] block">
-                Opacity ({selectedLayer.opacity}%)
+                Opacity ({selectedLayer.opacity ?? 100}%)
               </span>
               <input
                 type="range"
                 min={10}
                 max={100}
                 step={2}
-                value={selectedLayer.opacity}
+                value={selectedLayer.opacity ?? 100}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { opacity: parseInt(e.target.value, 10) })
                 }
@@ -616,7 +616,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
 
             <div>
               <span className="text-[10px] text-[#6D4548] block">
-                Position X ({Math.round(selectedLayer.x)}%)
+                Position X ({Math.round(selectedLayer.x ?? 50)}%)
               </span>
               <input
                 type="range"
@@ -624,7 +624,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
                 max={100}
                 step={1}
                 disabled={selectedLayer.locked}
-                value={selectedLayer.x}
+                value={selectedLayer.x ?? 50}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { x: parseInt(e.target.value, 10) })
                 }
@@ -633,7 +633,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             </div>
             <div>
               <span className="text-[10px] text-[#6D4548] block">
-                Position Y ({Math.round(selectedLayer.y)}%)
+                Position Y ({Math.round(selectedLayer.y ?? 50)}%)
               </span>
               <input
                 type="range"
@@ -641,7 +641,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
                 max={100}
                 step={1}
                 disabled={selectedLayer.locked}
-                value={selectedLayer.y}
+                value={selectedLayer.y ?? 50}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { y: parseInt(e.target.value, 10) })
                 }
@@ -651,7 +651,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
 
             <div>
               <span className="text-[10px] text-[#6D4548] block">
-                Rotate ({selectedLayer.rotation}°)
+                Rotate ({selectedLayer.rotation ?? 0}°)
               </span>
               <input
                 type="range"
@@ -659,7 +659,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
                 max={180}
                 step={1}
                 disabled={selectedLayer.locked}
-                value={selectedLayer.rotation}
+                value={selectedLayer.rotation ?? 0}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { rotation: parseInt(e.target.value, 10) })
                 }
@@ -668,14 +668,14 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             </div>
             <div>
               <span className="text-[10px] text-[#6D4548] block">
-                Crop / Zoom ({selectedLayer.cropScale.toFixed(2)}x)
+                Crop / Zoom ({(selectedLayer.cropScale ?? 1).toFixed(2)}x)
               </span>
               <input
                 type="range"
                 min={1}
                 max={2.2}
                 step={0.05}
-                value={selectedLayer.cropScale}
+                value={selectedLayer.cropScale ?? 1}
                 onChange={(e) =>
                   onUpdateLayer(selectedLayer.id, { cropScale: parseFloat(e.target.value) })
                 }
@@ -686,7 +686,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
 
           <div className="grid grid-cols-2 gap-2">
             <select
-              value={selectedLayer.blendMode}
+              value={selectedLayer.blendMode ?? 'normal'}
               onChange={(e) =>
                 onUpdateLayer(selectedLayer.id, { blendMode: e.target.value as LayerBlendMode })
               }
@@ -700,7 +700,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             </select>
 
             <select
-              value={selectedLayer.zDepth}
+              value={selectedLayer.zDepth ?? 'above_text'}
               onChange={(e) =>
                 onUpdateLayer(selectedLayer.id, {
                   zDepth: e.target.value as 'below_text' | 'above_text',

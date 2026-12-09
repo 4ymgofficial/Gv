@@ -166,7 +166,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
             type="url"
             placeholder="https://your-order-form-link.com"
             className="p-2 bg-white border border-[#D9C2B6] rounded text-xs"
-            value={carouselData.orderFormUrl}
+            value={carouselData.orderFormUrl ?? ''}
             onChange={(e) =>
               setCarouselData((prev) => ({ ...prev, orderFormUrl: e.target.value }))
             }
@@ -183,7 +183,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
           <input
             type="text"
             className="p-2 bg-white border border-[#D9C2B6] rounded text-xs"
-            value={carouselData.slide1.footer}
+            value={carouselData.slide1.footer ?? ''}
             onChange={(e) => onUpdateAllFooters(e.target.value)}
           />
         </div>
@@ -234,7 +234,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded"
                         placeholder="Eyebrow"
-                        value={carouselData.slide1.eyebrow}
+                        value={carouselData.slide1.eyebrow ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -245,7 +245,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
                         placeholder="Headline"
-                        value={carouselData.slide1.headline}
+                        value={carouselData.slide1.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -256,7 +256,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded"
                         placeholder="Sub-headline"
-                        value={carouselData.slide1.subHeadline}
+                        value={carouselData.slide1.subHeadline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -268,7 +268,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         rows={2}
                         className="p-1.5 border border-[#D9C2B6] rounded"
                         placeholder="Supporting sentence"
-                        value={carouselData.slide1.subheading}
+                        value={carouselData.slide1.subheading ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -280,7 +280,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <input
                           className="p-1.5 border border-[#D9C2B6] rounded"
                           placeholder="Preorder Dates"
-                          value={carouselData.slide1.preOrderStart}
+                          value={carouselData.slide1.preOrderStart ?? ''}
                           onChange={(e) =>
                             setCarouselData((p) => ({
                               ...p,
@@ -291,7 +291,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <input
                           className="p-1.5 border border-[#D9C2B6] rounded"
                           placeholder="Preorder Closing"
-                          value={carouselData.slide1.preOrderEnd}
+                          value={carouselData.slide1.preOrderEnd ?? ''}
                           onChange={(e) =>
                             setCarouselData((p) => ({
                               ...p,
@@ -303,7 +303,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded"
                         placeholder="Call to action text"
-                        value={carouselData.slide1.ctaText}
+                        value={carouselData.slide1.ctaText ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -318,7 +318,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide2.headline}
+                        value={carouselData.slide2.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -367,7 +367,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                                   type="text"
                                   placeholder="$—"
                                   className="w-20 px-1.5 py-0.5 text-[11px] font-bold text-[#5D1F28] bg-white border border-[#D9C2B6] rounded text-right"
-                                  value={tier.price}
+                                  value={tier.price ?? ''}
                                   onChange={(e) => {
                                     const nextTiers = [...carouselData.slide2.roseTiers!];
                                     nextTiers[idx] = { ...tier, price: e.target.value };
@@ -398,7 +398,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                             <input
                               key={step.id}
                               className="p-1.5 border border-[#D9C2B6] rounded"
-                              value={step.text}
+                              value={step.text ?? ''}
                               onChange={(e) => {
                                 const nextSteps = [...carouselData.slide2.steps];
                                 nextSteps[idx] = { ...step, text: e.target.value };
@@ -418,7 +418,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide3.headline}
+                        value={carouselData.slide3.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -432,7 +432,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                             <div key={addon.id} className="grid grid-cols-3 gap-1.5">
                               <input
                                 className="col-span-2 p-1.5 border border-[#D9C2B6] rounded"
-                                value={addon.name}
+                                value={addon.name ?? ''}
                                 onChange={(e) => {
                                   const next = [...(carouselData.slide3.addOns || [])];
                                   next[idx] = { ...addon, name: e.target.value };
@@ -444,7 +444,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                               />
                               <input
                                 className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                                value={addon.price}
+                                value={addon.price ?? ''}
                                 onChange={(e) => {
                                   const next = [...(carouselData.slide3.addOns || [])];
                                   next[idx] = { ...addon, price: e.target.value };
@@ -534,7 +534,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide4.headline}
+                        value={carouselData.slide4.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -546,7 +546,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <input
                           key={idx}
                           className="p-1.5 border border-[#D9C2B6] rounded"
-                          value={policy}
+                          value={policy ?? ''}
                           onChange={(e) => {
                             const next = [...carouselData.slide4.items];
                             next[idx] = e.target.value;
@@ -564,7 +564,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide5.headline}
+                        value={carouselData.slide5.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -576,7 +576,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <input
                           key={idx}
                           className="p-1.5 border border-[#D9C2B6] rounded"
-                          value={step}
+                          value={step ?? ''}
                           onChange={(e) => {
                             const next = [...carouselData.slide5.items];
                             next[idx] = e.target.value;
@@ -591,7 +591,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <input
                           className="p-1.5 border border-[#D9C2B6] rounded text-[11px]"
                           placeholder="Payment methods (comma separated)"
-                          value={carouselData.slide5.paymentMethods.join(', ')}
+                          value={(carouselData.slide5.paymentMethods ?? []).join(', ')}
                           onChange={(e) =>
                             setCarouselData((p) => ({
                               ...p,
@@ -613,7 +613,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide6.headline}
+                        value={carouselData.slide6.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -663,7 +663,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                     <>
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded font-semibold"
-                        value={carouselData.slide7.headline}
+                        value={carouselData.slide7.headline ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,
@@ -676,7 +676,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                           key={idx}
                           rows={2}
                           className="p-1.5 border border-[#D9C2B6] rounded"
-                          value={para}
+                          value={para ?? ''}
                           onChange={(e) => {
                             const next = [...carouselData.slide7.introParagraphs];
                             next[idx] = e.target.value;
@@ -689,7 +689,7 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                       ))}
                       <input
                         className="p-1.5 border border-[#D9C2B6] rounded"
-                        value={carouselData.slide7.closingNote}
+                        value={carouselData.slide7.closingNote ?? ''}
                         onChange={(e) =>
                           setCarouselData((p) => ({
                             ...p,

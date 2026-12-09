@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
+  CheckCircle2,
+  Download,
+  Eye,
   Film,
   Music,
   Pause,
@@ -20,6 +23,7 @@ import {
   FloralPhotoId,
   MotionAspectRatio,
   MotionAudioMode,
+  MotionAudioStyleId,
   MotionCampaignConfig,
   MotionSceneConfig,
   MotionSceneTransition,
@@ -30,6 +34,7 @@ import {
 import {
   DEFAULT_MOTION_CAMPAIGN,
   MOTION_ASPECT_DIMENSIONS,
+  MOTION_AUDIO_STYLES,
   MOTION_TEXT_ANIMATION_LABELS,
   MOTION_TRANSITION_LABELS,
   MOTION_VIBE_PRESETS,
@@ -46,10 +51,13 @@ import {
 import { prepareAudioBufferForMotion } from '../utils/motionAudioEngine';
 import {
   MotionExportQuality,
+  VideoExportResult,
   captureMotionSnapshotDataUrl,
   exportMotionCampaignVideo,
 } from '../utils/motionVideoExporter';
-import { downloadDataUrlAsFile } from '../utils/slideExporter';
+import { downloadBlobAsFile, downloadDataUrlAsFile } from '../utils/slideExporter';
+import { openExportViewer } from '../utils/exportVault';
+import { resolveSlideLogoUrl } from '../brand/brandSystem';
 
 interface MotionStudioProps {
   brandAssets: BrandAssetsState;
@@ -77,20 +85,25 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
   const [campaign, setCampaign] = useState<MotionCampaignConfig>(DEFAULT_MOTION_CAMPAIGN);
   const [activeVibeId, setActiveVibeId] = useState<string>('valentines_editorial');
   const [exportQuality, setExportQuality] = useState<MotionExportQuality>('ultra');
-  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [currentTime, setCurrentTime] = useState<number>(0.9);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [selectedSceneIdx, setSelectedSceneIdx] = useState<number>(0);
-  const [assets, setAssets] = useState<LoadedMotionAssets>({ photos: {}, masterLogo: null });
+  const [assets, setAssets] = useState<LoadedMotionAssets>({
+    photos: {},
+    customSlidePhotos: {},
+    masterLogo: null,
+  });
   const [assetsReady, setAssetsReady] = useState<boolean>(false);
 
   const [isExportingVideo, setIsExportingVideo] = useState<boolean>(false);
   const [exportStatus, setExportStatus] = useState<string>('');
   const [exportPercent, setExportPercent] = useState<number>(0);
+  const [lastExportResult, setLastExportResult] = useState<VideoExportResult | null>(null);
   const [mobileMotionTab, setMobileMotionTab] = useState<'stage' | 'controls'>('stage');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
-  const timeRef = useRef<number>(0);
+  const timeRef = useRef<number>(0.9);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const audioSrcRef = useRef<AudioBufferSourceNode | null>(null);
 
@@ -104,11 +117,22 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     [campaign.scenes]
   );
 
-  // Preload 4x supersampled vector floral illustrations matched to active theme + untouched Master PNG Logo
+  // Preload 4x supersampled vector floral illustrations matched to active theme + transparent Master PNG Logo + textures
+  const activeMotionLogoUrl = useMemo(
+    () => resolveSlideLogoUrl(1, brandAssets, preferences.slideLogos),
+    [brandAssets, preferences.slideLogos]
+  );
+
   useEffect(() => {
     let cancelled = false;
     setAssetsReady(false);
-    preloadMotionAssets(brandAssets.masterLogoUrl, brandColors).then((loaded) => {
+    preloadMotionAssets(
+      activeMotionLogoUrl,
+      brandColors,
+      preferences.slidePhotos,
+      preferences.textureLayer,
+      preferences.slideTextures
+    ).then((loaded) => {
       if (!cancelled) {
         setAssets(loaded);
         setAssetsReady(true);
@@ -117,7 +141,20 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [brandAssets.masterLogoUrl, brandColors]);
+  }, [
+    activeMotionLogoUrl,
+    brandColors,
+    preferences.slidePhotos,
+    preferences.textureLayer,
+    preferences.slideTextures,
+  ]);
+
+  // Background-warm emotional piano + SFX AudioBuffer so preview & MP4 export start instantaneously with zero skip
+  useEffect(() => {
+    if (campaign.audio.mode === 'none') return;
+    if (campaign.audio.mode === 'uploaded' && !campaign.audio.uploadedAudioUrl) return;
+    prepareAudioBufferForMotion(campaign.audio, campaign.scenes, 44100).catch(() => {});
+  }, [campaign.audio, campaign.scenes]);
 
   const headingFontId = (preferences.serifFont || 'cormorant') as StudioFontId;
   const bodyFontId = (preferences.sansFont || 'dmsans') as StudioFontId;
@@ -130,7 +167,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     if (!ctx) return;
 
     const dims = MOTION_ASPECT_DIMENSIONS[campaign.aspectRatio];
-    const previewScale = dims.width > 1200 ? 0.68 : 0.75;
+    const previewScale = dims.width > 1200 ? 0.56 : 0.72;
     const pw = Math.round(dims.width * previewScale);
     const ph = Math.round(dims.height * previewScale);
     if (canvas.width !== pw || canvas.height !== ph) {
@@ -145,6 +182,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
       headingFontId,
       bodyFontId,
       textureLayer: preferences.textureLayer,
+      slideTextures: preferences.slideTextures,
       brandColors,
       carouselData,
     });
@@ -157,6 +195,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     headingFontId,
     bodyFontId,
     preferences.textureLayer,
+    preferences.slideTextures,
     brandColors,
     carouselData,
   ]);
@@ -183,7 +222,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     };
   }, []);
 
-  // Playback loop + Web Audio synchronization
+  // Zero-skip Web Audio clock-locked playback loop
   useEffect(() => {
     if (!isPlaying) {
       stopAudioPlayback();
@@ -192,56 +231,72 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
 
     let rafId = 0;
     let cancelled = false;
-    let lastMs = performance.now();
 
-    const startAudioFromOffset = async (offsetSec: number) => {
-      if (campaign.audio.mode === 'none') return;
-      if (campaign.audio.mode === 'uploaded' && !campaign.audio.uploadedAudioUrl) return;
+    const runSyncedPlayback = async () => {
+      const startOffset = Math.max(0, Math.min(totalDuration - 0.05, timeRef.current));
+      let useAudioClock = false;
+      let audioClockAnchor = 0;
 
-      const buf = await prepareAudioBufferForMotion(
-        campaign.audio,
-        campaign.scenes,
-        44100
-      );
-      if (cancelled || !buf) return;
+      if (
+        campaign.audio.mode !== 'none' &&
+        (campaign.audio.mode !== 'uploaded' || Boolean(campaign.audio.uploadedAudioUrl))
+      ) {
+        const buf = await prepareAudioBufferForMotion(
+          campaign.audio,
+          campaign.scenes,
+          44100
+        );
+        if (cancelled) return;
+        if (buf) {
+          if (!audioCtxRef.current) {
+            audioCtxRef.current = new AudioContext();
+          }
+          if (audioCtxRef.current.state === 'suspended') {
+            await audioCtxRef.current.resume();
+          }
+          if (cancelled) return;
 
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioContext();
+          stopAudioPlayback();
+          const src = audioCtxRef.current.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtxRef.current.destination);
+          const safeOffset = Math.max(0, Math.min(buf.duration - 0.08, startOffset));
+          // Start immediately on AudioContext hardware clock so frames & piano notes lock sample-accurately
+          src.start(0, safeOffset);
+          audioSrcRef.current = src;
+          audioClockAnchor = audioCtxRef.current.currentTime - safeOffset;
+          useAudioClock = true;
+        }
       }
-      if (audioCtxRef.current.state === 'suspended') {
-        await audioCtxRef.current.resume();
-      }
-      stopAudioPlayback();
 
-      const src = audioCtxRef.current.createBufferSource();
-      src.buffer = buf;
-      src.connect(audioCtxRef.current.destination);
-      const safeOffset = Math.max(0, Math.min(buf.duration - 0.1, offsetSec));
-      src.start(0, safeOffset);
-      audioSrcRef.current = src;
-    };
+      let lastMs = performance.now();
+      const tick = (nowMs: number) => {
+        if (cancelled) return;
+        let next = timeRef.current;
 
-    startAudioFromOffset(timeRef.current);
+        if (useAudioClock && audioCtxRef.current && audioCtxRef.current.state === 'running') {
+          next = audioCtxRef.current.currentTime - audioClockAnchor;
+        } else {
+          const dt = (nowMs - lastMs) / 1000;
+          lastMs = nowMs;
+          next += dt;
+        }
 
-    const tick = (nowMs: number) => {
-      if (cancelled) return;
-      const dt = (nowMs - lastMs) / 1000;
-      lastMs = nowMs;
+        if (next >= totalDuration) {
+          timeRef.current = 0;
+          setCurrentTime(0);
+          setIsPlaying(false);
+          return;
+        }
+        timeRef.current = next;
+        setCurrentTime(next);
+        rafId = requestAnimationFrame(tick);
+      };
 
-      let next = timeRef.current + dt;
-      if (next >= totalDuration) {
-        next = 0;
-        timeRef.current = 0;
-        setCurrentTime(0);
-        setIsPlaying(false);
-        return;
-      }
-      timeRef.current = next;
-      setCurrentTime(next);
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    runSyncedPlayback();
 
     return () => {
       cancelled = true;
@@ -338,7 +393,8 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         'jpeg',
         preferences.textureLayer,
         brandColors,
-        carouselData
+        carouselData,
+        preferences.slideTextures
       );
       const slug = campaign.aspectRatio.replace(':', 'x');
       await downloadDataUrlAsFile(
@@ -355,7 +411,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
     setIsPlaying(false);
     setIsExportingVideo(true);
     setExportPercent(2);
-    setExportStatus("Preparing Valentine's Preorder 2027 master export...");
+    setExportStatus("Preparing Valentine's Preorder 2027 fast HD master...");
     try {
       const res = await exportMotionCampaignVideo(
         campaign,
@@ -369,19 +425,14 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
         preferences.textureLayer,
         brandColors,
         carouselData,
-        exportQuality
+        exportQuality,
+        preferences.slideTextures
       );
 
-      const url = URL.createObjectURL(res.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = res.filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setLastExportResult(res);
+      await downloadBlobAsFile(res.blob, res.filename);
       triggerNotification(
-        `Exported ${res.resolutionLabel} ${res.formatLabel} (${totalDuration.toFixed(1)}s)`
+        `Saved ${res.resolutionLabel} ${res.formatLabel} in ${res.renderElapsedSec}s (${totalDuration.toFixed(1)}s video)`
       );
     } catch (err: any) {
       triggerNotification(`Video export error: ${err?.message || 'Unable to encode video'}`);
@@ -397,6 +448,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
   const stageAspectStyle: React.CSSProperties = {
     aspectRatio: `${dims.width} / ${dims.height}`,
     maxHeight: campaign.aspectRatio === '16:9' ? '440px' : '540px',
+    maxWidth: '100%',
   };
 
   const currentPlaybackSceneIdx = timelineWindows.findIndex(
@@ -502,28 +554,43 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
             </span>
           </div>
           <div className="grid grid-cols-4 gap-1">
-            {(['9:16', '4:5', '16:9', '1:1'] as MotionAspectRatio[]).map((ar) => (
-              <button
-                key={ar}
-                onClick={() => setCampaign((p) => ({ ...p, aspectRatio: ar }))}
-                className={`py-1.5 rounded text-[11px] font-semibold cursor-pointer ${
-                  campaign.aspectRatio === ar
-                    ? 'bg-[#5D1F28] text-[#FAF6F0]'
-                    : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
-                }`}
-              >
-                {ar}
-              </button>
-            ))}
+            {(['9:16', '4:5', '1:1', '16:9'] as MotionAspectRatio[]).map((ar) => {
+              const info = MOTION_ASPECT_DIMENSIONS[ar];
+              return (
+                <button
+                  key={ar}
+                  type="button"
+                  onClick={() => setCampaign((p) => ({ ...p, aspectRatio: ar }))}
+                  className={`py-1.5 px-1 rounded text-[11px] font-semibold cursor-pointer flex flex-col items-center leading-tight ${
+                    campaign.aspectRatio === ar
+                      ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                      : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                  }`}
+                  title={info.label}
+                >
+                  <span>{ar}</span>
+                  <span className="text-[8.5px] opacity-80 font-normal">
+                    {ar === '9:16'
+                      ? 'TikTok'
+                      : ar === '4:5'
+                      ? 'IG Feed'
+                      : ar === '1:1'
+                      ? 'Square'
+                      : 'Wide'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <span className="text-[10px] text-[#6D4548] block mb-1">Frame Rate</span>
-              <div className="grid grid-cols-2 gap-1">
-                {([60, 30] as (60 | 30)[]).map((fpsOpt) => (
+              <span className="text-[10px] text-[#6D4548] block mb-1">Render Speed / FPS</span>
+              <div className="grid grid-cols-3 gap-1">
+                {([30, 60, 24] as (24 | 30 | 60)[]).map((fpsOpt) => (
                   <button
                     key={fpsOpt}
+                    type="button"
                     onClick={() => setCampaign((p) => ({ ...p, fps: fpsOpt }))}
                     className={`py-1 rounded font-mono text-[10px] font-semibold cursor-pointer ${
                       campaign.fps === fpsOpt
@@ -531,7 +598,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
                         : 'bg-white text-[#6D4548] border border-[#D9C2B6]'
                     }`}
                   >
-                    {fpsOpt} FPS
+                    {fpsOpt}fps
                   </button>
                 ))}
               </div>
@@ -542,8 +609,8 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
               <div className="grid grid-cols-2 gap-1">
                 {(
                   [
-                    { id: 'ultra', label: 'Ultra 18M' },
-                    { id: 'standard', label: 'Web 10M' },
+                    { id: 'ultra', label: 'Ultra HD' },
+                    { id: 'standard', label: 'Fast HD' },
                   ] as { id: MotionExportQuality; label: string }[]
                 ).map((q) => (
                   <button
@@ -569,20 +636,22 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           <div className="flex items-center justify-between">
             <span className="font-semibold text-[#5D1F28] flex items-center gap-1.5">
               <Music className="w-3.5 h-3.5 text-[#C46D53]" />
-              Soundtrack &amp; Sound Effects
+              Emotional Piano &amp; SFX
             </span>
+            <span className="text-[10px] text-[#6D4548]">Clock-Locked</span>
           </div>
 
           <div className="grid grid-cols-3 gap-1 text-[10px] font-semibold">
             {(
               [
-                { id: 'synthesized', label: 'Studio Score' },
+                { id: 'synthesized', label: 'Piano Score' },
                 { id: 'uploaded', label: 'Custom MP3' },
                 { id: 'none', label: 'Silent' },
               ] as { id: MotionAudioMode; label: string }[]
             ).map((opt) => (
               <button
                 key={opt.id}
+                type="button"
                 onClick={() =>
                   setCampaign((p) => ({
                     ...p,
@@ -601,9 +670,40 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           </div>
 
           {campaign.audio.mode === 'synthesized' && (
-            <p className="text-[10px] text-[#6D4548] leading-snug">
-              Built-in orchestral strings, felted piano arpeggio, and transition SFX spanning all {totalDuration.toFixed(1)}s with a smooth 3.5s outro fade-out.
-            </p>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-semibold text-[#5D1F28]">Piano Audio Vibe</span>
+              <div className="flex flex-col gap-1">
+                {(Object.keys(MOTION_AUDIO_STYLES) as MotionAudioStyleId[]).map((styleId) => {
+                  const st = MOTION_AUDIO_STYLES[styleId];
+                  const active = (campaign.audio.audioStyle || 'emotional_piano_sfx') === styleId;
+                  return (
+                    <button
+                      key={styleId}
+                      type="button"
+                      onClick={() =>
+                        setCampaign((p) => ({
+                          ...p,
+                          audio: { ...p.audio, audioStyle: styleId },
+                        }))
+                      }
+                      className={`px-2 py-1.5 rounded border text-left cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#5D1F28] text-[#FAF6F0] border-[#5D1F28]'
+                          : 'bg-white text-[#5D1F28] border-[#D9C2B6] hover:border-[#C46D53]'
+                      }`}
+                    >
+                      <span className="text-[10px] font-semibold block">{st.name}</span>
+                      <span className="text-[9px] opacity-80 block leading-tight">
+                        {st.description}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-[#6D4548] leading-snug">
+                Full {totalDuration.toFixed(1)}s emotional piano score with opening shimmer hook, transition chimes &amp; 3.5s outro fade.
+              </p>
+            </div>
           )}
 
           {campaign.audio.mode === 'uploaded' && (
@@ -863,42 +963,119 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
           mobileMotionTab === 'stage' ? 'flex' : 'hidden lg:flex'
         } flex-1 flex-col items-center justify-between p-4 md:p-8 bg-[#F4EDE3] overflow-y-auto gap-4 lg:gap-5 pb-24 lg:pb-8`}
       >
-        <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-serif font-semibold text-2xl text-[#5D1F28]">
-              {campaign.title}
-            </h2>
-            <p className="text-xs text-[#6D4548]">
-              {dims.label} · {totalDuration.toFixed(1)}s · {campaign.fps} FPS Master ({exportQuality === 'ultra' ? '18 Mbps H.264' : '10 Mbps H.264'})
-            </p>
+        <div className="w-full max-w-4xl flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif font-semibold text-xl md:text-2xl text-[#5D1F28]">
+                {campaign.title}
+              </h2>
+              <p className="text-xs text-[#6D4548]">
+                {dims.label} ({dims.width}×{dims.height}) · {totalDuration.toFixed(1)}s · {campaign.fps} FPS · {exportQuality === 'ultra' ? 'Ultra HD' : 'Fast HD'} H.264 + AAC
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSnapshotStill}
+                disabled={!assetsReady}
+                className="flex items-center gap-1.5 px-3 py-2 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#FAF6F0] cursor-pointer disabled:opacity-50"
+                title="Export crisp 2x supersampled JPEG promo frame at current timestamp"
+              >
+                <Camera className="w-3.5 h-3.5 text-[#C46D53]" />
+                <span>Save Frame (JPEG)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportMp4}
+                disabled={isExportingVideo || !assetsReady}
+                className="flex items-center gap-2 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50 shadow-sm"
+              >
+                <Video className="w-4 h-4" />
+                <span>
+                  {isExportingVideo
+                    ? `Rendering ${campaign.aspectRatio} MP4 (${exportPercent}%)...`
+                    : `Export & Download MP4 (${campaign.aspectRatio})`}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSnapshotStill}
-              disabled={!assetsReady}
-              className="flex items-center gap-1.5 px-3 py-2 rounded border border-[#D9C2B6] bg-white text-[#5D1F28] text-xs font-semibold hover:bg-[#FAF6F0] cursor-pointer disabled:opacity-50"
-              title="Export crisp 2x supersampled JPEG promo frame at current timestamp"
-            >
-              <Camera className="w-3.5 h-3.5 text-[#C46D53]" />
-              <span>Save Frame (JPEG)</span>
-            </button>
+          {/* Direct Multi-Size Export Format Bar right on the Stage */}
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#D9C2B6] rounded-md px-3 py-2 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[#5D1F28] mr-1">Video Size:</span>
+              {(['9:16', '4:5', '1:1', '16:9'] as MotionAspectRatio[]).map((ar) => {
+                const info = MOTION_ASPECT_DIMENSIONS[ar];
+                const active = campaign.aspectRatio === ar;
+                return (
+                  <button
+                    key={ar}
+                    type="button"
+                    onClick={() => setCampaign((p) => ({ ...p, aspectRatio: ar }))}
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                        : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
+                    }`}
+                  >
+                    {info.shortLabel}{' '}
+                    <span className="opacity-75 text-[10px]">
+                      ({info.width}×{info.height})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-            <button
-              type="button"
-              onClick={handleExportMp4}
-              disabled={isExportingVideo || !assetsReady}
-              className="flex items-center gap-2 bg-[#5D1F28] text-[#FAF6F0] px-4 py-2 rounded text-xs font-semibold hover:bg-[#48151E] cursor-pointer disabled:opacity-50 shadow-sm"
-            >
-              <Video className="w-4 h-4" />
-              <span>
-                {isExportingVideo
-                  ? `Exporting MP4 (${exportPercent}%)...`
-                  : `Export HQ MP4 (${dims.width}×${dims.height})`}
-              </span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] font-semibold text-[#6D4548]">Speed:</span>
+              {([30, 60] as (30 | 60)[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setCampaign((p) => ({ ...p, fps: f }))}
+                  className={`px-2 py-0.5 rounded font-mono text-[10px] font-semibold cursor-pointer ${
+                    campaign.fps === f
+                      ? 'bg-[#C46D53] text-white'
+                      : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6]'
+                  }`}
+                >
+                  {f}fps
+                </button>
+              ))}
+            </div>
           </div>
+
+          {lastExportResult && !isExportingVideo && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF6F0] border border-[#B8965A] rounded-md px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 text-[#5D1F28]">
+                <CheckCircle2 className="w-4 h-4 text-[#2F6F4E] shrink-0" />
+                <span>
+                  Ready: <strong>{lastExportResult.filename}</strong> ({lastExportResult.resolutionLabel} · rendered in {lastExportResult.renderElapsedSec}s)
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => openExportViewer()}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded border border-[#5D1F28] bg-white text-[#5D1F28] text-[11px] font-semibold cursor-pointer hover:bg-[#F4EDE3]"
+                >
+                  <Eye className="w-3 h-3" />
+                  View Video
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadBlobAsFile(lastExportResult.blob, lastExportResult.filename, { skipVault: true })}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#5D1F28] text-[#FAF6F0] text-[11px] font-semibold cursor-pointer hover:bg-[#48151E]"
+                >
+                  <Download className="w-3 h-3" />
+                  Save MP4
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Live Canvas Video Stage */}
@@ -954,7 +1131,7 @@ export const MotionStudio: React.FC<MotionStudioProps> = ({
               )}
               <span>
                 {campaign.audio.mode === 'synthesized'
-                  ? 'Studio Score + SFX'
+                  ? MOTION_AUDIO_STYLES[campaign.audio.audioStyle || 'emotional_piano_sfx'].name
                   : campaign.audio.mode === 'uploaded'
                   ? campaign.audio.uploadedAudioName || 'Awaiting Custom Audio'
                   : 'Muted'}

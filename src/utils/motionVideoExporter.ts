@@ -17,6 +17,7 @@ export interface VideoExportResult {
   filename: string;
   formatLabel: string;
   resolutionLabel: string;
+  renderElapsedSec: number;
 }
 
 /**
@@ -31,7 +32,8 @@ export async function captureMotionSnapshotDataUrl(
   format: 'png' | 'jpeg' = 'jpeg',
   textureLayer?: TextureLayerConfig,
   brandColors?: BrandColors,
-  carouselData?: CarouselData
+  carouselData?: CarouselData,
+  slideTextures?: Record<number, TextureLayerConfig>
 ): Promise<{ dataUrl: string; width: number; height: number }> {
   await document.fonts.ready;
   const dims = MOTION_ASPECT_DIMENSIONS[campaign.aspectRatio];
@@ -55,6 +57,7 @@ export async function captureMotionSnapshotDataUrl(
     headingFontId,
     bodyFontId,
     textureLayer,
+    slideTextures,
     brandColors,
     carouselData,
   });
@@ -67,6 +70,24 @@ export async function captureMotionSnapshotDataUrl(
   };
 }
 
+function waitForEncoderSlot(encoder: VideoEncoder, maxQueue = 12): Promise<void> {
+  if (encoder.encodeQueueSize <= maxQueue) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onDequeue = () => {
+      if (encoder.encodeQueueSize <= maxQueue) {
+        encoder.removeEventListener('dequeue', onDequeue);
+        clearTimeout(safetyTimer);
+        resolve();
+      }
+    };
+    const safetyTimer = setTimeout(() => {
+      encoder.removeEventListener('dequeue', onDequeue);
+      resolve();
+    }, 35);
+    encoder.addEventListener('dequeue', onDequeue);
+  });
+}
+
 export async function exportMotionCampaignVideo(
   campaign: MotionCampaignConfig,
   assets: LoadedMotionAssets,
@@ -76,20 +97,22 @@ export async function exportMotionCampaignVideo(
   textureLayer?: TextureLayerConfig,
   brandColors?: BrandColors,
   carouselData?: CarouselData,
-  qualityPreset: MotionExportQuality = 'ultra'
+  qualityPreset: MotionExportQuality = 'ultra',
+  slideTextures?: Record<number, TextureLayerConfig>
 ): Promise<VideoExportResult> {
+  const startedAtMs = performance.now();
   await document.fonts.ready;
 
   const dims = MOTION_ASPECT_DIMENSIONS[campaign.aspectRatio];
   const width = dims.width;
   const height = dims.height;
-  const fps = campaign.fps || 60;
+  const fps = campaign.fps || 30;
   const totalSec = Math.max(2, getTotalMotionDuration(campaign.scenes));
   const totalFrames = Math.round(totalSec * fps);
 
-  // Studio Master bitrate: 18 Mbps (Ultra) or 10 Mbps (Standard)
+  // High-clarity broadcast H.264 target bitrates
   const targetVideoBitrate =
-    qualityPreset === 'ultra' ? (fps === 60 ? 18_000_000 : 14_000_000) : 10_000_000;
+    qualityPreset === 'ultra' ? (fps === 60 ? 22_000_000 : 16_000_000) : 11_000_000;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -101,14 +124,13 @@ export async function exportMotionCampaignVideo(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  onProgress("Preparing Valentine's 2027 soundtrack & audio stem...", 3);
+  onProgress("Loading emotional piano & SFX audio master...", 4);
   const audioBuffer = await prepareAudioBufferForMotion(
     campaign.audio,
     campaign.scenes,
     44100
   );
 
-  // Prefer native WebCodecs + mp4-muxer for broadcast-grade crisp MP4 output
   const hasWebCodecs = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 
   if (hasWebCodecs) {
@@ -121,7 +143,7 @@ export async function exportMotionCampaignVideo(
           codec: 'mp4a.40.2',
           numberOfChannels: 2,
           sampleRate: audioBuffer.sampleRate,
-          bitrate: 192000,
+          bitrate: 256000,
         });
         if (aacSupport.supported) {
           audioCodecType = 'aac';
@@ -132,27 +154,31 @@ export async function exportMotionCampaignVideo(
       }
     }
 
-    // Probe H.264 profiles from High -> Main -> Baseline for maximum compatibility & clarity
-    const codecCandidates = ['avc1.64002A', 'avc1.4D002A', 'avc1.42001F'];
+    // Prefer GPU hardware acceleration first, then standard H.264 High -> Main -> Baseline
+    const codecCandidates = ['avc1.640033', 'avc1.64002A', 'avc1.4D002A', 'avc1.42001F'];
+    const accelModes: HardwareAcceleration[] = ['prefer-hardware', 'no-preference'];
     let selectedConfig: VideoEncoderConfig | null = null;
 
-    for (const codec of codecCandidates) {
-      const candidate: VideoEncoderConfig = {
-        codec,
-        width,
-        height,
-        bitrate: targetVideoBitrate,
-        framerate: fps,
-        bitrateMode: 'variable',
-      };
-      try {
-        const res = await VideoEncoder.isConfigSupported(candidate);
-        if (res.supported) {
-          selectedConfig = candidate;
-          break;
+    outer: for (const accel of accelModes) {
+      for (const codec of codecCandidates) {
+        const candidate: VideoEncoderConfig = {
+          codec,
+          width,
+          height,
+          bitrate: targetVideoBitrate,
+          framerate: fps,
+          bitrateMode: 'variable',
+          hardwareAcceleration: accel,
+        };
+        try {
+          const res = await VideoEncoder.isConfigSupported(candidate);
+          if (res.supported) {
+            selectedConfig = candidate;
+            break outer;
+          }
+        } catch {
+          // Try next profile
         }
-      } catch {
-        // Try next profile
       }
     }
 
@@ -199,52 +225,15 @@ export async function exportMotionCampaignVideo(
           codec: 'mp4a.40.2',
           numberOfChannels: 2,
           sampleRate: audioBuffer.sampleRate,
-          bitrate: 192000,
+          bitrate: 256000,
         });
       }
 
-      const frameDurationUs = Math.round(1_000_000 / fps);
-      for (let f = 0; f < totalFrames; f++) {
-        if (encoderError) throw encoderError;
-        const timeSec = f / fps;
-
-        renderMotionFrame(ctx, width, height, {
-          timeSec,
-          scenes: campaign.scenes,
-          assets,
-          headingFontId,
-          bodyFontId,
-          textureLayer,
-          brandColors,
-          carouselData,
-        });
-
-        const frame = new VideoFrame(canvas, {
-          timestamp: f * frameDurationUs,
-          duration: frameDurationUs,
-        });
-        videoEncoder.encode(frame, { keyFrame: f % (fps * 2) === 0 });
-        frame.close();
-
-        // Respect hardware/software encoder queue backpressure without breaking H.264 pipeline
-        while (videoEncoder.encodeQueueSize > 8) {
-          await new Promise((r) => setTimeout(r, 8));
-        }
-
-        if (f % 15 === 0) {
-          const pct = Math.min(92, Math.round(5 + (f / totalFrames) * 85));
-          onProgress(
-            `Encoding High-Quality MP4 (${width}×${height} · ${fps}fps): ${f + 1}/${totalFrames}`,
-            pct
-          );
-          await new Promise((r) => setTimeout(r, 0));
-        }
-      }
-
-      if (audioEncoder && audioBuffer) {
-        onProgress('Encoding stereo AAC soundtrack...', 93);
+      // Pre-encode AAC audio immediately in parallel/upfront while video renders fast
+      const audioEncodingPromise = (async () => {
+        if (!audioEncoder || !audioBuffer) return;
         const sr = audioBuffer.sampleRate;
-        const chunkFrames = 4096;
+        const chunkFrames = 8192;
         const left = audioBuffer.getChannelData(0);
         const right =
           audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : left;
@@ -267,25 +256,69 @@ export async function exportMotionCampaignVideo(
           audioData.close();
         }
         await audioEncoder.flush();
+      })();
+
+      const frameDurationUs = Math.round(1_000_000 / fps);
+      const progressStep = Math.max(15, Math.round(totalFrames / 32));
+
+      for (let f = 0; f < totalFrames; f++) {
+        if (encoderError) throw encoderError;
+        const timeSec = f / fps;
+
+        renderMotionFrame(ctx, width, height, {
+          timeSec,
+          scenes: campaign.scenes,
+          assets,
+          headingFontId,
+          bodyFontId,
+          textureLayer,
+          slideTextures,
+          brandColors,
+          carouselData,
+        });
+
+        const frame = new VideoFrame(canvas, {
+          timestamp: f * frameDurationUs,
+          duration: frameDurationUs,
+        });
+        videoEncoder.encode(frame, { keyFrame: f % (fps * 2) === 0 });
+        frame.close();
+
+        if (videoEncoder.encodeQueueSize > 12) {
+          await waitForEncoderSlot(videoEncoder, 8);
+        }
+
+        if (f % progressStep === 0) {
+          const pct = Math.min(93, Math.round(6 + (f / totalFrames) * 87));
+          onProgress(
+            `Fast-Rendering ${campaign.aspectRatio} MP4 (${width}×${height} · ${fps}fps): ${f + 1}/${totalFrames}`,
+            pct
+          );
+          await new Promise((r) => setTimeout(r, 0));
+        }
       }
 
-      onProgress('Finalizing Studio Master MP4 container...', 97);
-      await videoEncoder.flush();
+      onProgress('Finalizing MP4 video + AAC piano soundtrack...', 96);
+      await Promise.all([videoEncoder.flush(), audioEncodingPromise]);
       muxer.finalize();
 
       const blob = new Blob([target.buffer], { type: 'video/mp4' });
       const slug = campaign.aspectRatio.replace(':', 'x');
+      const renderElapsedSec = Number(((performance.now() - startedAtMs) / 1000).toFixed(2));
       return {
         blob,
         filename: `Grace_and_Vine_Valentines_Preorder_2027_${slug}_${fps}fps.mp4`,
-        formatLabel: canEncodeAudio ? `MP4 Master (${fps}fps H.264 + AAC)` : `MP4 Master (${fps}fps H.264)`,
+        formatLabel: canEncodeAudio
+          ? `MP4 Master (${fps}fps H.264 + 256kbps AAC)`
+          : `MP4 Master (${fps}fps H.264)`,
         resolutionLabel: `${width}×${height}`,
+        renderElapsedSec,
       };
     }
   }
 
   // Fallback: Real-time MediaRecorder capture if browser lacks WebCodecs H.264
-  onProgress('Recording High-Bitrate motion stream (fallback encoder)...', 10);
+  onProgress('Capturing High-Bitrate motion stream (fallback encoder)...', 10);
   const stream = canvas.captureStream(fps);
   const mimeCandidates = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
   const chosenMime =
@@ -305,11 +338,13 @@ export async function exportMotionCampaignVideo(
     recorder.onstop = () => {
       const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(chunks, { type: chosenMime });
+      const renderElapsedSec = Number(((performance.now() - startedAtMs) / 1000).toFixed(2));
       resolve({
         blob,
         filename: `Grace_and_Vine_Valentines_Preorder_2027_${campaign.aspectRatio.replace(':', 'x')}.${ext}`,
         formatLabel: `High-Bitrate ${ext.toUpperCase()}`,
         resolutionLabel: `${width}×${height}`,
+        renderElapsedSec,
       });
     };
     recorder.onerror = () => reject(new Error('Fallback video recording failed'));
@@ -329,6 +364,7 @@ export async function exportMotionCampaignVideo(
         headingFontId,
         bodyFontId,
         textureLayer,
+        slideTextures,
         brandColors,
         carouselData,
       });

@@ -548,8 +548,14 @@ export interface MotionSceneConfig {
 
 export type MotionAudioMode = 'synthesized' | 'uploaded' | 'none';
 
+export type MotionAudioStyleId =
+  | 'emotional_piano_sfx'
+  | 'velvet_piano_chill'
+  | 'cinematic_rose_strings';
+
 export interface MotionAudioConfig {
   mode: MotionAudioMode;
+  audioStyle?: MotionAudioStyleId;
   uploadedAudioUrl: string | null;
   uploadedAudioName: string;
   musicVolume: number; // 0 - 1
@@ -559,7 +565,7 @@ export interface MotionAudioConfig {
 export interface MotionCampaignConfig {
   title: string;
   aspectRatio: MotionAspectRatio;
-  fps: 30 | 60;
+  fps: 24 | 30 | 60;
   scenes: MotionSceneConfig[];
   audio: MotionAudioConfig;
 }

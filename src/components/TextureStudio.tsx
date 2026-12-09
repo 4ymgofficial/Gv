@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Eye, EyeOff, RefreshCw, Sliders, Sparkles, Trash2, X } from 'lucide-react';
 import { TEXTURE_PRESETS, TextureCategory, TexturePreset } from '../data/textures';
 import { BrandColors, TextureBlendMode, TextureLayerConfig } from '../types';
-import { generateTextureTileDataUrl } from '../utils/textureEngine';
+import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textureEngine';
 
 interface TextureStudioProps {
   colors: BrandColors;
@@ -20,14 +20,9 @@ const SwatchPreview: React.FC<{
   isActive: boolean;
 }> = ({ preset, colors, isActive }) => {
   const tileUrl = useMemo(() => generateTextureTileDataUrl(preset.id), [preset.id]);
-  const isGradientOrLight =
-    preset.category === 'gradient' ||
-    preset.id.startsWith('overlay_light') ||
-    preset.id.startsWith('fabric_satin') ||
-    preset.id.startsWith('fabric_silk');
+  const isCoverSpread = isCoverSpreadTexture(preset.id);
 
   const useDarkSwatchBg =
-    preset.id === 'grad_dark_romantic' ||
     preset.id === 'fabric_velvet' ||
     preset.id === 'overlay_light_leaks';
 
@@ -53,8 +48,9 @@ const SwatchPreview: React.FC<{
         className="absolute inset-0 pointer-events-none"
         style={{
           backgroundImage: tileUrl ? `url("${tileUrl}")` : preset.cssStyle,
-          backgroundRepeat: isGradientOrLight ? 'no-repeat' : 'repeat',
-          backgroundSize: isGradientOrLight ? 'cover' : '140px 140px',
+          backgroundRepeat: isCoverSpread ? 'no-repeat' : 'repeat',
+          backgroundSize: isCoverSpread ? '100% 100%' : '140px 140px',
+          backgroundPosition: '50% 50%',
           opacity: Math.max(0.45, preset.defaultOpacity / 100),
           mixBlendMode: preset.category === 'grain' ? 'overlay' : preset.category === 'overlay' ? 'screen' : 'multiply',
         }}
@@ -120,8 +116,6 @@ export const TextureStudio: React.FC<TextureStudioProps> = ({
         ? 'overlay'
         : preset.category === 'overlay'
         ? 'screen'
-        : preset.category === 'gradient'
-        ? 'soft-light'
         : 'multiply';
     onUpdateTexture(
       {
@@ -277,32 +271,32 @@ export const TextureStudio: React.FC<TextureStudioProps> = ({
                 min={5}
                 max={100}
                 disabled={activeConfig.textureId === 'none'}
-                value={activeConfig.opacity}
+                value={activeConfig.opacity ?? 45}
                 onChange={(e) => patchActive({ opacity: Number(e.target.value), visible: true })}
                 className="w-full accent-[#5D1F28]"
               />
             </div>
             <div>
-              <span className="block opacity-75">Scale ({activeConfig.scale}%)</span>
+              <span className="block opacity-75">Scale ({activeConfig.scale ?? 100}%)</span>
               <input
                 type="range"
                 min={40}
                 max={220}
                 step={5}
                 disabled={activeConfig.textureId === 'none'}
-                value={activeConfig.scale}
+                value={activeConfig.scale ?? 100}
                 onChange={(e) => patchActive({ scale: Number(e.target.value) })}
                 className="w-full accent-[#5D1F28]"
               />
             </div>
             <div>
-              <span className="block opacity-75">Position X ({activeConfig.posX}%)</span>
+              <span className="block opacity-75">Position X ({activeConfig.posX ?? 50}%)</span>
               <input
                 type="range"
                 min={0}
                 max={100}
                 disabled={activeConfig.textureId === 'none'}
-                value={activeConfig.posX}
+                value={activeConfig.posX ?? 50}
                 onChange={(e) => patchActive({ posX: Number(e.target.value) })}
                 className="w-full accent-[#5D1F28]"
               />
@@ -311,7 +305,7 @@ export const TextureStudio: React.FC<TextureStudioProps> = ({
               <span className="block opacity-75">Blend Mode</span>
               <select
                 disabled={activeConfig.textureId === 'none'}
-                value={activeConfig.blendMode}
+                value={activeConfig.blendMode ?? 'multiply'}
                 onChange={(e) => patchActive({ blendMode: e.target.value as TextureBlendMode })}
                 className="w-full p-1 rounded border border-[#D9C2B6] bg-white text-[11px]"
               >

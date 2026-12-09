@@ -18,7 +18,7 @@ import { resolveSlideLogoUrl } from '../brand/brandSystem';
 import { CoverCompositionRenderer, FloralMediaFrame, LargeArtworkImg } from './CoverCompositions';
 import { getLargeFloralArtwork } from '../data/floralArtwork';
 import { TEXTURE_PRESETS } from '../data/textures';
-import { generateTextureTileDataUrl } from '../utils/textureEngine';
+import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textureEngine';
 import { SocialPlatformIcon } from './SocialIcons';
 import { PaymentMethodBadge } from './PaymentLogos';
 
@@ -1667,12 +1667,19 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     );
   };
 
-  const isCoverSpreadTile =
-    activeTextureMeta?.category === 'gradient' ||
-    activeTextureConfig?.textureId.startsWith('overlay_light') ||
-    activeTextureConfig?.textureId.startsWith('overlay_grad') ||
-    activeTextureConfig?.textureId.startsWith('fabric_satin') ||
-    activeTextureConfig?.textureId.startsWith('fabric_silk');
+  const isCoverSpreadTile = isCoverSpreadTexture(activeTextureConfig?.textureId);
+  const repeatingTilePct = activeTextureConfig
+    ? Math.max(14, activeTextureConfig.scale * 0.56)
+    : 56;
+  const repeatingTileSizeCss = isHighRes
+    ? `${Math.max(160, Math.round((exportWidthPx * repeatingTilePct) / 100))}px ${Math.max(
+        160,
+        Math.round((exportWidthPx * repeatingTilePct) / 100)
+      )}px`
+    : `${repeatingTilePct.toFixed(2)}cqw ${repeatingTilePct.toFixed(2)}cqw`;
+  const coverSpreadSizeCss = activeTextureConfig
+    ? `${Math.max(100, activeTextureConfig.scale)}% ${Math.max(100, activeTextureConfig.scale)}%`
+    : '100% 100%';
 
   return (
     <div
@@ -1687,6 +1694,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           ? `1px solid ${colors.borderHairline}`
           : undefined,
         containerType: 'inline-size',
+        isolation: 'isolate',
       }}
       id={`slide-canvas-container-${slideId}`}
     >
@@ -1730,6 +1738,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             {getLargeFloralArtwork(currentIllustration.illustrationId) ? (
               <LargeArtworkImg
                 artworkId={currentIllustration.illustrationId}
+                colors={colors}
                 className="w-full h-full object-contain"
               />
             ) : (
@@ -1742,7 +1751,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         )}
       </div>
 
-      {/* Texture & Surface Layer — Real Canvas-generated seamless PNG tile */}
+      {/* Texture & Surface Layer — Real Canvas-generated seamless PNG tile / Cover-Spread */}
       {activeTextureConfig && activeTextureConfig.visible && activeTextureConfig.textureId !== 'none' && (
         <div
           aria-hidden="true"
@@ -1754,9 +1763,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               ? `url("${textureTileUrl}")`
               : activeTextureMeta?.cssStyle,
             backgroundRepeat: isCoverSpreadTile ? 'no-repeat' : 'repeat',
-            backgroundSize: isCoverSpreadTile
-              ? `${Math.max(80, activeTextureConfig.scale)}% ${Math.max(80, activeTextureConfig.scale)}%`
-              : `${Math.max(60, Math.round(activeTextureConfig.scale * 2.4))}px ${Math.max(60, Math.round(activeTextureConfig.scale * 2.4))}px`,
+            backgroundSize: isCoverSpreadTile ? coverSpreadSizeCss : repeatingTileSizeCss,
             backgroundPosition: `${activeTextureConfig.posX}% ${activeTextureConfig.posY}%`,
             opacity: Math.max(0.05, Math.min(1, activeTextureConfig.opacity / 100)),
             mixBlendMode: activeTextureConfig.blendMode || 'multiply',
