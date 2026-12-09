@@ -12,8 +12,10 @@ import {
   Instagram,
   Layers,
   Layout,
+  Palette,
   RotateCcw,
   Share2,
+  ShoppingBag,
   Smartphone,
   Sparkles,
   Upload,
@@ -105,6 +107,9 @@ import { getFloralPhoto } from './data/floralPhotos';
 import { SocialPlatformIcon } from './components/SocialIcons';
 import { TextureStudio } from './components/TextureStudio';
 import { CampaignCollectionsModal } from './components/CampaignCollectionsModal';
+import { LogoMockupStudio } from './components/LogoMockupStudio';
+import { LogoPaletteStudio } from './components/LogoPaletteStudio';
+import { downloadLogoColorwayFile } from './utils/logoPaletteEngine';
 import { MixedMediaLayerPanel, createDefaultLayer } from './components/MixedMediaLayerPanel';
 import {
   ART_DIRECTION_PRESETS,
@@ -169,6 +174,8 @@ export default function App() {
   const [notification, setNotification] = useState<string | null>(null);
   const [showTextureModal, setShowTextureModal] = useState<boolean>(false);
   const [showCollectionModal, setShowCollectionModal] = useState<boolean>(false);
+  const [showMockupStudio, setShowMockupStudio] = useState<boolean>(false);
+  const [showLogoPaletteModal, setShowLogoPaletteModal] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -1141,6 +1148,28 @@ export default function App() {
                 <span className="hidden sm:inline">Export PDF</span>
                 <span className="sm:hidden">PDF</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMockupStudio(true)}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[38px] lg:min-h-0 lg:py-1.5 rounded border border-[#B8965A] bg-[#FAF6F0] text-[#5D1F28] text-xs font-semibold hover:bg-white whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                title="Download logo in bag, flower pack, mug, cap, and luxury packaging"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#C46D53]" />
+                <span className="hidden sm:inline">Mockup Studio</span>
+                <span className="sm:hidden">Merch</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowLogoPaletteModal(true)}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 min-h-[38px] lg:min-h-0 lg:py-1.5 rounded border border-[#B8965A] bg-[#FAF6F0] text-[#5D1F28] text-xs font-semibold hover:bg-white whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                title="Download personal logo in transparent colorways & brand palette swatch kit"
+              >
+                <Palette className="w-3.5 h-3.5 text-[#B8965A]" />
+                <span className="hidden sm:inline">Logo &amp; Palette</span>
+                <span className="sm:hidden">Palette</span>
+              </button>
             </>
           )}
 
@@ -1224,6 +1253,38 @@ export default function App() {
                   <p className="text-[11px] text-[#6D4548] mt-0.5">
                     Manage your official PNG master logo, GV monogram, Tuscan themes, typography pairing, and social signatures.
                   </p>
+                </div>
+
+                {/* Featured Logo Mockup & Merch Studio Launch Banner */}
+                <div className="p-3.5 rounded-md bg-gradient-to-r from-[#FAF6F0] via-[#FFFDF9] to-[#F7EDE4] border border-[#B8965A] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-serif font-semibold text-[#5D1F28] text-base flex items-center gap-1.5">
+                        <ShoppingBag className="w-4 h-4 text-[#C46D53]" />
+                        Logo Merch &amp; Mockup Studio
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#5D1F28] text-[#FAF6F0] text-[9px] font-bold tracking-wider uppercase">
+                        New
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6D4548] mt-1 leading-snug">
+                      Download your logo in different styles: <strong>Flower Pack</strong>, <strong>Canvas Tote Bag</strong>, <strong>Ceramic Mug</strong>, <strong>Florist Cap</strong>, and <strong>Kraft Carrier Bag</strong> at 2K ultra-high resolution.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#D9C2B6] text-[10px] text-[#5D1F28]">🌸 Flower Pack</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#D9C2B6] text-[10px] text-[#5D1F28]">👜 Canvas Tote</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#D9C2B6] text-[10px] text-[#5D1F28]">☕ Ceramic Mug</span>
+                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#D9C2B6] text-[10px] text-[#5D1F28]">🧢 Florist Cap</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMockupStudio(true)}
+                    className="w-full sm:w-auto px-3.5 py-2 rounded-md bg-[#5D1F28] hover:bg-[#48151E] text-[#FAF6F0] font-semibold text-xs shrink-0 cursor-pointer shadow-md flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#B8965A]" />
+                    Open Studio (7 Styles)
+                  </button>
                 </div>
 
                 {/* 1. Studio 2-Logo Library & Transparent Master Control */}
@@ -1311,6 +1372,22 @@ export default function App() {
                             >
                               Slide {activeSlide}
                             </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await downloadLogoColorwayFile(thumbUrl, opt.name, 'original', 2048);
+                                  triggerNotification(`Saved 2K Transparent ${opt.name} (PNG) to device!`);
+                                } catch (err: any) {
+                                  triggerNotification(`Download error: ${err?.message || 'Failed'}`);
+                                }
+                              }}
+                              className="col-span-2 flex items-center justify-center gap-1 py-1 px-1.5 rounded text-[9px] font-semibold border border-[#B8965A] bg-[#FAF6F0] hover:bg-white text-[#5D1F28] cursor-pointer shadow-2xs"
+                              title={`Download ${opt.name} directly as 2048×2048 transparent PNG`}
+                            >
+                              <Download className="w-2.5 h-2.5 text-[#C46D53]" />
+                              <span>Download Personal Logo (2K PNG)</span>
+                            </button>
                           </div>
                         </div>
                       );
@@ -1386,7 +1463,21 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* 2. Complementary GV Monogram & Slide Signature Chrome */}
+                {/* 2. Official Logo Personal Downloads & Brand Palette Studio */}
+                <LogoPaletteStudio
+                  logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_WREATH_LOGO_PATH}
+                  logoName={
+                    resolveActiveLogoId(brandAssets) === 'wreath_main'
+                      ? 'Peony Wreath Main'
+                      : resolveActiveLogoId(brandAssets) === 'lily_classic'
+                      ? 'Lily Crest Classic'
+                      : brandAssets.customLogoName || 'Custom Logo'
+                  }
+                  brandColors={brandColors}
+                  triggerNotification={triggerNotification}
+                />
+
+                {/* 3. Complementary GV Monogram & Slide Signature Chrome */}
                 <section className="flex flex-col gap-3 p-3.5 rounded-md bg-white border border-[#D9C2B6]">
                   <span className="font-serif font-semibold text-[#5D1F28] text-base">
                     GV Monogram &amp; Footer Presence
@@ -3257,6 +3348,34 @@ export default function App() {
           onApplyArtDirection={handleApplyArtDirection}
           onRevertVisualState={handleRevertVisualState}
           onClose={() => setShowCollectionModal(false)}
+        />
+      )}
+
+      {/* Logo Mockup & Merch Studio Modal */}
+      {showMockupStudio && (
+        <LogoMockupStudio
+          brandAssets={brandAssets}
+          brandColors={brandColors}
+          triggerNotification={triggerNotification}
+          onClose={() => setShowMockupStudio(false)}
+        />
+      )}
+
+      {/* Logo Personal Downloads & Brand Palette Modal */}
+      {showLogoPaletteModal && (
+        <LogoPaletteStudio
+          logoSrc={trimmedLogoUrl || brandAssets.masterLogoUrl || MAIN_WREATH_LOGO_PATH}
+          logoName={
+            resolveActiveLogoId(brandAssets) === 'wreath_main'
+              ? 'Peony Wreath Main'
+              : resolveActiveLogoId(brandAssets) === 'lily_classic'
+              ? 'Lily Crest Classic'
+              : brandAssets.customLogoName || 'Custom Logo'
+          }
+          brandColors={brandColors}
+          triggerNotification={triggerNotification}
+          isModal={true}
+          onClose={() => setShowLogoPaletteModal(false)}
         />
       )}
 

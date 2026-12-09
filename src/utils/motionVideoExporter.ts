@@ -10,7 +10,7 @@ import { MOTION_ASPECT_DIMENSIONS, getTotalMotionDuration } from '../data/motion
 import { LoadedMotionAssets, renderMotionFrame } from './motionRenderer';
 import { prepareAudioBufferForMotion } from './motionAudioEngine';
 
-export type MotionExportQuality = 'ultra' | 'standard';
+export type MotionExportQuality = 'compressed' | 'balanced' | 'ultra' | 'standard';
 
 export interface VideoExportResult {
   blob: Blob;
@@ -18,6 +18,105 @@ export interface VideoExportResult {
   formatLabel: string;
   resolutionLabel: string;
   renderElapsedSec: number;
+  sizeBytes: number;
+  sizeFormatted: string;
+  qualityUsed: MotionExportQuality;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export interface QualityBitrateConfig {
+  videoBitrate: number;
+  audioBitrate: number;
+  label: string;
+  shortLabel: string;
+  badge: string;
+  estMbFor40s: number;
+}
+
+export function computeTargetBitrate(
+  quality: MotionExportQuality,
+  fps: number = 30,
+  pixelCount: number = 1080 * 1920
+): QualityBitrateConfig {
+  const pixelRatio = Math.max(0.55, Math.min(1.25, pixelCount / (1080 * 1920)));
+  const fpsFactor = fps === 60 ? 1.25 : 1.0;
+
+  switch (quality) {
+    case 'compressed':
+      // Smart compression: Instagram Reels, TikTok & WhatsApp ready
+      // Target: ~4.2 Mbps video + 160 kbps audio -> ~21 MB for 40s (81% smaller than 111MB!)
+      {
+        const vBitrate = Math.round(4_200_000 * pixelRatio * fpsFactor);
+        const aBitrate = 160_000;
+        const totalBps = vBitrate + aBitrate;
+        return {
+          videoBitrate: vBitrate,
+          audioBitrate: aBitrate,
+          label: 'Smart Compressed (Social & Mobile Ready)',
+          shortLabel: 'Compressed',
+          badge: 'Recommended',
+          estMbFor40s: Math.round(((totalBps * 40) / (8 * 1024 * 1024)) * 10) / 10,
+        };
+      }
+
+    case 'standard':
+    case 'balanced':
+      // Balanced Studio HD: High clarity for typography & fine florals
+      // Target: ~7.0 Mbps video + 192 kbps audio -> ~35 MB for 40s
+      {
+        const vBitrate = Math.round(7_000_000 * pixelRatio * fpsFactor);
+        const aBitrate = 192_000;
+        const totalBps = vBitrate + aBitrate;
+        return {
+          videoBitrate: vBitrate,
+          audioBitrate: aBitrate,
+          label: 'Balanced Studio HD (Crisp Vectors & Type)',
+          shortLabel: 'Balanced HD',
+          badge: 'High Clarity',
+          estMbFor40s: Math.round(((totalBps * 40) / (8 * 1024 * 1024)) * 10) / 10,
+        };
+      }
+
+    case 'ultra':
+    default:
+      // High-bitrate master: Capped at 11.5 Mbps to avoid 111MB blowout while preserving master detail
+      // Target: ~11.5 Mbps video + 256 kbps audio -> ~58 MB for 40s (50% reduction from 111MB!)
+      {
+        const vBitrate = Math.round(11_500_000 * pixelRatio * fpsFactor);
+        const aBitrate = 256_000;
+        const totalBps = vBitrate + aBitrate;
+        return {
+          videoBitrate: vBitrate,
+          audioBitrate: aBitrate,
+          label: 'Ultra Master Archive (Studio Grade)',
+          shortLabel: 'Ultra Master',
+          badge: 'Max Bitrate',
+          estMbFor40s: Math.round(((totalBps * 40) / (8 * 1024 * 1024)) * 10) / 10,
+        };
+      }
+  }
+}
+
+export function estimateVideoSizeBytes(
+  aspectRatio: keyof typeof MOTION_ASPECT_DIMENSIONS,
+  fps: number = 30,
+  durationSec: number = 40,
+  quality: MotionExportQuality = 'compressed'
+): { estimatedBytes: number; estimatedMbFormatted: string } {
+  const dims = MOTION_ASPECT_DIMENSIONS[aspectRatio];
+  const config = computeTargetBitrate(quality, fps, dims.width * dims.height);
+  const totalBps = config.videoBitrate + config.audioBitrate;
+  const estimatedBytes = Math.round((totalBps * durationSec) / 8);
+  return {
+    estimatedBytes,
+    estimatedMbFormatted: `${(estimatedBytes / (1024 * 1024)).toFixed(1)} MB`,
+  };
 }
 
 /**
@@ -97,7 +196,7 @@ export async function exportMotionCampaignVideo(
   textureLayer?: TextureLayerConfig,
   brandColors?: BrandColors,
   carouselData?: CarouselData,
-  qualityPreset: MotionExportQuality = 'ultra',
+  qualityPreset: MotionExportQuality = 'compressed',
   slideTextures?: Record<number, TextureLayerConfig>
 ): Promise<VideoExportResult> {
   const startedAtMs = performance.now();
@@ -110,9 +209,10 @@ export async function exportMotionCampaignVideo(
   const totalSec = Math.max(2, getTotalMotionDuration(campaign.scenes));
   const totalFrames = Math.round(totalSec * fps);
 
-  // High-clarity broadcast H.264 target bitrates
-  const targetVideoBitrate =
-    qualityPreset === 'ultra' ? (fps === 60 ? 22_000_000 : 16_000_000) : 11_000_000;
+  // Smart bitrate computation based on resolution, framerate, and compression preset
+  const bitrateConfig = computeTargetBitrate(qualityPreset, fps, width * height);
+  const targetVideoBitrate = bitrateConfig.videoBitrate;
+  const targetAudioBitrate = bitrateConfig.audioBitrate;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -143,7 +243,7 @@ export async function exportMotionCampaignVideo(
           codec: 'mp4a.40.2',
           numberOfChannels: 2,
           sampleRate: audioBuffer.sampleRate,
-          bitrate: 256000,
+          bitrate: targetAudioBitrate,
         });
         if (aacSupport.supported) {
           audioCodecType = 'aac';
@@ -154,7 +254,7 @@ export async function exportMotionCampaignVideo(
       }
     }
 
-    // Prefer GPU hardware acceleration first, then standard H.264 High -> Main -> Baseline
+    // Prefer GPU hardware acceleration first, with H.264 High Profile (CABAC) for superior compression
     const codecCandidates = ['avc1.640033', 'avc1.64002A', 'avc1.4D002A', 'avc1.42001F'];
     const accelModes: HardwareAcceleration[] = ['prefer-hardware', 'no-preference'];
     let selectedConfig: VideoEncoderConfig | null = null;
@@ -225,7 +325,7 @@ export async function exportMotionCampaignVideo(
           codec: 'mp4a.40.2',
           numberOfChannels: 2,
           sampleRate: audioBuffer.sampleRate,
-          bitrate: 256000,
+          bitrate: targetAudioBitrate,
         });
       }
 
@@ -291,34 +391,45 @@ export async function exportMotionCampaignVideo(
         if (f % progressStep === 0) {
           const pct = Math.min(93, Math.round(6 + (f / totalFrames) * 87));
           onProgress(
-            `Fast-Rendering ${campaign.aspectRatio} MP4 (${width}×${height} · ${fps}fps): ${f + 1}/${totalFrames}`,
+            `Fast-Rendering ${campaign.aspectRatio} MP4 (${bitrateConfig.shortLabel} · ${width}×${height} · ${fps}fps): ${f + 1}/${totalFrames}`,
             pct
           );
           await new Promise((r) => setTimeout(r, 0));
         }
       }
 
-      onProgress('Finalizing MP4 video + AAC piano soundtrack...', 96);
+      onProgress('Finalizing compressed MP4 video + AAC piano soundtrack...', 96);
       await Promise.all([videoEncoder.flush(), audioEncodingPromise]);
       muxer.finalize();
 
       const blob = new Blob([target.buffer], { type: 'video/mp4' });
       const slug = campaign.aspectRatio.replace(':', 'x');
       const renderElapsedSec = Number(((performance.now() - startedAtMs) / 1000).toFixed(2));
+      const sizeFormatted = formatBytes(blob.size);
+      const qualityTag =
+        qualityPreset === 'compressed'
+          ? 'compressed'
+          : qualityPreset === 'ultra'
+          ? 'master'
+          : 'hd';
+
       return {
         blob,
-        filename: `Grace_and_Vine_Valentines_Preorder_2027_${slug}_${fps}fps.mp4`,
+        filename: `Grace_and_Vine_Valentines_Preorder_2027_${slug}_${fps}fps_${qualityTag}.mp4`,
         formatLabel: canEncodeAudio
-          ? `MP4 Master (${fps}fps H.264 + 256kbps AAC)`
-          : `MP4 Master (${fps}fps H.264)`,
+          ? `MP4 (${sizeFormatted} · ${bitrateConfig.shortLabel} · H.264 + AAC)`
+          : `MP4 (${sizeFormatted} · ${bitrateConfig.shortLabel} · H.264)`,
         resolutionLabel: `${width}×${height}`,
         renderElapsedSec,
+        sizeBytes: blob.size,
+        sizeFormatted,
+        qualityUsed: qualityPreset,
       };
     }
   }
 
   // Fallback: Real-time MediaRecorder capture if browser lacks WebCodecs H.264
-  onProgress('Capturing High-Bitrate motion stream (fallback encoder)...', 10);
+  onProgress(`Capturing ${bitrateConfig.shortLabel} motion stream (fallback encoder)...`, 10);
   const stream = canvas.captureStream(fps);
   const mimeCandidates = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
   const chosenMime =
@@ -327,7 +438,7 @@ export async function exportMotionCampaignVideo(
 
   const recorder = new MediaRecorder(stream, {
     mimeType: chosenMime,
-    videoBitsPerSecond: 14_000_000,
+    videoBitsPerSecond: bitrateConfig.videoBitrate,
   });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
@@ -339,12 +450,23 @@ export async function exportMotionCampaignVideo(
       const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(chunks, { type: chosenMime });
       const renderElapsedSec = Number(((performance.now() - startedAtMs) / 1000).toFixed(2));
+      const sizeFormatted = formatBytes(blob.size);
+      const qualityTag =
+        qualityPreset === 'compressed'
+          ? 'compressed'
+          : qualityPreset === 'ultra'
+          ? 'master'
+          : 'hd';
+
       resolve({
         blob,
-        filename: `Grace_and_Vine_Valentines_Preorder_2027_${campaign.aspectRatio.replace(':', 'x')}.${ext}`,
-        formatLabel: `High-Bitrate ${ext.toUpperCase()}`,
+        filename: `Grace_and_Vine_Valentines_Preorder_2027_${campaign.aspectRatio.replace(':', 'x')}_${qualityTag}.${ext}`,
+        formatLabel: `${bitrateConfig.shortLabel} ${ext.toUpperCase()} (${sizeFormatted})`,
         resolutionLabel: `${width}×${height}`,
         renderElapsedSec,
+        sizeBytes: blob.size,
+        sizeFormatted,
+        qualityUsed: qualityPreset,
       });
     };
     recorder.onerror = () => reject(new Error('Fallback video recording failed'));
