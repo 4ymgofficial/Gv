@@ -22,6 +22,11 @@ import { TEXTURE_PRESETS } from '../data/textures';
 import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textureEngine';
 import { SocialPlatformIcon } from './SocialIcons';
 import { PaymentMethodBadge } from './PaymentLogos';
+import { resolveMasterValentineArchetypeId } from '../data/curatedTemplates';
+import {
+  isValentineSlideDarkSurface,
+  renderValentineMasterSlide,
+} from './valentineCampaigns/ValentineMasterSlide';
 import {
   BordeauxEditorialSpineFrame,
   BookFlipFolioFrame,
@@ -2579,6 +2584,32 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   };
 
   const renderSlideBody = () => {
+    const masterValentineId = resolveMasterValentineArchetypeId(activeArchetype);
+    const secondarySlidePhoto =
+      preferences.slidePhotos?.[slideId === 6 ? 1 : slideId + 1] || currentPlacement;
+
+    if (data.isValentinesCampaign !== false) {
+      return renderValentineMasterSlide({
+        slideId,
+        designId: masterValentineId,
+        data,
+        preferences,
+        colors,
+        headingFont: serif,
+        bodyFont: sans,
+        scriptFont: script,
+        headingStyle,
+        bodyWeight,
+        contentScale: isSquare ? 0.85 : isStory ? 1.03 : 0.99,
+        scaleMod,
+        scrimAlpha,
+        placement: currentPlacement,
+        secondaryPlacement: secondarySlidePhoto,
+        illustration: currentIllustration,
+        renderNumberBadge,
+      });
+    }
+
     let rawBody: React.ReactNode = null;
     switch (slideId) {
       case 1:
@@ -2619,28 +2650,16 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const exportHeightPx = aspectRatio === '9:16' ? 3840 : aspectRatio === '1:1' ? 2400 : 2700;
 
   const isDarkPhotoBottom =
-    activeArchetype === 'valentine_couture_atelier' ||
-    activeArchetype === 'valentine_postage' ||
-    activeArchetype === 'valentine_ribbon_heirloom' ||
-    activeArchetype === 'valentine_bouquet_showcase' ||
-    (activeArchetype === 'valentine_maison_editorial' && slideId === 1) ||
-    (slideId === 1 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
-    (slideId >= 2 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
-    (slideId === 6 && !isAirmailArchetype && !isMaisonEditorialArchetype);
+    data.isValentinesCampaign !== false
+      ? isValentineSlideDarkSurface(activeArchetype, slideId)
+      : false;
 
   const logoPlacement = preferences.logoPlacement ?? 'cover_only';
   const shouldShowTopLogo =
     logoPlacement === 'all_slides' ||
     (logoPlacement === 'cover_only' && slideId === 1) ||
     (logoPlacement === 'cover_and_closing' && (slideId === 1 || slideId === 6));
-  const usesRichEmbeddedHeader =
-    slideId === 1 &&
-    (isCoutureAtelierArchetype ||
-      isMaisonEditorialArchetype ||
-      isPostageArchetype ||
-      isRibbonArchetype ||
-      isBouquetShowcaseArchetype ||
-      DARK_COVER_ARCHETYPES.has(activeArchetype));
+  const usesRichEmbeddedHeader = false;
 
   // Legacy single illustration placement (only renders if explicitly enabled and not 'none')
   const showOverlayIllustration =
@@ -2873,24 +2892,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         }
       }}
     >
-      {/* Top Master Logo Floating Overlay */}
+      {/* Top Master Logo Header Band (Never overlaps cover text or photography) */}
       {shouldShowTopLogo && (
-        <BrandCornerOverlay
+        <BrandHeader
           brandAssets={{
             ...brandAssets,
             masterLogoUrl: resolveSlideLogoUrl(slideId, brandAssets, preferences.slideLogos),
           }}
           colors={colors}
           logoHeightCqw={preferences.logoHeightCqw}
-          position="top-left"
-          isDarkSlide={
-            (slideId === 1 &&
-              (isCoutureAtelierArchetype ||
-                isRibbonArchetype ||
-                isBouquetShowcaseArchetype ||
-                DARK_COVER_ARCHETYPES.has(activeArchetype))) ||
-            isDarkPhotoBottom
-          }
+          bandColor={colors.primarySurface}
+          onRequestUploadLogo={onRequestUploadLogo}
         />
       )}
 

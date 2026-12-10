@@ -54,7 +54,11 @@ import {
   STUDIO_FONT_FAMILIES,
   TYPOGRAPHY_PRESETS,
 } from '../brand/brandSystem';
-import { CORE_MASTER_ARCHETYPE_IDS, LAYOUT_ARCHETYPE_LABELS } from '../data/curatedTemplates';
+import {
+  CORE_MASTER_ARCHETYPE_IDS,
+  LAYOUT_ARCHETYPE_LABELS,
+  resolveMasterValentineArchetypeId,
+} from '../data/curatedTemplates';
 import { FLORAL_PHOTO_LIST } from '../data/floralPhotos';
 import { TEXTURE_PRESETS } from '../data/textures';
 import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textureEngine';
@@ -588,7 +592,8 @@ export const CreateWorkspace: React.FC<CreateWorkspaceProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {CORE_MASTER_ARCHETYPE_IDS.map((archId) => {
                     const meta = LAYOUT_ARCHETYPE_LABELS[archId];
-                    const isSelected = activeArchetype === archId;
+                    const isSelected =
+                      resolveMasterValentineArchetypeId(activeArchetype) === archId;
                     return (
                       <button
                         key={archId}

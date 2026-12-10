@@ -16,7 +16,6 @@ import {
   VALENTINES_PRESETS,
   getTemplatesByCategory,
 } from './data/curatedTemplates';
-import { createValentinesCarouselData } from './data/valentinesCampaign';
 import { FLORAL_PHOTOS, FLORAL_PHOTO_LIST, getFloralPhoto } from './data/floralPhotos';
 import { FLORAL_ILLUSTRATIONS } from './data/floralIllustrations';
 
@@ -42,6 +41,6 @@ export {
 };
 
 export const DEFAULT_BRAND_COLORS = TUSCAN_TERRACOTTA_COLORS;
-export const DEFAULT_CAROUSEL_DATA = createValentinesCarouselData();
+export const DEFAULT_CAROUSEL_DATA = VALENTINES_PRESETS[0].data;
 export const TEMPLATE_THEMES = BRAND_THEMES;
 export const CAMPAIGN_PRESETS = ALL_TEMPLATES;

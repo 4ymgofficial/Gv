@@ -313,6 +313,10 @@ export const VECTOR_FLORAL_COMPOSITIONS: VectorFloralComposition[] = [
 
 // Maps each curated FloralPhotoId slot (all 40 templates & 8 collections) cleanly to bespoke Vector Scenes
 export const PHOTO_SLOT_TO_VECTOR_ID: Record<FloralPhotoId, string> = {
+  couture_crimson_stone: 'vec_crimson_atelier_rose',
+  sculptural_burgundy_vase: 'vec_urn_atelier_arrangement',
+  still_life_glass_ribbon: 'vec_silk_ribbon_gypsophila',
+  romantic_blush_urn: 'vec_blush_peony_crest',
   all_rose_4bouquet_special: 'vec_grand_hundred_bouquet',
   roses_crimson_velvet: 'vec_crimson_atelier_rose',
   grand_hundred_bouquet: 'vec_grand_hundred_bouquet',

@@ -12,8 +12,16 @@ import ribbonBabysBreathImg from '../assets/images/ribbon_babys_breath_detail_17
 import tulipsLiliesImg from '../assets/images/tulips_lilies_editorial_1796693166514.jpg';
 import rosesBlueWhiteImg from '../assets/images/blue_white_luxury_roses_1796693166538.jpg';
 import scatteredPetalsImg from '../assets/images/scattered_crimson_rose_petals_1796694598732.jpg';
+import sculpturalBurgundyVaseImg from '../assets/images/sculptural_burgundy_rose_vase_1796891675384.jpg';
+import stillLifeGlassRibbonImg from '../assets/images/still_life_glass_vase_ribbon_1796891678436.jpg';
+import romanticBlushGardenImg from '../assets/images/romantic_blush_garden_window_1796891679172.jpg';
+import coutureCrimsonStoneImg from '../assets/images/couture_crimson_rose_editorial_1796891677383.jpg';
 
 export type RealFloralPhotoId =
+  | 'couture_crimson_stone'
+  | 'sculptural_burgundy_vase'
+  | 'still_life_glass_ribbon'
+  | 'romantic_blush_urn'
   | 'all_rose_4bouquet_special'
   | 'roses_crimson_velvet'
   | 'grand_hundred_bouquet'
@@ -29,10 +37,42 @@ export type RealFloralPhotoId =
   | 'scattered_crimson_petals';
 
 /**
- * 13 Real Flower Photography Assets ONLY.
+ * 17 Real Flower Photography Assets ONLY.
  * Large painted & engraved botanical plates live cleanly in floralArtwork.ts.
  */
 export const FLORAL_PHOTOS: Record<RealFloralPhotoId, FloralPhotoAsset> = {
+  couture_crimson_stone: {
+    id: 'couture_crimson_stone',
+    title: 'Couture Crimson Garden Roses in Stone',
+    subject: 'Velvet burgundy and oxblood garden roses in matte bronze-stone urn under crisp studio daylight',
+    src: coutureCrimsonStoneImg,
+    alt: 'Couture crimson and burgundy garden roses in stone vessel beside sunlit window',
+    tags: ['Couture', 'Crimson', 'Editorial', 'Daylight'],
+  },
+  sculptural_burgundy_vase: {
+    id: 'sculptural_burgundy_vase',
+    title: 'Sculptural Travertine & Velvet Rose Study',
+    subject: 'Asymmetrical long-stem deep burgundy velvet roses in raw travertine vessel with architectural shadows',
+    src: sculpturalBurgundyVaseImg,
+    alt: 'Asymmetrical sculptural deep burgundy roses arranged in raw travertine stone vase',
+    tags: ['Sculptural', 'Travertine', 'Burgundy', 'Architectural'],
+  },
+  still_life_glass_ribbon: {
+    id: 'still_life_glass_ribbon',
+    title: 'Atelier Workbench · Glass Vase & Satin Ribbon',
+    subject: 'Fresh crimson and blush garden roses beside fluted crystal vase, linen wrap sheets, and trailing satin ribbons',
+    src: stillLifeGlassRibbonImg,
+    alt: 'Floral studio still life with crimson roses, ribbed glass vase, linen paper, and satin ribbons',
+    tags: ['Still Life', 'Ribbon', 'Workbench', 'Linen'],
+  },
+  romantic_blush_urn: {
+    id: 'romantic_blush_urn',
+    title: 'Heirloom Blush Garden Urn by Sheer Linen',
+    subject: 'Soft blush pink, dusty rose, and warm cream cabbage garden roses in fluted ceramic urn beside sheer curtains',
+    src: romanticBlushGardenImg,
+    alt: 'Romantic heirloom blush and cream garden roses in fluted ceramic urn by sunlit window',
+    tags: ['Romantic Garden', 'Blush Rose', 'Heirloom', 'Urn'],
+  },
   all_rose_4bouquet_special: {
     id: 'all_rose_4bouquet_special',
     title: 'All Rose Bouquets (4-Bouquet Showcase)',
@@ -155,5 +195,5 @@ export function getFloralPhoto(id?: string, _colors?: BrandColors): FloralPhotoA
   if (id && id in LEGACY_PHOTO_FALLBACK) {
     return FLORAL_PHOTOS[LEGACY_PHOTO_FALLBACK[id]];
   }
-  return FLORAL_PHOTOS.roses_crimson_velvet;
+  return FLORAL_PHOTOS.couture_crimson_stone;
 }

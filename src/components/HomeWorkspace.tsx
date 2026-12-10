@@ -248,10 +248,10 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#5D1F28]">
-              Featured Master Compositions
+              Valentine&apos;s Day 2027 Master Collection
             </h2>
             <p className="text-xs text-[#6D4548]">
-              Signature Valentine 2027 &amp; editorial floral directions ready to preview or customize.
+              Four curated highlights from our ten art-directed Valentine 2027 preorder campaigns.
             </p>
           </div>
           <button
@@ -259,7 +259,7 @@ export const HomeWorkspace: React.FC<HomeWorkspaceProps> = ({
             onClick={onOpenDesignLibrary}
             className="text-xs font-semibold text-[#5D1F28] hover:text-[#C46D53] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
           >
-            View All 16 Master Designs
+            View All 10 Master Designs
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

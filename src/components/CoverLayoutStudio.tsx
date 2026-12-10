@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { Check, Layers, Sparkles } from 'lucide-react';
 import { BrandColors, LayoutArchetypeId } from '../types';
-import { LAYOUT_ARCHETYPE_LABELS } from '../data/curatedTemplates';
+import {
+  CORE_MASTER_ARCHETYPE_IDS,
+  LAYOUT_ARCHETYPE_LABELS,
+  resolveMasterValentineArchetypeId,
+} from '../data/curatedTemplates';
 
 interface CoverLayoutStudioProps {
   selectedArchetype: LayoutArchetypeId;
@@ -367,26 +371,18 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
   onSelectArchetype,
   onSyncAllSlides,
 }) => {
-  const [filter, setFilter] = useState<LayoutFilter>('all');
   const [scope, setScope] = useState<LayoutScope>('all');
 
-  const allKeys = Object.keys(LAYOUT_ARCHETYPE_LABELS) as LayoutArchetypeId[];
-  const newCount = allKeys.filter((k) => Boolean(LAYOUT_ARCHETYPE_LABELS[k]?.isNew)).length;
-  const coreCount = allKeys.length - newCount;
-
-  const filteredKeys = allKeys.filter((k) => {
-    const meta = LAYOUT_ARCHETYPE_LABELS[k];
-    if (filter === 'new') return Boolean(meta?.isNew);
-    if (filter === 'core') return !meta?.isNew;
-    return true;
-  });
+  const allKeys = CORE_MASTER_ARCHETYPE_IDS;
 
   const slideIndices = Array.from(
     { length: slideCount },
     (_, i) => (i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7
   );
   const hasPerSlideOverrides = Boolean(slideLayouts && Object.keys(slideLayouts).length > 0);
-  const currentActiveLayout = slideLayouts?.[activeSlide] || selectedArchetype;
+  const currentActiveLayout = resolveMasterValentineArchetypeId(
+    slideLayouts?.[activeSlide] || selectedArchetype
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -395,10 +391,10 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
           <div>
             <span className="font-serif font-semibold text-lg text-[#5D1F28] flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#C46D53]" />
-              Slide &amp; Cover Layout Studio ({allKeys.length})
+              Valentine 2027 Master Directions ({allKeys.length})
             </span>
             <p className="text-xs text-[#6D4548] mt-0.5">
-              Applies distinct editorial designs across <strong>all {slideCount} slides</strong> — choose global campaign layout or customize per slide.
+              Each direction composes <strong>7 individually tailored slides</strong> — apply across your whole campaign or override per slide.
             </p>
           </div>
         </div>
@@ -470,33 +466,10 @@ export const CoverLayoutStudio: React.FC<CoverLayoutStudioProps> = ({
             </div>
           )}
         </div>
-
-        <div className="flex items-center bg-[#F4EDE3] p-0.5 rounded border border-[#D9C2B6] text-[11px] font-semibold self-start">
-          {(
-            [
-              { id: 'all', label: `All (${allKeys.length})` },
-              { id: 'new', label: `New (${newCount})` },
-              { id: 'core', label: `Core (${coreCount})` },
-            ] as { id: LayoutFilter; label: string }[]
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              className={`px-2.5 py-1 rounded cursor-pointer transition-all ${
-                filter === f.id
-                  ? 'bg-[#5D1F28] text-[#FAF6F0]'
-                  : 'text-[#6D4548] hover:text-[#5D1F28]'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-        {filteredKeys.map((arch) => {
+        {allKeys.map((arch) => {
           const info = LAYOUT_ARCHETYPE_LABELS[arch];
           const isSelected = currentActiveLayout === arch;
           return (

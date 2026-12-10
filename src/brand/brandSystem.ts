@@ -56,8 +56,8 @@ export const BRAND_INFO = {
 };
 
 export const LOGO_GUIDELINES = {
-  minClearSpaceCqw: 1.2,
-  defaultHeightCqw: 4.0,
+  minClearSpaceCqw: 1.0,
+  defaultHeightCqw: 5.8,
   minHeightCqw: 2.5,
   maxHeightCqw: 10.0,
   position: 'TOP_CORNER_OVERLAY' as const,
@@ -643,7 +643,7 @@ export function resolveTypographyPreset(id?: string): TypographyPreset {
 
 export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   themeId: 'tuscan_terracotta',
-  layoutArchetype: 'valentine_couture_atelier',
+  layoutArchetype: 'val_01_couture_campaign',
   typographyPresetId: 'times_new_roman_classic',
   serifFont: 'timesnewroman',
   sansFont: 'timesnewroman',
@@ -655,7 +655,7 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   letterSpacingEm: 0.01,
   lineHeight: 0.98,
   pricingStyle: 'ledger_rows',
-  numberingStyle: 'circled_seal',
+  numberingStyle: 'editorial_serif',
   carouselSlideCount: 7,
   logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
   logoPlacement: 'cover_only',
@@ -663,12 +663,12 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   showFrameBorder: true,
   scrimIntensity: 52,
   slidePhotos: {
-    1: { photoId: 'roses_crimson_velvet', scale: 1, posX: 50, posY: 50 },
-    2: { photoId: 'roses_ivory_yellow', scale: 1, posX: 50, posY: 50 },
+    1: { photoId: 'couture_crimson_stone', scale: 1, posX: 50, posY: 50 },
+    2: { photoId: 'grand_hundred_bouquet', scale: 1, posX: 50, posY: 50 },
     3: { photoId: 'ribbon_babys_breath', scale: 1, posX: 50, posY: 50 },
-    4: { photoId: 'tulips_lilies', scale: 1, posX: 50, posY: 50 },
-    5: { photoId: 'florist_hands_wrapping', scale: 1, posX: 50, posY: 50 },
-    6: { photoId: 'grand_hundred_bouquet', scale: 1, posX: 50, posY: 50 },
+    4: { photoId: 'romantic_blush_urn', scale: 1, posX: 50, posY: 50 },
+    5: { photoId: 'still_life_glass_ribbon', scale: 1, posX: 50, posY: 50 },
+    6: { photoId: 'red_obsession_roses', scale: 1, posX: 50, posY: 50 },
     7: { photoId: 'light_pink_white_roses', scale: 1, posX: 50, posY: 50 },
   },
   slideIllustrations: {
