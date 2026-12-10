@@ -354,23 +354,50 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                                 : 'Fill Suggested'}
                             </button>
                           </div>
-                          <div className="grid grid-cols-2 gap-1.5">
+                          <div className="flex flex-col gap-2">
                             {carouselData.slide2.roseTiers.map((tier, idx) => (
                               <div
                                 key={tier.id}
-                                className="p-1.5 bg-[#FAF6F0] border border-[#D9C2B6] rounded flex items-center justify-between gap-1.5"
+                                className="p-2 bg-[#FAF6F0] border border-[#D9C2B6] rounded flex flex-col gap-1.5"
                               >
-                                <span className="font-semibold text-[11px] text-[#5D1F28] shrink-0">
-                                  {tier.stemCount}
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="text"
+                                    placeholder="Arrangement (e.g. 25 Roses)"
+                                    className="flex-1 px-2 py-1 text-[11px] font-semibold text-[#5D1F28] bg-white border border-[#D9C2B6] rounded"
+                                    value={tier.stemCount ?? ''}
+                                    onChange={(e) => {
+                                      const nextTiers = [...carouselData.slide2.roseTiers!];
+                                      nextTiers[idx] = { ...tier, stemCount: e.target.value };
+                                      setCarouselData((p) => ({
+                                        ...p,
+                                        slide2: { ...p.slide2, roseTiers: nextTiers },
+                                      }));
+                                    }}
+                                  />
+                                  <input
+                                    type="text"
+                                    placeholder="Price"
+                                    className="w-20 px-2 py-1 text-[11px] font-bold text-[#5D1F28] bg-white border border-[#D9C2B6] rounded text-right"
+                                    value={tier.price ?? ''}
+                                    onChange={(e) => {
+                                      const nextTiers = [...carouselData.slide2.roseTiers!];
+                                      nextTiers[idx] = { ...tier, price: e.target.value };
+                                      setCarouselData((p) => ({
+                                        ...p,
+                                        slide2: { ...p.slide2, roseTiers: nextTiers },
+                                      }));
+                                    }}
+                                  />
+                                </div>
                                 <input
                                   type="text"
-                                  placeholder="$—"
-                                  className="w-20 px-1.5 py-0.5 text-[11px] font-bold text-[#5D1F28] bg-white border border-[#D9C2B6] rounded text-right"
-                                  value={tier.price ?? ''}
+                                  placeholder="Color or ribbon rule note"
+                                  className="w-full px-2 py-0.5 text-[10px] text-[#6D4548] bg-white border border-[#D9C2B6] rounded"
+                                  value={tier.colorRule ?? ''}
                                   onChange={(e) => {
                                     const nextTiers = [...carouselData.slide2.roseTiers!];
-                                    nextTiers[idx] = { ...tier, price: e.target.value };
+                                    nextTiers[idx] = { ...tier, colorRule: e.target.value };
                                     setCarouselData((p) => ({
                                       ...p,
                                       slide2: { ...p.slide2, roseTiers: nextTiers },

@@ -112,6 +112,10 @@ async function startServer() {
   const isProduction = process.env.NODE_ENV === 'production';
   const port = process.env.PORT || 3000;
 
+  // Serve static assets directly from public/
+  app.use(express.static(path.resolve(__dirname, 'public')));
+  app.use('/assets', express.static(path.resolve(__dirname, 'public/assets')));
+
   if (isProduction) {
     const distPath = __dirname.endsWith(`${path.sep}dist`)
       ? __dirname

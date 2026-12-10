@@ -18,10 +18,18 @@ import artCrimsonRoseImg from '../assets/images/art_crimson_rose_watercolor_1796
 import artWhiteLilyImg from '../assets/images/art_white_lily_editorial_1796697317134.jpg';
 
 /**
- * 16 Real Luxury Floral Bouquets & Studio Botanical Photography
- * Restored directly from Grace & Vine's studio photography assets.
+ * 17 Real Luxury Floral Bouquets & Studio Botanical Photography
+ * Restored directly from Grace & Vine's studio photography assets and client reference bouquets.
  */
 export const FLORAL_PHOTOS: Record<FloralPhotoId, FloralPhotoAsset> = {
+  all_rose_4bouquet_special: {
+    id: 'all_rose_4bouquet_special',
+    title: 'All Rose Bouquets (4-Bouquet Showcase)',
+    subject: 'Signature Pink Kitty, Crimson Velvet, Blush Ombre & Ivory/Rose luxury wrapped bouquets',
+    src: '/assets/aistudio/SmartSelect_20261209-204807_Instagram_Lite_527356d8.jpg',
+    alt: 'Real luxury 4-bouquet presentation of pink, red, and white rose wraps with pricing tiers',
+    tags: ['4 Bouquets', 'All Rose Bouquets', 'Valentines Special'],
+  },
   roses_crimson_velvet: {
     id: 'roses_crimson_velvet',
     title: 'Crimson Velvet Wrapped Bouquet',

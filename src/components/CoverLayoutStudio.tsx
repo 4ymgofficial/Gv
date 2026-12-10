@@ -27,14 +27,66 @@ const MiniLayoutSchematic: React.FC<{
   const cream = colors.primarySurface;
   const roseBg = '#6B1D26';
 
-  const LogoBar = (
-    <div className="w-full h-2.5 bg-white border-b border-[#D9C2B6] flex items-center justify-center shrink-0">
-      <div className="w-6 h-1 rounded-xs bg-[#5D1F28]/60" />
-    </div>
-  );
-
   const renderInterior = () => {
     switch (archetype) {
+      case 'valentine_book_flip_folio':
+        return (
+          <div className="flex-1 p-1 bg-[#EBE1D3] flex items-center justify-center overflow-hidden">
+            <div className="w-full h-full bg-[#FAF5ED] border border-[#BD9460] rounded-xs grid grid-cols-12 relative overflow-hidden shadow-xs">
+              <div className="col-span-6 p-0.5 border-r border-[#BD9460]/40 flex flex-col justify-between relative">
+                <div className="w-1 h-3 bg-[#5D1F28] absolute top-0 right-1" />
+                <div className="w-3.5 h-0.5 bg-[#BD9460]" />
+                <div className="space-y-0.5 my-0.5">
+                  <div className="w-full h-0.5 bg-[#5D1F28]" />
+                  <div className="w-3/4 h-0.5 bg-[#5D1F28]" />
+                </div>
+                <div className="w-full h-1 bg-white border border-[#BD9460]" />
+              </div>
+              <div className="col-span-6 p-0.5 flex flex-col items-center justify-center relative">
+                <div className="w-full h-full bg-[#6B1D26] border border-[#BD9460]/60 relative flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-[#BD9460] absolute bottom-0.5 right-0.5" />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      case 'valentine_couture_atelier':
+        return (
+          <div
+            className="flex-1 p-1 flex flex-col items-center justify-between relative overflow-hidden"
+            style={{
+              backgroundColor: '#5E0E18',
+              backgroundImage:
+                'repeating-linear-gradient(90deg, #5E0E18 0px, #5E0E18 4px, #9E2A36 4px, #9E2A36 8px)',
+            }}
+          >
+            <div className="w-9 h-1 bg-[#FBF5EC]" />
+            <div className="relative flex items-center justify-center w-full flex-1 my-0.5">
+              <div className="w-3.5 h-5 bg-[#FAF2E8] border border-[#C9A25D] -rotate-12 -mr-1.5 rounded-t-full" />
+              <div className="w-5 h-6 bg-[#9E2A36] border-2 border-[#C9A25D] z-10 rounded-t-full" />
+              <div className="w-3.5 h-5 bg-[#FAF2E8] border border-[#C9A25D] rotate-12 -ml-1.5 rounded-t-full" />
+            </div>
+            <div className="w-full h-2.5 bg-[#FBF5EC] border border-[#C9A25D]" />
+          </div>
+        );
+      case 'valentine_maison_editorial':
+        return (
+          <div className="flex-1 grid grid-cols-12 overflow-hidden">
+            <div className="col-span-6 p-1 flex flex-col justify-between" style={{ backgroundColor: '#4B1222' }}>
+              <div className="w-full h-1.5 bg-[#FCF6F1]" />
+              <div className="space-y-0.5">
+                <div className="w-full h-0.5 bg-[#BD9460]" />
+                <div className="w-full h-0.5 bg-[#BD9460]" />
+                <div className="w-4/5 h-0.5 bg-[#BD9460]" />
+              </div>
+              <div className="w-5 h-1 bg-[#FCF6F1]" />
+            </div>
+            <div className="col-span-6 p-1 relative flex items-center justify-center" style={{ backgroundColor: '#FCF6F1' }}>
+              <div className="w-full h-full rounded-t-full bg-[#6B1D26] border border-[#BD9460]" />
+              <div className="absolute bottom-0.5 right-0.5 w-2 h-2 rounded-full bg-[#4B1222] border border-[#BD9460]" />
+            </div>
+          </div>
+        );
       case 'valentine_postage':
         return (
           <div
@@ -298,8 +350,8 @@ const MiniLayoutSchematic: React.FC<{
   };
 
   return (
-    <div className="w-14 h-[70px] rounded-xs border border-[#D9C2B6] overflow-hidden flex flex-col shrink-0 shadow-xs">
-      {LogoBar}
+    <div className="w-14 h-[70px] rounded-xs border border-[#D9C2B6] overflow-hidden flex flex-col shrink-0 shadow-xs relative">
+      <div className="absolute top-1 left-1 w-3 h-0.5 rounded-xs bg-[#5D1F28]/50 z-20 pointer-events-none" />
       {renderInterior()}
     </div>
   );

@@ -1,11 +1,20 @@
-export type TemplateThemeId = 'tuscan_terracotta' | 'tuscan_sunset' | 'valentine_atelier';
+export type TemplateThemeId =
+  | 'tuscan_terracotta'
+  | 'tuscan_sunset'
+  | 'valentine_atelier'
+  | 'crimson_velvet_noir'
+  | 'emerald_atelier'
+  | 'champagne_bordeaux';
 
 export type LayoutArchetypeId =
-  // Flagship Valentine's 2027 reference-inspired stationery & heirloom compositions
+  // Flagship Valentine's 2027 reference-inspired couture & heirloom compositions
+  | 'valentine_couture_atelier'
+  | 'valentine_maison_editorial'
   | 'valentine_postage'
   | 'valentine_ribbon_heirloom'
   | 'valentine_airmail_suite'
   | 'valentine_bouquet_showcase'
+  | 'valentine_book_flip_folio'
   // Original 5 curated layouts
   | 'editorial_cover'
   | 'split_gallery'
@@ -153,6 +162,7 @@ export interface TemplateTheme {
 }
 
 export type FloralPhotoId =
+  | 'all_rose_4bouquet_special'
   | 'roses_crimson_velvet'
   | 'roses_blush_pink'
   | 'roses_ivory_yellow'
@@ -444,6 +454,8 @@ export interface CampaignPreset {
   data: CarouselData;
 }
 
+export type LogoPlacementScope = 'cover_only' | 'cover_and_closing' | 'all_slides' | 'none';
+
 export interface StylePreferences {
   themeId: TemplateThemeId;
   layoutArchetype: LayoutArchetypeId;
@@ -460,7 +472,9 @@ export interface StylePreferences {
   lineHeight: number; // 0.9 to 1.6
   pricingStyle: PricingStyleId;
   numberingStyle: NumberingStyleId;
+  carouselSlideCount?: 5 | 7;
   logoHeightCqw: number;
+  logoPlacement?: LogoPlacementScope;
   showGvMonogramWatermark: boolean;
   showFrameBorder: boolean;
   scrimIntensity: number; // 20 - 85

@@ -55,11 +55,11 @@ export const BRAND_INFO = {
 };
 
 export const LOGO_GUIDELINES = {
-  minClearSpaceCqw: 2.0,
-  defaultHeightCqw: 15.0,
-  minHeightCqw: 9.5,
-  maxHeightCqw: 22.0,
-  position: 'TOP_CENTER_LOCKED' as const,
+  minClearSpaceCqw: 1.2,
+  defaultHeightCqw: 4.0,
+  minHeightCqw: 2.5,
+  maxHeightCqw: 10.0,
+  position: 'TOP_CORNER_OVERLAY' as const,
 };
 
 export const DEFAULT_BRAND_ASSETS: BrandAssetsState = {
@@ -226,8 +226,116 @@ export const VALENTINE_ATELIER_COLORS: BrandColors = {
   softblack: '#4A1016',
 };
 
-// Approved Studio Themes (Tuscan Terracotta, Tuscan Sunset & Valentine's Love-Letter Atelier)
+export const CRIMSON_VELVET_NOIR_COLORS: BrandColors = {
+  primarySurface: '#FBF5EC',   // Warm champagne vellum
+  secondarySurface: '#F3E7DA', // Soft silk ivory card
+  deepAccent: '#5E0E18',       // Deep noir-oxblood velvet
+  terracotta: '#9E2A36',       // Rich ruby lacquer stripe
+  mutedAccent: '#E2B4BC',      // Soft velvet blush
+  metallicAccent: '#C9A25D',   // Champagne antique gold foil
+  inkPrimary: '#2E070D',       // Crisp high-contrast espresso-wine ink
+  inkMuted: '#6E323A',         // Muted wine secondary ink
+  borderHairline: '#D4B99E',
+  blush: '#E2B4BC',
+  rose: '#9E2A36',
+  watercolor: '#F4E5E2',
+  candy: '#F6E6E8',
+  mint: '#C9A25D',
+  sage: '#C9A25D',
+  seafoam: '#EDE3D7',
+  butter: '#C9A25D',
+  cream: '#F3E7DA',
+  offwhite: '#FBF5EC',
+  cocoa: '#5E0E18',
+  softblack: '#2E070D',
+};
+
+export const EMERALD_ATELIER_COLORS: BrandColors = {
+  primarySurface: '#FAF6EE',   // Ivory conservatory parchment
+  secondarySurface: '#EFECE3', // Soft botanical linen card
+  deepAccent: '#133C2E',       // Deep conservatory forest emerald
+  terracotta: '#8F1D2C',       // Ruby crimson floral accent
+  mutedAccent: '#C9D6CA',      // Celadon sage mist
+  metallicAccent: '#C49F59',   // Gilded conservatory brass
+  inkPrimary: '#122921',       // Deep botanical ink
+  inkMuted: '#4C645A',         // Muted eucalyptus gray-green
+  borderHairline: '#C5CEBF',
+  blush: '#E4B8BE',
+  rose: '#8F1D2C',
+  watercolor: '#E9EFE9',
+  candy: '#F2E5E7',
+  mint: '#C9D6CA',
+  sage: '#738C7B',
+  seafoam: '#E5EDE6',
+  butter: '#C49F59',
+  cream: '#EFECE3',
+  offwhite: '#FAF6EE',
+  cocoa: '#133C2E',
+  softblack: '#122921',
+};
+
+export const CHAMPAGNE_BORDEAUX_COLORS: BrandColors = {
+  primarySurface: '#FCF6F1',   // Porcelain rose cream
+  secondarySurface: '#F6E7E2', // Soft satin blush card
+  deepAccent: '#4B1222',       // Imperial bordeaux wine
+  terracotta: '#B55B6A',       // Satin dusty rosewood
+  mutedAccent: '#EAC8CE',      // Pale satin blush
+  metallicAccent: '#BD9460',   // Champagne bronze gold
+  inkPrimary: '#2F0B16',       // Deep bordeaux ink
+  inkMuted: '#72404E',         // Rosewood muted text
+  borderHairline: '#DEC0C3',
+  blush: '#EAC8CE',
+  rose: '#B55B6A',
+  watercolor: '#F7E7EA',
+  candy: '#F9ECEE',
+  mint: '#BD9460',
+  sage: '#BD9460',
+  seafoam: '#F2E5E2',
+  butter: '#BD9460',
+  cream: '#F6E7E2',
+  offwhite: '#FCF6F1',
+  cocoa: '#4B1222',
+  softblack: '#2F0B16',
+};
+
+// Approved Rich Studio Themes (Tuscan Heritage + Jewel-Toned Couture Series)
 export const BRAND_THEMES: TemplateTheme[] = [
+  {
+    id: 'crimson_velvet_noir',
+    name: 'Velvet Noir & Gold',
+    subtitle: 'Theme D · Deep Oxblood Velvet, Ruby & Champagne Gold',
+    description:
+      'Dramatic noir-oxblood velvet striped backdrop paired with champagne gold foil borders, deep ruby blooms, and luminous vellum cards.',
+    typographyId: 'times_new_roman_classic',
+    colors: CRIMSON_VELVET_NOIR_COLORS,
+  },
+  {
+    id: 'champagne_bordeaux',
+    name: 'Bordeaux & Satin Rose',
+    subtitle: 'Theme F · Imperial Bordeaux, Dusty Rosewood & Bronze',
+    description:
+      'Editorial Bordeaux wine tones layered with dusty rosewood satin, porcelain cream stationery, and warm champagne bronze details.',
+    typographyId: 'luxury_editorial',
+    colors: CHAMPAGNE_BORDEAUX_COLORS,
+  },
+  {
+    id: 'emerald_atelier',
+    name: 'Emerald & Ruby',
+    subtitle: 'Theme E · Conservatory Emerald, Ruby Crimson & Gilded Brass',
+    description:
+      'Botanical jewel contrast uniting deep conservatory forest green, ruby rose accents, ivory parchment, and gilded brass framing.',
+    typographyId: 'times_new_roman_classic',
+    colors: EMERALD_ATELIER_COLORS,
+  },
+  {
+    id: 'valentine_atelier',
+    name: "Valentine's Postage",
+    subtitle: 'Theme C · Striped Crimson, Blush Rose & Cream Parchment',
+    description:
+      'Editorial crimson love-letter stripes, dusty rose tones, antique gold wax seals, and scalloped postage-stamp parchment.',
+    typographyId: 'times_new_roman_classic',
+    colors: VALENTINE_ATELIER_COLORS,
+  },
   {
     id: 'tuscan_terracotta',
     name: 'Tuscan Terracotta',
@@ -245,15 +353,6 @@ export const BRAND_THEMES: TemplateTheme[] = [
       'Richer dusk burgundy grounded by dusty rose blooms, soft peach light, warm cream surfaces, and muted bronze details.',
     typographyId: 'modern_romance',
     colors: TUSCAN_SUNSET_COLORS,
-  },
-  {
-    id: 'valentine_atelier',
-    name: "Valentine's Postage",
-    subtitle: 'Theme C · Striped Crimson, Blush Rose & Cream Parchment',
-    description:
-      'Editorial crimson love-letter stripes, dusty rose tones, antique gold wax seals, and scalloped postage-stamp parchment.',
-    typographyId: 'times_new_roman_classic',
-    colors: VALENTINE_ATELIER_COLORS,
   },
 ];
 
@@ -664,8 +763,8 @@ export function resolveTypographyPreset(id?: string): TypographyPreset {
 }
 
 export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
-  themeId: 'valentine_atelier',
-  layoutArchetype: 'valentine_postage',
+  themeId: 'crimson_velvet_noir',
+  layoutArchetype: 'valentine_couture_atelier',
   typographyPresetId: 'times_new_roman_classic',
   serifFont: 'timesnewroman',
   sansFont: 'timesnewroman',
@@ -678,7 +777,9 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   lineHeight: 0.98,
   pricingStyle: 'ledger_rows',
   numberingStyle: 'circled_seal',
+  carouselSlideCount: 5,
   logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
+  logoPlacement: 'cover_only',
   showGvMonogramWatermark: true,
   showFrameBorder: true,
   scrimIntensity: 52,

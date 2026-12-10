@@ -22,6 +22,8 @@ import {
   RibbonRosetteHeroFrame,
   StripedPostageBackdrop,
   ValentineHeartLocketHero,
+  VelvetAtelierBackdrop,
+  VelvetCoutureArchHero,
 } from './SlideLayoutDecorations';
 
 interface FloralPhotoFrameProps {
@@ -92,6 +94,8 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
 }) => {
   const [hasError, setHasError] = React.useState(false);
 
+  const [attemptFallback, setAttemptFallback] = React.useState(false);
+
   const isIllustrationOnly =
     illustration?.mode === 'illustration_only' &&
     illustration?.illustrationId &&
@@ -139,14 +143,25 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
     colors
   );
 
-  const imgSrc =
+  const rawSrc =
     placement?.photoId === 'custom' && placement.customDataUrl
       ? placement.customDataUrl
       : libraryPhoto.src;
 
   React.useEffect(() => {
     setHasError(false);
-  }, [imgSrc]);
+    setAttemptFallback(false);
+  }, [rawSrc]);
+
+  const activeSrc = React.useMemo(() => {
+    if (!attemptFallback) return rawSrc;
+    if (rawSrc && typeof rawSrc === 'string' && !rawSrc.startsWith('data:')) {
+      const parts = rawSrc.split('/');
+      const lastPart = parts[parts.length - 1]?.split('?')[0];
+      if (lastPart) return `/assets/images/${lastPart}`;
+    }
+    return rawSrc;
+  }, [rawSrc, attemptFallback]);
 
   const scale = placement?.scale ?? 1;
   const posX = placement?.posX ?? 50;
@@ -160,7 +175,7 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
         backgroundColor: colors.secondarySurface,
       }}
     >
-      {hasError || !imgSrc ? (
+      {hasError || !activeSrc ? (
         <div
           className="w-full h-full flex flex-col items-center justify-center p-4 text-center"
           style={{
@@ -180,10 +195,16 @@ export const FloralMediaFrame: React.FC<FloralPhotoFrameProps> = ({
         </div>
       ) : (
         <img
-          src={imgSrc}
+          src={activeSrc}
           alt={libraryPhoto.alt}
           referrerPolicy="no-referrer"
-          onError={() => setHasError(true)}
+          onError={() => {
+            if (!attemptFallback && typeof rawSrc === 'string' && !rawSrc.startsWith('data:')) {
+              setAttemptFallback(true);
+            } else {
+              setHasError(true);
+            }
+          }}
           className="w-full h-full object-cover block"
           style={{
             objectPosition: `${posX}% ${posY}%`,
@@ -211,11 +232,12 @@ export interface CoverCompositionProps {
   roseTiers?: RoseMenuTier[];
 }
 
-const DEFAULT_VALENTINE_TIERS: Array<{ id: string; stemCount: string; price: string }> = [
-  { id: 't25', stemCount: '25 Roses', price: '$95' },
-  { id: 't50', stemCount: '50 Roses', price: '$185' },
-  { id: 't75', stemCount: '75 Roses', price: '$275' },
-  { id: 't100', stemCount: '100 Roses', price: '$365' },
+const DEFAULT_VALENTINE_TIERS: Array<{ id: string; stemCount: string; colorRule?: string; price: string }> = [
+  { id: 't25', stemCount: '25 Roses', colorRule: 'Custom colour option', price: '$95' },
+  { id: 't50', stemCount: '50 Roses', colorRule: 'Complimentary ribbon', price: '$185' },
+  { id: 't75', stemCount: '75 Roses', colorRule: 'Complimentary ribbon', price: '$275' },
+  { id: 't100', stemCount: '100 Roses', colorRule: 'Complimentary ribbon', price: '$365' },
+  { id: 't150', stemCount: '150 Roses', colorRule: 'Grand atelier wrap', price: '$525' },
 ];
 
 export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
@@ -235,7 +257,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   const archetype = archetypeOverride || preferences.slideLayouts?.[1] || preferences.layoutArchetype || 'editorial_luxury';
   const coverPriceTiers =
     roseTiers && roseTiers.length > 0
-      ? roseTiers.slice(0, 4).map((t) => ({ id: t.id, stemCount: t.stemCount, price: t.price || '—' }))
+      ? roseTiers.slice(0, 5).map((t) => ({ id: t.id, stemCount: t.stemCount, colorRule: t.colorRule, price: t.price || '—' }))
       : DEFAULT_VALENTINE_TIERS;
   const headingWeight = preferences.headingWeight || 600;
   const bodyWeight = preferences.bodyWeight || 400;
@@ -257,59 +279,407 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   const fsMicro = `${1.95 * scaleMod}cqw`;
 
   switch (archetype) {
-    // 0. LOVE-LETTER POSTAGE — Striped crimson postage field, ribbon-tied double-heart cameo locket, stepped display type, full scalloped Preorder Menu plaque
-    case 'valentine_postage': {
+    // 0H. FRENCH BOOK FLIP FOLIO '27 — Luxury Open Hardcover Art Book Spread with Center Spine Gutter & Gold Leaf Edges
+    case 'valentine_book_flip_folio': {
+      const deep = colors.deepAccent || '#4B1222';
+      const gold = colors.metallicAccent || '#BD9460';
+      const headlineStr = (s1.headline || "Valentine's").trim();
+      const rawSub = (s1.subHeadline || 'Preorder Folio').trim();
+
+      return (
+        <div
+          className="flex-1 w-full flex flex-col min-h-0 relative overflow-hidden select-none"
+          style={{
+            backgroundColor: '#EBE1D3',
+            padding: '1.2cqw',
+          }}
+        >
+          {/* Hardcover Outer Book Board & Gilded Foil Page Rim */}
+          <div
+            className="flex-1 w-full grid grid-cols-12 min-h-0 relative overflow-hidden rounded-xs border"
+            style={{
+              backgroundColor: '#F7EFE4',
+              borderColor: gold,
+              boxShadow:
+                '0 20px 42px rgba(22, 6, 10, 0.28), inset 0 0 0 1px rgba(255,255,255,0.7)',
+            }}
+          >
+            {/* LEFT PAGE: Preorder Ledger & Folio Notes */}
+            <div
+              className="col-span-6 relative flex flex-col justify-between pt-[3.0cqw] px-[2.6cqw] pb-[2.4cqw] border-r overflow-hidden"
+              style={{
+                backgroundColor: '#FAF5ED',
+                borderColor: 'rgba(189, 148, 96, 0.55)',
+                boxShadow: 'inset -20px 0 28px -12px rgba(0, 0, 0, 0.14)',
+              }}
+            >
+              {/* Bookmark tab removed to ensure zero text overlap */}
+
+              {/* Masthead & Headline */}
+              <div className="flex flex-col gap-[0.3cqw] relative z-10">
+                <div
+                  className="flex items-center justify-between border-b pb-[0.3cqw]"
+                  style={{ borderColor: 'rgba(189, 148, 96, 0.45)' }}
+                >
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.32 * scaleMod}cqw`,
+                      letterSpacing: '0.16em',
+                      textTransform: 'uppercase',
+                      color: gold,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {s1.eyebrow || 'GRACE & VINE · FOLIO ’27'}
+                  </span>
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.28 * scaleMod}cqw`,
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: deep,
+                      fontWeight: 700,
+                    }}
+                  >
+                    N° 01/27
+                  </span>
+                </div>
+
+                <h1
+                  className="text-balance mt-[0.25cqw]"
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${4.95 * scaleMod}cqw`,
+                    lineHeight: 0.94,
+                    color: deep,
+                  }}
+                >
+                  {headlineStr}
+                </h1>
+
+                {rawSub && (
+                  <span
+                    style={{
+                      fontFamily: scriptFont,
+                      fontSize: `${3.45 * scaleMod}cqw`,
+                      lineHeight: 0.9,
+                      color: colors.terracotta || '#A43946',
+                    }}
+                  >
+                    {rawSub}
+                  </span>
+                )}
+
+                <div
+                  className="mt-[0.2cqw] px-[1.0cqw] py-[0.28cqw] border self-start"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                    borderColor: gold,
+                  }}
+                >
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.3 * scaleMod}cqw`,
+                      fontWeight: 700,
+                      letterSpacing: '0.07em',
+                      textTransform: 'uppercase',
+                      color: deep,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {s1.preOrderStart || 'Preorders: Jan 3–31, 2027'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Preorder Menu Ledger Table (Live 5 Written Arrangements) */}
+              <div
+                className="my-[0.65cqw] px-[1.3cqw] py-[0.85cqw] border relative z-10 flex flex-col gap-[0.38cqw]"
+                style={{
+                  backgroundColor: '#FFFDF9',
+                  borderColor: gold,
+                  boxShadow: '0 8px 20px rgba(22, 6, 10, 0.08)',
+                }}
+              >
+                <div
+                  className="flex items-center justify-between border-b pb-[0.24cqw]"
+                  style={{ borderColor: 'rgba(189, 148, 96, 0.35)' }}
+                >
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.28 * scaleMod}cqw`,
+                      fontWeight: 800,
+                      letterSpacing: '0.14em',
+                      color: deep,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    ARRANGEMENTS
+                  </span>
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${1.28 * scaleMod}cqw`,
+                      fontWeight: 800,
+                      letterSpacing: '0.14em',
+                      color: deep,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    PREORDER PRICE
+                  </span>
+                </div>
+
+                {coverPriceTiers.map((tier, idx) => (
+                  <div
+                    key={tier.id || idx}
+                    className="flex items-center justify-between py-[0.18cqw] border-b last:border-b-0"
+                    style={{ borderColor: 'rgba(189, 148, 96, 0.2)' }}
+                  >
+                    <div className="min-w-0 pr-[0.6cqw]">
+                      <span
+                        className="block leading-tight"
+                        style={{
+                          ...headingStyle,
+                          fontSize: `${2.12 * scaleMod}cqw`,
+                          fontWeight: 600,
+                          color: deep,
+                        }}
+                      >
+                        {tier.stemCount}
+                      </span>
+                      {tier.colorRule && (
+                        <span
+                          className="block truncate leading-tight"
+                          style={{
+                            ...bodyStyle,
+                            fontSize: `${1.12 * scaleMod}cqw`,
+                            color: '#6E454A',
+                          }}
+                        >
+                          {tier.colorRule}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className="shrink-0"
+                      style={{
+                        ...headingStyle,
+                        fontSize: `${2.3 * scaleMod}cqw`,
+                        fontWeight: 700,
+                        color: colors.terracotta || '#9E2A36',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {tier.price}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Page Left Footer */}
+              <div
+                className="flex items-center justify-between pt-[0.3cqw] border-t relative z-10"
+                style={{ borderColor: 'rgba(189, 148, 96, 0.35)' }}
+              >
+                <span
+                  style={{
+                    fontFamily: scriptFont,
+                    fontSize: `${2.2 * scaleMod}cqw`,
+                    color: colors.terracotta || '#9E2A36',
+                  }}
+                >
+                  Rooted in Grace
+                </span>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.25 * scaleMod}cqw`,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: '#7D4850',
+                    fontWeight: 700,
+                  }}
+                >
+                  PAGE 01 · RESERVE FOLIO
+                </span>
+              </div>
+            </div>
+
+            {/* Center Spine Crease & Shadow Gutter */}
+            <div
+              className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3.4cqw] pointer-events-none z-30"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.02) 46%, rgba(0,0,0,0.22) 50%, rgba(0,0,0,0.02) 54%, rgba(0,0,0,0.18) 100%)',
+              }}
+            />
+
+            {/* RIGHT PAGE: Tipped-In Real Bouquet Plate with Corner Brackets */}
+            <div
+              className="col-span-6 relative flex flex-col justify-between p-[2.8cqw] overflow-hidden"
+              style={{
+                backgroundColor: '#FAF5ED',
+                boxShadow: 'inset 20px 0 28px -12px rgba(0, 0, 0, 0.14)',
+              }}
+            >
+              {/* Top Page Header */}
+              <div
+                className="flex items-center justify-between border-b pb-[0.3cqw] mb-[0.6cqw]"
+                style={{ borderColor: 'rgba(189, 148, 96, 0.45)' }}
+              >
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.32 * scaleMod}cqw`,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: gold,
+                    fontWeight: 700,
+                  }}
+                >
+                  BOTANICAL PLATE
+                </span>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.32 * scaleMod}cqw`,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: deep,
+                    fontWeight: 700,
+                  }}
+                >
+                  02 / 14
+                </span>
+              </div>
+
+              {/* Tipped-in Floral Photo Card with 4 Gold Corner Photo Mounts */}
+              <div
+                className="flex-1 min-h-0 w-full relative p-[0.6cqw] shadow-xl border overflow-hidden my-[0.2cqw]"
+                style={{
+                  backgroundColor: '#FFFDF9',
+                  borderColor: gold,
+                }}
+              >
+                {/* 4 Antique Gold Filigree Corner Mounting Tabs */}
+                <div
+                  className="absolute top-0 left-0 w-[2.2cqw] h-[2.2cqw] border-t-2 border-l-2 z-20 pointer-events-none"
+                  style={{ borderColor: gold }}
+                />
+                <div
+                  className="absolute top-0 right-0 w-[2.2cqw] h-[2.2cqw] border-t-2 border-r-2 z-20 pointer-events-none"
+                  style={{ borderColor: gold }}
+                />
+                <div
+                  className="absolute bottom-0 left-0 w-[2.2cqw] h-[2.2cqw] border-b-2 border-l-2 z-20 pointer-events-none"
+                  style={{ borderColor: gold }}
+                />
+                <div
+                  className="absolute bottom-0 right-0 w-[2.2cqw] h-[2.2cqw] border-b-2 border-r-2 z-20 pointer-events-none"
+                  style={{ borderColor: gold }}
+                />
+
+                <FloralMediaFrame
+                  placement={placement}
+                  illustration={illustration}
+                  fallbackPhotoId="all_rose_4bouquet_special"
+                  colors={colors}
+                  roundedClass="rounded-none"
+                />
+
+                {/* Stamped Wax Seal in bottom corner */}
+                <div className="absolute bottom-[1.0cqw] right-[1.0cqw] z-30 drop-shadow-lg">
+                  <EmbossedWaxSeal colors={colors} sizeCqw={6.2 * scaleMod} label="02·14" />
+                </div>
+              </div>
+
+              {/* Page Right Footer */}
+              <div
+                className="flex items-center justify-between pt-[0.4cqw] border-t mt-[0.6cqw]"
+                style={{ borderColor: 'rgba(189, 148, 96, 0.35)' }}
+              >
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.25 * scaleMod}cqw`,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: '#7D4850',
+                    fontWeight: 700,
+                  }}
+                >
+                  HAND-TIED STUDIO BOUQUETS
+                </span>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.25 * scaleMod}cqw`,
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: '#7D4850',
+                    fontWeight: 700,
+                  }}
+                >
+                  PAGE 02
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 0E. VELVET ATELIER & GOLD FOIL '27 — Rich jewel velvet silk stripes, satin-bow floral arch cameo flanked by real bouquets & scalloped champagne preorder ledger
+    case 'valentine_couture_atelier': {
+      const deep = colors.deepAccent || '#5E0E18';
+      const gold = colors.metallicAccent || '#C9A25D';
+      const creamInk = '#FBF5EC';
       const blushInk = '#FBE6E9';
-      const creamInk = '#FAF2E8';
-      const deepCrimson = colors.deepAccent || '#861922';
-      const gold = colors.metallicAccent || '#C5A267';
       const rawHeadline = (s1.headline || "Valentine's").trim();
-      const rawSubHeadline = (s1.subHeadline || 'Day Menu').trim();
-      const topScale = rawHeadline.length > 15 ? 0.78 : rawHeadline.length > 11 ? 0.88 : 1;
-      const subScale = rawSubHeadline.length > 14 ? 0.76 : rawSubHeadline.length > 9 ? 0.88 : 1;
+      const rawSubHeadline = (s1.subHeadline || 'Reserve Menu').trim();
+      const headScale = rawHeadline.length > 16 ? 0.78 : rawHeadline.length > 11 ? 0.88 : 1;
       const bottomPlaqueStampPath = buildScallopedStampPath(800, 260, 6, 22, 7);
 
       return (
         <div
-          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.6cqw] pt-[1.8cqw] pb-[1.8cqw]"
-          style={{ backgroundColor: deepCrimson }}
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.6cqw] pt-[1.8cqw] pb-[1.6cqw]"
+          style={{ backgroundColor: deep }}
         >
-          <StripedPostageBackdrop colors={colors} showCornerFlowers={true} />
+          <VelvetAtelierBackdrop colors={colors} showCornerFlowers={true} />
 
-          {/* Outer antique gold filigree hairline frame */}
-          <div
-            className="absolute inset-[1.0cqw] border pointer-events-none z-10"
-            style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}
-          />
-
-          {/* Top Editorial Masthead & Stepped Display Title */}
-          <div className="relative z-20 flex flex-col gap-[0.35cqw] shrink-0">
+          {/* Top Editorial Gold-Ruled Masthead */}
+          <div className="relative z-20 flex flex-col gap-[0.3cqw] shrink-0">
             <div
-              className="flex items-center justify-between gap-[1.2cqw] pb-[0.45cqw] border-b"
-              style={{ borderColor: 'rgba(250, 242, 232, 0.34)' }}
+              className="flex items-center justify-between gap-[1.2cqw] pb-[0.42cqw] border-b"
+              style={{ borderColor: 'rgba(201, 162, 93, 0.55)' }}
             >
               <span
                 style={{
                   ...bodyStyle,
-                  fontSize: `${1.85 * scaleMod}cqw`,
-                  letterSpacing: '0.16em',
+                  fontSize: `${1.76 * scaleMod}cqw`,
+                  letterSpacing: '0.18em',
                   textTransform: 'uppercase',
-                  color: creamInk,
+                  color: gold,
                   fontWeight: 700,
                 }}
               >
-                {s1.eyebrow || 'GRACE & VINE FLORAL · EDITION ’27'}
+                {s1.eyebrow || 'GRACE & VINE FLORAL · COUTURE ATELIER ’27'}
               </span>
               <span
                 className="shrink-0 px-[1.2cqw] py-[0.22cqw] border"
                 style={{
                   ...bodyStyle,
-                  fontSize: `${1.72 * scaleMod}cqw`,
-                  letterSpacing: '0.14em',
+                  fontSize: `${1.62 * scaleMod}cqw`,
+                  letterSpacing: '0.15em',
                   textTransform: 'uppercase',
                   color: creamInk,
-                  borderColor: 'rgba(250, 242, 232, 0.55)',
-                  backgroundColor: 'rgba(58, 9, 14, 0.42)',
+                  borderColor: gold,
+                  backgroundColor: 'rgba(20, 4, 8, 0.45)',
                   fontWeight: 700,
                 }}
               >
@@ -317,31 +687,28 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               </span>
             </div>
 
-            <div className="flex items-end justify-between gap-[1.4cqw] pt-[0.2cqw]">
+            <div className="flex items-baseline justify-between gap-[1.2cqw] pt-[0.15cqw]">
               <h1
                 className="text-balance min-w-0"
                 style={{
                   ...headingStyle,
-                  fontSize: `${7.8 * scaleMod * topScale}cqw`,
+                  fontSize: `${7.4 * scaleMod * headScale}cqw`,
                   lineHeight: 0.94,
-                  color: blushInk,
-                  textShadow: '0 3px 16px rgba(32, 4, 8, 0.45)',
+                  color: creamInk,
+                  textShadow: '0 4px 18px rgba(12, 2, 5, 0.58)',
                 }}
               >
                 {rawHeadline}
               </h1>
-
               {rawSubHeadline && (
                 <span
-                  className="text-right shrink-0 pb-[0.4cqw] border-b"
+                  className="text-right shrink-0"
                   style={{
-                    ...headingStyle,
-                    fontSize: `${5.2 * scaleMod * subScale}cqw`,
-                    lineHeight: 0.96,
-                    color: creamInk,
-                    fontStyle: 'italic',
-                    borderColor: 'rgba(230, 201, 147, 0.55)',
-                    textShadow: '0 3px 16px rgba(32, 4, 8, 0.45)',
+                    fontFamily: scriptFont,
+                    fontSize: `${4.6 * scaleMod}cqw`,
+                    lineHeight: 0.9,
+                    color: blushInk,
+                    textShadow: '0 3px 14px rgba(12, 2, 5, 0.48)',
                   }}
                 >
                   {rawSubHeadline}
@@ -350,83 +717,89 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
             </div>
           </div>
 
-          {/* Center Satin Ribbon Bow & Double Heart Locket Cameo Hero */}
-          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-[-0.4cqw]">
-            <ValentineHeartLocketHero
+          {/* Center Couture Cameo Arch + Angled Real Rose Bouquets */}
+          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center my-[0.2cqw]">
+            <VelvetCoutureArchHero
               colors={colors}
               placement={placement}
-              illustration={illustration}
-              yearText="'27"
-              handleText={s1.footer || '@gvfloral'}
+              leftPhotoId="roses_blush_pink"
+              rightPhotoId="grand_hundred_bouquet"
             />
           </div>
 
-          {/* Bottom Full-Width Scalloped Parchment Preorder Menu Ledger Plaque */}
+          {/* Bottom Scalloped Champagne-Vellum 4-Tier Preorder Menu Plaque */}
           <div className="relative z-20 shrink-0 w-full">
             <svg
               viewBox="0 0 800 260"
               preserveAspectRatio="none"
-              className="absolute inset-0 w-full h-full drop-shadow-xl pointer-events-none"
+              className="absolute inset-0 w-full h-full drop-shadow-2xl pointer-events-none"
               aria-hidden="true"
             >
-              <path d={bottomPlaqueStampPath} fill="#FAF2E8" />
-              <rect x="18" y="18" width="764" height="224" fill="none" stroke={gold} strokeWidth="1.8" strokeOpacity="0.72" />
-              <rect x="24" y="24" width="752" height="212" fill="none" stroke={deepCrimson} strokeWidth="0.8" strokeOpacity="0.28" strokeDasharray="4 4" />
+              <path d={bottomPlaqueStampPath} fill="#FBF5EC" />
+              <rect x="18" y="18" width="764" height="224" fill="none" stroke={gold} strokeWidth="2.0" strokeOpacity="0.88" />
+              <rect x="24" y="24" width="752" height="212" fill="none" stroke={deep} strokeWidth="0.8" strokeOpacity="0.26" strokeDasharray="4 4" />
             </svg>
 
-            <div className="relative z-10 px-[3.0cqw] py-[1.75cqw] flex flex-col gap-[0.85cqw]">
-              {/* Top Preorder Dates & CTA Header */}
+            <div className="relative z-10 px-[3.0cqw] py-[1.65cqw] flex flex-col gap-[0.8cqw]">
               <div
-                className="flex items-center justify-between gap-[1.2cqw] flex-wrap border-b pb-[0.55cqw]"
-                style={{ borderColor: 'rgba(134, 25, 34, 0.2)' }}
+                className="flex items-center justify-between gap-[1.2cqw] flex-wrap border-b pb-[0.5cqw]"
+                style={{ borderColor: 'rgba(94, 14, 24, 0.2)' }}
               >
                 <span
                   style={{
                     ...bodyStyle,
-                    fontSize: `${2.12 * scaleMod}cqw`,
+                    fontSize: `${2.05 * scaleMod}cqw`,
                     fontWeight: 800,
                     letterSpacing: '0.07em',
                     textTransform: 'uppercase',
-                    color: deepCrimson,
+                    color: deep,
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
                   {s1.preOrderStart || 'Preorders: Jan 3–31, 2027'}
                 </span>
                 <span
-                  className="px-[1.5cqw] py-[0.35cqw] rounded-xs shrink-0"
+                  className="px-[1.5cqw] py-[0.32cqw] rounded-xs border"
                   style={{
-                    backgroundColor: deepCrimson,
-                    color: '#FAF2E8',
+                    backgroundColor: deep,
+                    borderColor: gold,
+                    color: creamInk,
                     ...bodyStyle,
-                    fontSize: `${1.78 * scaleMod}cqw`,
+                    fontSize: `${1.72 * scaleMod}cqw`,
                     fontWeight: 700,
                     letterSpacing: '0.09em',
                     textTransform: 'uppercase',
                   }}
                 >
-                  {s1.ctaText || 'Preorder Open'}
+                  {s1.ctaText || 'Reserve Jan 3–31'}
                 </span>
               </div>
 
-              {/* 4-Column High-Legibility Tabular Stem Pricing Grid */}
-              <div className="grid grid-cols-4 gap-[0.95cqw]">
+              <div
+                className={`grid ${
+                  coverPriceTiers.length >= 5
+                    ? 'grid-cols-5'
+                    : coverPriceTiers.length === 3
+                    ? 'grid-cols-3'
+                    : 'grid-cols-4'
+                } gap-[0.65cqw]`}
+              >
                 {coverPriceTiers.map((tier) => (
                   <div
                     key={tier.id}
-                    className="flex flex-col items-center justify-center text-center py-[0.6cqw] px-[0.5cqw] border rounded-xs"
+                    className="flex flex-col items-center justify-center text-center py-[0.5cqw] px-[0.35cqw] border rounded-xs"
                     style={{
                       backgroundColor: '#FFFDF9',
-                      borderColor: 'rgba(134, 25, 34, 0.28)',
-                      boxShadow: 'inset 0 0 0 1px rgba(197, 162, 103, 0.25)',
+                      borderColor: gold,
+                      boxShadow: `inset 0 0 0 1px rgba(94, 14, 24, 0.14)`,
                     }}
                   >
                     <span
                       style={{
                         ...bodyStyle,
-                        fontSize: `${1.65 * scaleMod}cqw`,
+                        fontSize: `${(coverPriceTiers.length >= 5 ? 1.32 : 1.6) * scaleMod}cqw`,
                         fontWeight: 700,
-                        letterSpacing: '0.05em',
+                        letterSpacing: '0.04em',
                         textTransform: 'uppercase',
                         color: colors.inkPrimary,
                         fontVariantNumeric: 'tabular-nums',
@@ -438,13 +811,13 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                     <span
                       style={{
                         ...headingStyle,
-                        fontSize: `${3.05 * scaleMod}cqw`,
+                        fontSize: `${(coverPriceTiers.length >= 5 ? 2.45 : 3.0) * scaleMod}cqw`,
                         fontWeight: 700,
                         fontStyle: 'italic',
-                        color: deepCrimson,
+                        color: deep,
                         fontVariantNumeric: 'tabular-nums',
                         lineHeight: 1.05,
-                        marginTop: '0.15cqw',
+                        marginTop: '0.12cqw',
                       }}
                     >
                       {tier.price}
@@ -453,13 +826,12 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                 ))}
               </div>
 
-              {/* Concierge Footer Copy */}
               {s1.subheading && (
                 <p
                   className="text-center"
                   style={{
                     ...bodyStyle,
-                    fontSize: `${1.84 * scaleMod}cqw`,
+                    fontSize: `${1.78 * scaleMod}cqw`,
                     lineHeight: 1.28,
                     fontWeight: 600,
                     color: colors.inkPrimary,
@@ -468,6 +840,451 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                   {s1.subheading}
                 </p>
               )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 0F. BORDEAUX RIBBON & FOLIO '27 — Asymmetric architectural split pairing deep jewel editorial menu panel + arched rose gallery & tilted stamp photo
+    case 'valentine_maison_editorial': {
+      const deep = colors.deepAccent || '#4B1222';
+      const gold = colors.metallicAccent || '#BD9460';
+      const cream = '#FCF6F1';
+      const blush = colors.mutedAccent || '#EAC8CE';
+      const stampPhoto = getFloralPhoto('roses_crimson_velvet', colors).src;
+      const headlineStr = (s1.headline || "VALENTINE'S").trim();
+      const headScale = headlineStr.length > 14 ? 0.78 : headlineStr.length > 10 ? 0.88 : 1;
+
+      return (
+        <div
+          className="flex-1 w-full grid grid-cols-12 overflow-hidden relative"
+          style={{ backgroundColor: cream }}
+        >
+          {/* Left Deep Bordeaux Velvet Editorial & Preorder Menu Column */}
+          <div
+            className="col-span-6 flex flex-col justify-between p-[2.6cqw] relative overflow-hidden border-r-2"
+            style={{
+              backgroundColor: deep,
+              borderColor: gold,
+              backgroundImage:
+                'radial-gradient(circle at 20% 20%, rgba(255,255,255,0.08) 0%, rgba(16,3,8,0.45) 100%)',
+            }}
+          >
+            <div className="flex flex-col gap-[0.65cqw] relative z-10">
+              <div className="flex items-center justify-between gap-[0.6cqw] border-b pb-[0.45cqw]" style={{ borderColor: 'rgba(189,148,96,0.45)' }}>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.52 * scaleMod}cqw`,
+                    letterSpacing: '0.16em',
+                    textTransform: 'uppercase',
+                    color: gold,
+                    fontWeight: 700,
+                  }}
+                >
+                  {s1.eyebrow || 'MAISON EDITION · ’27'}
+                </span>
+              </div>
+
+              <h1
+                className="text-balance mt-[0.3cqw]"
+                style={{
+                  ...headingStyle,
+                  fontSize: `${5.2 * scaleMod * headScale}cqw`,
+                  lineHeight: 0.94,
+                  color: cream,
+                }}
+              >
+                {headlineStr}
+              </h1>
+
+              {s1.subHeadline && (
+                <span
+                  style={{
+                    fontFamily: scriptFont,
+                    fontSize: `${3.65 * scaleMod}cqw`,
+                    lineHeight: 0.9,
+                    color: blush,
+                  }}
+                >
+                  {s1.subHeadline}
+                </span>
+              )}
+
+              <div
+                className="mt-[0.3cqw] px-[1.1cqw] py-[0.38cqw] border self-start"
+                style={{
+                  backgroundColor: 'rgba(252, 246, 241, 0.1)',
+                  borderColor: gold,
+                }}
+              >
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.62 * scaleMod}cqw`,
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    color: cream,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {s1.preOrderStart || 'Preorders: Jan 3–31, 2027'}
+                </span>
+              </div>
+            </div>
+
+            {/* Center Gold-Ruled 4-Tier Preorder Menu */}
+            <div
+              className="my-[1.0cqw] px-[1.5cqw] py-[1.2cqw] border relative z-10 flex flex-col gap-[0.65cqw]"
+              style={{
+                backgroundColor: 'rgba(252, 246, 241, 0.97)',
+                borderColor: gold,
+                boxShadow: '0 12px 28px rgba(15, 3, 6, 0.42)',
+              }}
+            >
+              <div className="flex items-center justify-between border-b pb-[0.35cqw]" style={{ borderColor: 'rgba(75, 18, 34, 0.2)' }}>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.52 * scaleMod}cqw`,
+                    fontWeight: 800,
+                    letterSpacing: '0.14em',
+                    color: deep,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  ROSE COUNT
+                </span>
+                <span
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.52 * scaleMod}cqw`,
+                    fontWeight: 800,
+                    letterSpacing: '0.14em',
+                    color: colors.terracotta,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  PREORDER
+                </span>
+              </div>
+
+              {coverPriceTiers.map((tier, idx) => (
+                <div
+                  key={tier.id}
+                  className="flex items-center justify-between gap-[0.8cqw] py-[0.42cqw]"
+                  style={{
+                    borderBottom:
+                      idx < coverPriceTiers.length - 1
+                        ? '1px dashed rgba(75, 18, 34, 0.22)'
+                        : undefined,
+                  }}
+                >
+                  <span
+                    style={{
+                      ...headingStyle,
+                      fontSize: `${2.45 * scaleMod}cqw`,
+                      fontWeight: 700,
+                      color: colors.inkPrimary,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {tier.stemCount}
+                  </span>
+                  <span
+                    className="px-[1.1cqw] py-[0.22cqw] rounded-xs"
+                    style={{
+                      backgroundColor: deep,
+                      color: cream,
+                      ...headingStyle,
+                      fontSize: `${2.35 * scaleMod}cqw`,
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {tier.price}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-[0.7cqw] relative z-10">
+              {s1.subheading && (
+                <p
+                  style={{
+                    ...bodyStyle,
+                    fontSize: `${1.68 * scaleMod}cqw`,
+                    lineHeight: 1.32,
+                    color: '#F5E4E7',
+                  }}
+                >
+                  {s1.subheading}
+                </p>
+              )}
+              <div
+                className="px-[1.4cqw] py-[0.55cqw] border text-center"
+                style={{
+                  backgroundColor: gold,
+                  borderColor: cream,
+                  color: '#23060E',
+                  ...bodyStyle,
+                  fontSize: `${1.72 * scaleMod}cqw`,
+                  fontWeight: 800,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {s1.ctaText || 'Book Before Jan 31'}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Porcelain Cream Arch Bouquet Gallery + Tilted Postage Stamp + Wax Seal */}
+          <div
+            className="col-span-6 p-[2.6cqw] relative flex flex-col items-center justify-center overflow-hidden"
+            style={{
+              backgroundColor: cream,
+              backgroundImage: `repeating-linear-gradient(90deg, rgba(181, 91, 106, 0.08) 0cqw, rgba(181, 91, 106, 0.08) 3.4cqw, transparent 3.4cqw, transparent 6.8cqw)`,
+            }}
+          >
+            {/* Main Arched Bouquet Frame */}
+            <div
+              className="w-[88%] h-[78%] p-[0.8cqw] shadow-xl border-2 relative z-10 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: gold,
+                borderRadius: '22cqw 22cqw 1cqw 1cqw',
+              }}
+            >
+              <FloralMediaFrame
+                placement={placement}
+                illustration={illustration}
+                fallbackPhotoId="roses_blush_pink"
+                colors={colors}
+                roundedClass="rounded-none"
+                className="h-full"
+              />
+            </div>
+
+            {/* Overlapping Secondary Tilted Scalloped Stamp Plate */}
+            <div
+              className="absolute bottom-[3.2cqw] left-[2.2cqw] w-[19cqw] h-[22cqw] p-[0.55cqw] shadow-2xl border -rotate-6 z-20 overflow-hidden"
+              style={{
+                backgroundColor: '#FFFDF9',
+                borderColor: deep,
+              }}
+            >
+              <img
+                src={stampPhoto}
+                alt="Velvet Crimson Rose Accent"
+                className="w-full h-full object-cover block"
+              />
+            </div>
+
+            {/* Embossed Wax Seal Bottom Right */}
+            <div className="absolute bottom-[2.4cqw] right-[2.0cqw] z-30">
+              <EmbossedWaxSeal colors={colors} sizeCqw={8.4 * scaleMod} label="02·14" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 0. LOVE-LETTER POSTAGE — Exact Instagram Style (1/15): Vertical crimson/rose stripes, oversized stepped serif "VALENTINE'S / Day / Menu", cream satin ribbon bow + double heart locket '27, and slender preorder strip
+    case 'valentine_postage': {
+      const blushInk = '#FBE2E6';
+      const creamInk = '#FAF2E8';
+      const deepCrimson = colors.deepAccent || '#861922';
+      const rawHeadline = (s1.headline || "VALENTINE'S").trim();
+      const rawSubHeadline = (s1.subHeadline || 'Day').trim();
+      const topFirstChar = rawHeadline.charAt(0);
+      const topRestChars = rawHeadline.slice(1);
+      const topScale = rawHeadline.length > 14 ? 0.78 : rawHeadline.length > 10 ? 0.9 : 1;
+
+      return (
+        <div
+          className="flex-1 w-full relative overflow-hidden flex flex-col justify-between px-[3.2cqw] pt-[1.8cqw] pb-[1.4cqw]"
+          style={{ backgroundColor: deepCrimson }}
+        >
+          <StripedPostageBackdrop colors={colors} showCornerFlowers={true} />
+
+          {/* Top Stepped Display Title — Oversized Initial V + ALENTINE'S */}
+          <div className="relative z-20 flex flex-col shrink-0 pointer-events-none">
+            <div className="flex items-baseline justify-start pl-[0.6cqw]">
+              <span
+                style={{
+                  ...headingStyle,
+                  fontSize: `${12.2 * scaleMod * topScale}cqw`,
+                  lineHeight: 0.78,
+                  color: blushInk,
+                  fontWeight: 400,
+                  textShadow: '0 4px 18px rgba(32, 4, 8, 0.42)',
+                }}
+              >
+                {topFirstChar}
+              </span>
+              <span
+                style={{
+                  ...headingStyle,
+                  fontSize: `${6.1 * scaleMod * topScale}cqw`,
+                  lineHeight: 0.88,
+                  letterSpacing: '0.03em',
+                  textTransform: 'uppercase',
+                  color: blushInk,
+                  fontWeight: 400,
+                  textShadow: '0 4px 16px rgba(32, 4, 8, 0.42)',
+                }}
+              >
+                {topRestChars}
+              </span>
+            </div>
+
+            {rawSubHeadline && (
+              <div className="flex items-baseline justify-end pr-[1.2cqw] -mt-[1.4cqw]">
+                <span
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${10.4 * scaleMod}cqw`,
+                    lineHeight: 0.78,
+                    color: blushInk,
+                    fontWeight: 400,
+                    textShadow: '0 4px 18px rgba(32, 4, 8, 0.42)',
+                  }}
+                >
+                  {rawSubHeadline.charAt(0)}
+                </span>
+                <span
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${5.6 * scaleMod}cqw`,
+                    lineHeight: 0.85,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                    color: blushInk,
+                    fontWeight: 400,
+                    textShadow: '0 4px 16px rgba(32, 4, 8, 0.42)',
+                  }}
+                >
+                  {rawSubHeadline.slice(1)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Center Flowing Satin Ribbon Bow & Double Heart Locket ('27 + Bouquet Photo) */}
+          <div className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center -my-[2.4cqw]">
+            <ValentineHeartLocketHero
+              colors={colors}
+              placement={placement}
+              illustration={illustration}
+              yearText="'27"
+              handleText={s1.footer || '@gvfloral'}
+            />
+          </div>
+
+          {/* Bottom Stepped "MENU" Wordmark + Compact Scalloped Preorder Menu Strip */}
+          <div className="relative z-20 shrink-0 flex flex-col gap-[0.65cqw]">
+            <div className="flex items-end justify-between gap-[1.0cqw] px-[0.4cqw]">
+              <span
+                className="px-[1.1cqw] py-[0.28cqw] border rounded-xs"
+                style={{
+                  backgroundColor: 'rgba(58, 9, 14, 0.58)',
+                  borderColor: 'rgba(250, 242, 232, 0.48)',
+                  ...bodyStyle,
+                  fontSize: `${1.58 * scaleMod}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.09em',
+                  textTransform: 'uppercase',
+                  color: creamInk,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {s1.preOrderStart || 'Preorders: Jan 3–31, 2027'}
+              </span>
+
+              <div className="flex items-baseline leading-none">
+                <span
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${9.2 * scaleMod}cqw`,
+                    lineHeight: 0.76,
+                    color: blushInk,
+                    fontWeight: 400,
+                    textShadow: '0 4px 18px rgba(32, 4, 8, 0.44)',
+                  }}
+                >
+                  M
+                </span>
+                <span
+                  style={{
+                    ...headingStyle,
+                    fontSize: `${4.9 * scaleMod}cqw`,
+                    lineHeight: 0.82,
+                    letterSpacing: '0.05em',
+                    color: blushInk,
+                    fontWeight: 400,
+                    textShadow: '0 4px 16px rgba(32, 4, 8, 0.44)',
+                  }}
+                >
+                  ENU
+                </span>
+              </div>
+            </div>
+
+            {/* Clean Translucent Cream Preorder Ledger Strip (Preserves 2027 Prices without obscuring locket) */}
+            <div
+              className={`grid ${
+                coverPriceTiers.length >= 5
+                  ? 'grid-cols-5'
+                  : coverPriceTiers.length === 3
+                  ? 'grid-cols-3'
+                  : 'grid-cols-4'
+              } gap-[0.55cqw] px-[0.9cqw] py-[0.65cqw] border rounded-xs`}
+              style={{
+                backgroundColor: 'rgba(250, 242, 232, 0.96)',
+                borderColor: 'rgba(250, 242, 232, 0.85)',
+                boxShadow: '0 8px 22px rgba(24, 3, 7, 0.34)',
+              }}
+            >
+              {coverPriceTiers.map((tier) => (
+                <div
+                  key={tier.id}
+                  className="flex flex-col items-center justify-center text-center py-[0.3cqw] px-[0.25cqw] border rounded-xs"
+                  style={{
+                    backgroundColor: '#FFFDF9',
+                    borderColor: 'rgba(134, 25, 34, 0.24)',
+                  }}
+                >
+                  <span
+                    style={{
+                      ...bodyStyle,
+                      fontSize: `${(coverPriceTiers.length >= 5 ? 1.28 : 1.5) * scaleMod}cqw`,
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      color: colors.inkPrimary,
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1.1,
+                    }}
+                  >
+                    {tier.stemCount}
+                  </span>
+                  <span
+                    style={{
+                      ...headingStyle,
+                      fontSize: `${(coverPriceTiers.length >= 5 ? 2.35 : 2.75) * scaleMod}cqw`,
+                      fontWeight: 700,
+                      fontStyle: 'italic',
+                      color: deepCrimson,
+                      fontVariantNumeric: 'tabular-nums',
+                      lineHeight: 1.05,
+                    }}
+                  >
+                    {tier.price}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -578,11 +1395,19 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 gap-[0.75cqw]">
+              <div
+                className={`grid ${
+                  coverPriceTiers.length >= 5
+                    ? 'grid-cols-5'
+                    : coverPriceTiers.length === 3
+                    ? 'grid-cols-3'
+                    : 'grid-cols-4'
+                } gap-[0.6cqw]`}
+              >
                 {coverPriceTiers.map((tier) => (
                   <div
                     key={tier.id}
-                    className="flex flex-col items-center text-center py-[0.42cqw] px-[0.35cqw] border rounded-xs"
+                    className="flex flex-col items-center text-center py-[0.42cqw] px-[0.3cqw] border rounded-xs"
                     style={{
                       backgroundColor: '#FFFDF9',
                       borderColor: 'rgba(197, 162, 103, 0.55)',
@@ -591,7 +1416,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                     <span
                       style={{
                         ...bodyStyle,
-                        fontSize: `${1.52 * scaleMod}cqw`,
+                        fontSize: `${(coverPriceTiers.length >= 5 ? 1.28 : 1.52) * scaleMod}cqw`,
                         fontWeight: 700,
                         color: colors.inkPrimary,
                         textTransform: 'uppercase',
@@ -602,7 +1427,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                     <span
                       style={{
                         ...headingStyle,
-                        fontSize: `${2.72 * scaleMod}cqw`,
+                        fontSize: `${(coverPriceTiers.length >= 5 ? 2.3 : 2.72) * scaleMod}cqw`,
                         fontWeight: 700,
                         color: colors.deepAccent,
                         fontVariantNumeric: 'tabular-nums',
@@ -755,11 +1580,19 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-4 gap-[0.85cqw]">
+            <div
+              className={`grid ${
+                coverPriceTiers.length >= 5
+                  ? 'grid-cols-5'
+                  : coverPriceTiers.length === 3
+                  ? 'grid-cols-3'
+                  : 'grid-cols-4'
+              } gap-[0.65cqw]`}
+            >
               {coverPriceTiers.map((tier) => (
                 <div
                   key={tier.id}
-                  className="flex flex-col items-center text-center py-[0.48cqw] px-[0.4cqw] border rounded-xs"
+                  className="flex flex-col items-center text-center py-[0.45cqw] px-[0.3cqw] border rounded-xs"
                   style={{
                     backgroundColor: '#FAF2E8',
                     borderColor: 'rgba(134, 25, 34, 0.25)',
@@ -768,7 +1601,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                   <span
                     style={{
                       ...bodyStyle,
-                      fontSize: `${1.58 * scaleMod}cqw`,
+                      fontSize: `${(coverPriceTiers.length >= 5 ? 1.3 : 1.58) * scaleMod}cqw`,
                       fontWeight: 700,
                       color: colors.inkPrimary,
                       textTransform: 'uppercase',
@@ -779,7 +1612,7 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
                   <span
                     style={{
                       ...headingStyle,
-                      fontSize: `${2.85 * scaleMod}cqw`,
+                      fontSize: `${(coverPriceTiers.length >= 5 ? 2.4 : 2.85) * scaleMod}cqw`,
                       fontWeight: 700,
                       color: colors.deepAccent,
                       fontVariantNumeric: 'tabular-nums',

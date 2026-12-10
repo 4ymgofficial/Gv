@@ -14,7 +14,7 @@ import {
 import { resolveFontCss } from '../brand/brandSystem';
 import { FloralIllustrationGraphic } from '../data/floralIllustrations';
 import { getFloralPhoto } from '../data/floralPhotos';
-import { BrandFooter, BrandHeader, GvMonogram } from './BrandIdentity';
+import { BrandFooter, BrandHeader, BrandCornerOverlay, GvMonogram } from './BrandIdentity';
 import { resolveSlideLogoUrl } from '../brand/brandSystem';
 import { CoverCompositionRenderer, FloralMediaFrame, LargeArtworkImg } from './CoverCompositions';
 import { getLargeFloralArtwork } from '../data/floralArtwork';
@@ -23,13 +23,17 @@ import { generateTextureTileDataUrl, isCoverSpreadTexture } from '../utils/textu
 import { SocialPlatformIcon } from './SocialIcons';
 import { PaymentMethodBadge } from './PaymentLogos';
 import {
+  BordeauxEditorialSpineFrame,
+  BookFlipFolioFrame,
   CornerFlowerDoodle,
   CrimsonRibbonStationeryFrame,
   EmbossedWaxSeal,
   GinghamAirmailLetterFrame,
+  HardcoverBookCover,
   ScallopedPostageParchmentFrame,
   ValentineDualPostageStamps,
   ValentinePostmarkSeal,
+  VelvetCoutureFoilFrame,
 } from './SlideLayoutDecorations';
 
 const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -118,12 +122,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const scrimAlpha = Math.max(0.25, Math.min(0.85, (preferences.scrimIntensity || 48) / 100));
   const activeArchetype: LayoutArchetypeId =
     preferences.slideLayouts?.[slideId] || preferences.layoutArchetype || 'editorial_luxury';
+  const isCoutureAtelierArchetype = activeArchetype === 'valentine_couture_atelier';
+  const isMaisonEditorialArchetype = activeArchetype === 'valentine_maison_editorial';
   const isPostageArchetype = activeArchetype === 'valentine_postage';
   const isRibbonArchetype = activeArchetype === 'valentine_ribbon_heirloom';
   const isAirmailArchetype = activeArchetype === 'valentine_airmail_suite';
   const isBouquetShowcaseArchetype = activeArchetype === 'valentine_bouquet_showcase';
+  const isBookFlipArchetype = activeArchetype === 'valentine_book_flip_folio';
   const isStationerySuite =
-    isPostageArchetype || isRibbonArchetype || isAirmailArchetype || isBouquetShowcaseArchetype;
+    isCoutureAtelierArchetype ||
+    isMaisonEditorialArchetype ||
+    isPostageArchetype ||
+    isRibbonArchetype ||
+    isAirmailArchetype ||
+    isBouquetShowcaseArchetype ||
+    isBookFlipArchetype;
   const usesArchetypeInsetShell = activeArchetype !== 'editorial_luxury';
 
   const isStory = aspectRatio === '9:16';
@@ -407,7 +420,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               </div>
             </div>
 
-            {isRibbonArchetype ? (
+            {isRibbonArchetype || isCoutureAtelierArchetype || isMaisonEditorialArchetype ? (
               <EmbossedWaxSeal colors={colors} sizeCqw={8.2 * contentScale} label="02·14" />
             ) : (
               <ValentineDualPostageStamps colors={colors} scaleMod={contentScale * 0.8} />
@@ -551,7 +564,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               )}
             </div>
 
-            {!isRibbonArchetype && <ValentinePostmarkSeal colors={colors} sizeCqw={8.2 * contentScale} />}
+            {!isRibbonArchetype && !isCoutureAtelierArchetype && !isMaisonEditorialArchetype && (
+              <ValentinePostmarkSeal colors={colors} sizeCqw={8.2 * contentScale} />
+            )}
           </div>
         </div>
       );
@@ -1890,6 +1905,125 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const wrapSlideWithArchetypeDesign = (innerNode: React.ReactNode) => {
     if (slideId === 1) return innerNode;
 
+    // 0E. Velvet Atelier & Gold Foil '27 — Jewel velvet stripes + double gold-foil scalloped champagne card
+    if (activeArchetype === 'valentine_couture_atelier') {
+      return (
+        <VelvetCoutureFoilFrame colors={colors}>
+          {slideId !== 2 && slideId !== 6 && (
+            <div
+              className="flex items-center justify-between pb-[0.5cqw] mb-[0.3cqw] border-b shrink-0"
+              style={{ borderColor: colors.metallicAccent }}
+            >
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.45 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.18em',
+                  color: colors.deepAccent,
+                }}
+              >
+                VELVET ATELIER · ’27
+              </span>
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.55 * contentScale}cqw`,
+                  color: colors.terracotta,
+                  lineHeight: 0.9,
+                }}
+              >
+                Valentine Collection
+              </span>
+              <span
+                style={{
+                  fontFamily: sans,
+                  fontSize: `${1.45 * contentScale}cqw`,
+                  fontWeight: 700,
+                  letterSpacing: '0.14em',
+                  color: colors.inkMuted,
+                }}
+              >
+                0{slideId} / 07
+              </span>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+            {innerNode}
+          </div>
+          {slideId !== 2 && slideId !== 6 && (
+            <div className="flex items-center justify-between pt-[0.35cqw] shrink-0">
+              <span
+                style={{
+                  fontFamily: script,
+                  fontSize: `${2.45 * contentScale}cqw`,
+                  color: colors.deepAccent,
+                }}
+              >
+                Handcrafted by Grace &amp; Vine
+              </span>
+              <EmbossedWaxSeal colors={colors} sizeCqw={5.2 * contentScale} label="02·14" />
+            </div>
+          )}
+        </VelvetCoutureFoilFrame>
+      );
+    }
+
+    // 0F. Bordeaux Ribbon & Folio '27 — Asymmetric deep jewel spine + framed porcelain stationery card
+    if (activeArchetype === 'valentine_maison_editorial') {
+      if (slideId === 1) {
+        return (
+          <HardcoverBookCover
+            s1={data.slide1}
+            colors={colors}
+            headingFont={serif}
+            bodyFont={sans}
+            scriptFont={script}
+            scaleMod={contentScale}
+            editionLabel="BORDEAUX FOLIO EDITION · ’27"
+          />
+        );
+      }
+      return (
+        <BordeauxEditorialSpineFrame
+          colors={colors}
+          slideNumber={slideId}
+          serifFont={serif}
+          sansFont={sans}
+        >
+          {innerNode}
+        </BordeauxEditorialSpineFrame>
+      );
+    }
+
+    // 0H. French Book Flip Folio '27 — Open Hardcover Book Spread with Central Spine Gutter & Gold Leaf Edges
+    if (activeArchetype === 'valentine_book_flip_folio') {
+      if (slideId === 1) {
+        return (
+          <HardcoverBookCover
+            s1={data.slide1}
+            colors={colors}
+            headingFont={serif}
+            bodyFont={sans}
+            scriptFont={script}
+            scaleMod={contentScale}
+            editionLabel="ARCHIVAL FOLIO · NO. 01/27"
+          />
+        );
+      }
+      return (
+        <BookFlipFolioFrame
+          colors={colors}
+          slideNumber={slideId}
+          serifFont={serif}
+          sansFont={sans}
+          scriptFont={script}
+        >
+          {innerNode}
+        </BookFlipFolioFrame>
+      );
+    }
+
     // 1. Valentine Love-Letter Postage & All Rose Bouquets — Full Scalloped Cream Postage Stamp + Crimson Stripes
     if (activeArchetype === 'valentine_postage' || activeArchetype === 'valentine_bouquet_showcase') {
       const editionLabel =
@@ -2413,12 +2547,28 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   const exportHeightPx = aspectRatio === '9:16' ? 3840 : aspectRatio === '1:1' ? 2400 : 2700;
 
   const isDarkPhotoBottom =
+    activeArchetype === 'valentine_couture_atelier' ||
     activeArchetype === 'valentine_postage' ||
     activeArchetype === 'valentine_ribbon_heirloom' ||
     activeArchetype === 'valentine_bouquet_showcase' ||
+    (activeArchetype === 'valentine_maison_editorial' && slideId === 1) ||
     (slideId === 1 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
     (slideId >= 2 && DARK_COVER_ARCHETYPES.has(activeArchetype)) ||
-    (slideId === 6 && !isAirmailArchetype);
+    (slideId === 6 && !isAirmailArchetype && !isMaisonEditorialArchetype);
+
+  const logoPlacement = preferences.logoPlacement ?? 'cover_only';
+  const shouldShowTopLogo =
+    logoPlacement === 'all_slides' ||
+    (logoPlacement === 'cover_only' && slideId === 1) ||
+    (logoPlacement === 'cover_and_closing' && (slideId === 1 || slideId === 6));
+  const usesRichEmbeddedHeader =
+    slideId === 1 &&
+    (isCoutureAtelierArchetype ||
+      isMaisonEditorialArchetype ||
+      isPostageArchetype ||
+      isRibbonArchetype ||
+      isBouquetShowcaseArchetype ||
+      DARK_COVER_ARCHETYPES.has(activeArchetype));
 
   // Legacy single illustration placement (only renders if explicitly enabled and not 'none')
   const showOverlayIllustration =
@@ -2599,19 +2749,26 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
       }}
       id={`slide-canvas-container-${slideId}`}
     >
-      {/* Top Reusable Master Logo Brand Header — Present on EVERY slide, clear space preserved */}
-      <div className="w-full relative z-35">
-        <BrandHeader
+      {/* Top Master Logo Floating Overlay — Slide 1 Cover Only at Top Corner with no cutting borders */}
+      {shouldShowTopLogo && (
+        <BrandCornerOverlay
           brandAssets={{
             ...brandAssets,
             masterLogoUrl: resolveSlideLogoUrl(slideId, brandAssets, preferences.slideLogos),
           }}
           colors={colors}
           logoHeightCqw={preferences.logoHeightCqw}
-          variant="light-band"
-          onRequestUploadLogo={onRequestUploadLogo}
+          position="top-left"
+          isDarkSlide={
+            (slideId === 1 &&
+              (isCoutureAtelierArchetype ||
+                isRibbonArchetype ||
+                isBouquetShowcaseArchetype ||
+                DARK_COVER_ARCHETYPES.has(activeArchetype))) ||
+            isDarkPhotoBottom
+          }
         />
-      </div>
+      )}
 
       {/* Active Slide Content + Mixed-Media Layer Canvas */}
       <div

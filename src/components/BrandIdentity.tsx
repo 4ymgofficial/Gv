@@ -89,6 +89,7 @@ interface BrandHeaderProps {
   colors: BrandColors;
   logoHeightCqw?: number;
   variant?: 'light-band' | 'embedded';
+  bandColor?: string;
   onRequestUploadLogo?: () => void;
 }
 
@@ -101,6 +102,7 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
   colors,
   logoHeightCqw = LOGO_GUIDELINES.defaultHeightCqw,
   variant = 'light-band',
+  bandColor,
   onRequestUploadLogo,
 }) => {
   const [resolvedLogoUrl, setResolvedLogoUrl] = React.useState<string | null>(
@@ -170,27 +172,16 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
 
   return (
     <header
-      className="w-full flex items-center justify-center z-30 shrink-0"
+      className="w-full flex items-center justify-center z-30 shrink-0 pointer-events-none"
       style={{
         paddingTop: `${LOGO_GUIDELINES.minClearSpaceCqw}cqw`,
-        paddingBottom: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.75}cqw`,
-        paddingLeft: '5cqw',
-        paddingRight: '5cqw',
-        backgroundColor: variant === 'light-band' ? colors.primarySurface : 'transparent',
-        borderBottom:
-          variant === 'light-band' ? `1px solid ${colors.borderHairline}` : undefined,
+        paddingBottom: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.5}cqw`,
+        paddingLeft: '3cqw',
+        paddingRight: '3cqw',
+        backgroundColor: 'transparent',
       }}
     >
-      <div
-        className="flex items-center justify-center"
-        style={{
-          padding: variant === 'embedded' ? '1.1cqw 2.4cqw' : '0.2cqw 1cqw',
-          backgroundColor: variant === 'embedded' ? 'rgba(250, 246, 240, 0.90)' : 'transparent',
-          borderRadius: variant === 'embedded' ? '0.9cqw' : undefined,
-          border: variant === 'embedded' ? `1px solid ${colors.borderHairline}` : undefined,
-          boxShadow: variant === 'embedded' ? '0 4px 18px rgba(46, 14, 20, 0.14)' : undefined,
-        }}
-      >
+      <div className="flex items-center justify-center">
         <img
           src={resolvedLogoUrl || brandAssets.masterLogoUrl}
           alt={BRAND_INFO.name}
@@ -198,13 +189,96 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
           style={{
             height: `${safeHeight}cqw`,
             width: 'auto',
-            maxWidth: '52cqw',
+            maxWidth: '42cqw',
             objectFit: 'contain',
             display: 'block',
+            filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.18))',
           }}
         />
       </div>
     </header>
+  );
+};
+
+export interface BrandCornerOverlayProps {
+  brandAssets: BrandAssetsState;
+  colors: BrandColors;
+  logoHeightCqw?: number;
+  position?: 'top-left' | 'top-right' | 'top-center';
+  isDarkSlide?: boolean;
+}
+
+export const BrandCornerOverlay: React.FC<BrandCornerOverlayProps> = ({
+  brandAssets,
+  colors: _colors,
+  logoHeightCqw = LOGO_GUIDELINES.defaultHeightCqw,
+  position = 'top-left',
+  isDarkSlide = false,
+}) => {
+  const [resolvedLogoUrl, setResolvedLogoUrl] = React.useState<string | null>(
+    () => getCachedProcessedLogo(brandAssets.masterLogoUrl) || brandAssets.masterLogoUrl
+  );
+
+  React.useEffect(() => {
+    let active = true;
+    const raw = brandAssets.masterLogoUrl;
+    if (!raw) {
+      setResolvedLogoUrl(null);
+      return;
+    }
+    const immediate = getCachedProcessedLogo(raw);
+    if (immediate) {
+      setResolvedLogoUrl(immediate);
+      return;
+    }
+    setResolvedLogoUrl(raw);
+    import('../utils/logoProcessor').then(({ processTransparentLogo }) => {
+      processTransparentLogo(raw).then((cutout) => {
+        if (active && cutout) setResolvedLogoUrl(cutout);
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [brandAssets.masterLogoUrl]);
+
+  if (!brandAssets.masterLogoUrl) return null;
+
+  const safeHeight = Math.max(
+    LOGO_GUIDELINES.minHeightCqw,
+    Math.min(LOGO_GUIDELINES.maxHeightCqw, logoHeightCqw)
+  );
+
+  const posClass =
+    position === 'top-center'
+      ? 'top-[2.2cqw] left-1/2 -translate-x-1/2 justify-center'
+      : position === 'top-right'
+      ? 'top-[2.2cqw] right-[3.2cqw] justify-end'
+      : 'top-[2.2cqw] left-[3.2cqw] justify-start';
+
+  return (
+    <div
+      className={`absolute ${posClass} z-45 pointer-events-none select-none flex items-center`}
+      style={{
+        maxWidth: '38cqw',
+      }}
+    >
+      <img
+        src={resolvedLogoUrl || brandAssets.masterLogoUrl}
+        alt={BRAND_INFO.name}
+        referrerPolicy="no-referrer"
+        style={{
+          height: `${safeHeight}cqw`,
+          width: 'auto',
+          maxWidth: '38cqw',
+          objectFit: 'contain',
+          display: 'block',
+          filter: isDarkSlide
+            ? 'drop-shadow(0 2px 10px rgba(0,0,0,0.65)) drop-shadow(0 0 1px rgba(255,255,255,0.4))'
+            : 'drop-shadow(0 1px 4px rgba(0,0,0,0.18))',
+        }}
+      />
+    </div>
   );
 };
 

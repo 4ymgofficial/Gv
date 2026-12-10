@@ -32,6 +32,7 @@ import {
   CarouselData,
   ExportImageFormat,
   IllustrationPlacement,
+  LogoPlacementScope,
   NumberingStyleId,
   PhotoPlacement,
   PricingStyleId,
@@ -41,6 +42,7 @@ import {
   SlideAspectRatio,
   StylePreferences,
   TemplateTheme,
+  TemplateThemeId,
   TextureLayerConfig,
   TypographyPreset,
 } from './types';
@@ -167,7 +169,7 @@ export default function App() {
   const [processedLogos, setProcessedLogos] = useState<Record<string, string>>({});
 
   const [selectedCategory, setSelectedCategory] = useState<string>('valentines_preorder');
-  const [keepThemeLocked, setKeepThemeLocked] = useState<boolean>(true);
+  const [keepThemeLocked, setKeepThemeLocked] = useState<boolean>(false);
   const [exportFormat, setExportFormat] = useState<Exclude<ExportImageFormat, 'pdf'>>('jpeg');
   const [presetSearch, setPresetSearch] = useState<string>('');
 
@@ -619,7 +621,7 @@ export default function App() {
     triggerNotification(`Applied ${preset.name} typography`);
   };
 
-  const applyCampaignPreset = (preset: CampaignPreset) => {
+  const applyCampaignPreset = (preset: CampaignPreset, forcePresetTheme = false) => {
     setActivePreset(preset);
 
     const hasPreorderMenu =
@@ -674,7 +676,8 @@ export default function App() {
 
     setCarouselData(nextData);
 
-    const targetThemeId = keepThemeLocked ? preferences.themeId : preset.themeId;
+    const targetThemeId =
+      keepThemeLocked && !forcePresetTheme ? preferences.themeId : preset.themeId;
     const theme = BRAND_THEMES.find((t) => t.id === targetThemeId) || BRAND_THEMES[0];
     setBrandColors(theme.colors);
     const typo = resolveTypographyPreset(preset.typographyId);
@@ -747,7 +750,9 @@ export default function App() {
   const handleResetToDefaults = () => {
     setVisualSnapshot(null);
     setSelectedCategory('valentines_preorder');
-    applyCampaignPreset(VALENTINES_PRESETS[0]);
+    setKeepThemeLocked(false);
+    setPreferences((prev) => ({ ...prev, logoPlacement: 'cover_only' }));
+    applyCampaignPreset(VALENTINES_PRESETS[0], true);
     setAspectRatio('4:5');
     triggerNotification("Restored clean Valentine's Day 2027 Studio Defaults");
   };
@@ -1516,9 +1521,55 @@ export default function App() {
                     </div>
                   )}
 
+                  <div className="p-2.5 rounded bg-white border border-[#D9C2B6] flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[#5D1F28]">
+                        Logo Appearance Across Slides
+                      </span>
+                      <span className="text-[9px] font-semibold text-[#C46D53]">
+                        {(preferences.logoPlacement ?? 'cover_only') === 'cover_only'
+                          ? 'Cover Only (Default)'
+                          : (preferences.logoPlacement ?? 'cover_only') === 'cover_and_closing'
+                          ? 'Slides 1 & 6'
+                          : (preferences.logoPlacement ?? 'cover_only') === 'none'
+                          ? 'Hidden'
+                          : 'All Slides'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { id: 'cover_only', label: 'Slide 1 Cover Only' },
+                          { id: 'cover_and_closing', label: 'Slides 1 & 6' },
+                          { id: 'none', label: 'Hidden (Clean)' },
+                          { id: 'all_slides', label: 'All Slides (1–7)' },
+                        ] as { id: LogoPlacementScope; label: string }[]
+                      ).map((opt) => {
+                        const isCur = (preferences.logoPlacement ?? 'cover_only') === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setPreferences((p) => ({ ...p, logoPlacement: opt.id }));
+                              triggerNotification(`Logo visibility set to: ${opt.label}`);
+                            }}
+                            className={`py-1 px-2 rounded text-[10px] font-semibold cursor-pointer transition-all ${
+                              isCur
+                                ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                : 'bg-[#FAF6F0] text-[#5D1F28] border border-[#D9C2B6] hover:border-[#C46D53]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div>
                     <div className="flex items-center justify-between text-[11px] text-[#5D1F28] mb-1">
-                      <span className="font-medium">Header Logo Scale on Slides</span>
+                      <span className="font-medium">Header Logo Scale (Visible Slides)</span>
                       <span className="font-mono font-semibold">
                         {(preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw).toFixed(1)}cqw
                       </span>
@@ -1718,11 +1769,11 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* 4. Three Brand Themes */}
+                {/* 4. Six Rich Brand Themes */}
                 <section className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between border-b border-[#D9C2B6] pb-1.5">
                     <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                      Three Brand Themes
+                      Six Rich Brand Themes
                     </span>
                     <span className="text-[10px] uppercase tracking-wider text-[#6D4548]">
                       Color Direction
@@ -1854,7 +1905,7 @@ export default function App() {
                       <section className="flex flex-col gap-2.5 p-3.5 rounded-md bg-[#FAF6F0] border border-[#B8965A]">
                         <div className="flex items-center justify-between">
                           <span className="font-serif font-semibold text-[#5D1F28] text-base">
-                            Three Brand Themes
+                            Six Rich Brand Themes
                           </span>
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-[#C46D53]">
                             Any Library
@@ -1863,12 +1914,15 @@ export default function App() {
                         <div className="grid grid-cols-1 gap-2">
                           {THEMES_LIST.map((theme) => {
                             const isSelected = preferences.themeId === theme.id;
-                            const themeBadge =
-                              theme.id === 'tuscan_terracotta'
-                                ? 'Theme A · Terracotta'
-                                : theme.id === 'tuscan_sunset'
-                                ? 'Theme B · Sunset'
-                                : 'Theme C · Valentine Postage';
+                            const badgeMap: Record<TemplateThemeId, string> = {
+                              crimson_velvet_noir: 'Theme D · Velvet Noir & Gold',
+                              champagne_bordeaux: 'Theme F · Bordeaux & Satin Rose',
+                              emerald_atelier: 'Theme E · Emerald & Ruby',
+                              valentine_atelier: 'Theme C · Valentine Postage',
+                              tuscan_terracotta: 'Theme A · Terracotta',
+                              tuscan_sunset: 'Theme B · Sunset',
+                            };
+                            const themeBadge = badgeMap[theme.id] || theme.name;
                             return (
                               <button
                                 key={theme.id}
@@ -2995,6 +3049,37 @@ export default function App() {
                       </div>
                     </div>
 
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10px] font-semibold text-[#5D1F28]">
+                        Logo Visibility Across Slides
+                      </span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {(
+                          [
+                            { id: 'cover_only', label: 'Slide 1' },
+                            { id: 'cover_and_closing', label: '1 & 6' },
+                            { id: 'none', label: 'None' },
+                            { id: 'all_slides', label: 'All 1–7' },
+                          ] as { id: LogoPlacementScope; label: string }[]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setPreferences((p) => ({ ...p, logoPlacement: opt.id }))
+                            }
+                            className={`py-1 px-1 rounded text-[9.5px] font-semibold cursor-pointer ${
+                              (preferences.logoPlacement ?? 'cover_only') === opt.id
+                                ? 'bg-[#5D1F28] text-[#FAF6F0]'
+                                : 'bg-white text-[#5D1F28] border border-[#D9C2B6]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div>
                       <span className="text-[10px] text-[#6D4548]">
                         Top PNG Logo Height ({(preferences.logoHeightCqw ?? LOGO_GUIDELINES.defaultHeightCqw).toFixed(1)}cqw)
@@ -3059,27 +3144,33 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                <div className="flex items-center bg-[#FAF6F0] rounded p-0.5 border border-[#D9C2B6]">
+                <div className="flex items-center flex-wrap bg-[#FAF6F0] rounded p-0.5 border border-[#D9C2B6] gap-0.5">
                   {THEMES_LIST.map((theme) => {
                     const active = preferences.themeId === theme.id;
-                    const themeShortLabel =
-                      theme.id === 'tuscan_terracotta'
-                        ? 'Theme A · Terracotta'
-                        : theme.id === 'tuscan_sunset'
-                        ? 'Theme B · Sunset'
-                        : 'Theme C · Postage';
+                    const shortMap: Record<TemplateThemeId, string> = {
+                      crimson_velvet_noir: 'Velvet Noir',
+                      champagne_bordeaux: 'Bordeaux',
+                      emerald_atelier: 'Emerald',
+                      valentine_atelier: 'Postage',
+                      tuscan_terracotta: 'Terracotta',
+                      tuscan_sunset: 'Sunset',
+                    };
                     return (
                       <button
                         key={theme.id}
                         type="button"
                         onClick={() => applyTemplateTheme(theme)}
-                        className={`px-2 py-1 text-[10px] font-semibold rounded cursor-pointer whitespace-nowrap transition-all ${
+                        className={`px-2 py-1 text-[10px] font-semibold rounded cursor-pointer whitespace-nowrap transition-all flex items-center gap-1 ${
                           active
                             ? 'bg-[#5D1F28] text-[#FAF6F0]'
                             : 'text-[#5D1F28] hover:bg-white'
                         }`}
                       >
-                        {themeShortLabel}
+                        <span
+                          className="w-2 h-2 rounded-full border border-white/50 shrink-0"
+                          style={{ backgroundColor: theme.colors.deepAccent }}
+                        />
+                        <span>{shortMap[theme.id] || theme.name}</span>
                       </button>
                     );
                   })}

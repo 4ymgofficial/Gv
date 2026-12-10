@@ -18,7 +18,7 @@ export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
     id: 'valentines_preorder',
     name: "Valentine's 2027",
     description:
-      '9 flagship 7-slide preorder looks (Jan 3–31, 2027) including 4 Love-Letter, Wrapped Bouquet & Stationery editions with corrected pricing ($95–$365).',
+      '12 flagship 7-slide preorder looks (Jan 3–31, 2027) across 6 rich luxury themes with Velvet Atelier Couture, Bordeaux Folio, Postage & Bouquet Showcase ($95–$365).',
   },
   {
     id: 'birthday_special',
@@ -66,6 +66,27 @@ export const LAYOUT_ARCHETYPE_LABELS: Record<
   LayoutArchetypeId,
   { name: string; direction: string; summary: string; isNew?: boolean }
 > = {
+  valentine_book_flip_folio: {
+    name: "00H · French Book Flip Folio '27",
+    direction: 'Luxury Open Lookbook & Folio Ledger',
+    summary:
+      'Open hardcover art book folio with center spine gutter, gold foil page rims, satin ribbon bookmark, full preorder ledger ($95–$365), and tipped-in rose photography plate.',
+    isNew: true,
+  },
+  valentine_couture_atelier: {
+    name: "00E · Velvet Atelier & Gold Foil '27",
+    direction: 'Couture Velvet Cameo & Satin Bow',
+    summary:
+      'Rich jewel-velvet silk stripes, gold filigree arch framing a satin-ribboned bouquet cameo, angled corner blooms & champagne preorder menu.',
+    isNew: true,
+  },
+  valentine_maison_editorial: {
+    name: "00F · Bordeaux Ribbon & Folio '27",
+    direction: 'Asymmetric Maison Split & Wax Seal',
+    summary:
+      'Deep Bordeaux editorial menu panel paired with an arched rose gallery, tilted postage floral stamp, embossed wax seal & left index spine.',
+    isNew: true,
+  },
   valentine_postage: {
     name: "00 · Love-Letter Postage '27",
     direction: "Valentine's Atelier Stationery",
