@@ -1,10 +1,6 @@
 export type TemplateThemeId =
   | 'tuscan_terracotta'
-  | 'tuscan_sunset'
-  | 'valentine_atelier'
-  | 'crimson_velvet_noir'
-  | 'emerald_atelier'
-  | 'champagne_bordeaux';
+  | 'tuscan_sunset';
 
 export type LayoutArchetypeId =
   // Flagship Valentine's 2027 reference-inspired couture & heirloom compositions

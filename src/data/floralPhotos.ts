@@ -12,22 +12,33 @@ import ribbonBabysBreathImg from '../assets/images/ribbon_babys_breath_detail_17
 import tulipsLiliesImg from '../assets/images/tulips_lilies_editorial_1796693166514.jpg';
 import rosesBlueWhiteImg from '../assets/images/blue_white_luxury_roses_1796693166538.jpg';
 import scatteredPetalsImg from '../assets/images/scattered_crimson_rose_petals_1796694598732.jpg';
-import artBlushPeonyImg from '../assets/images/art_blush_peony_bouquet_1796697316653.jpg';
-import artCrimsonBouquetImg from '../assets/images/art_crimson_bouquet_gouache_1796697316915.jpg';
-import artCrimsonRoseImg from '../assets/images/art_crimson_rose_watercolor_1796697316133.jpg';
-import artWhiteLilyImg from '../assets/images/art_white_lily_editorial_1796697317134.jpg';
+
+export type RealFloralPhotoId =
+  | 'all_rose_4bouquet_special'
+  | 'roses_crimson_velvet'
+  | 'grand_hundred_bouquet'
+  | 'roses_blush_pink'
+  | 'light_pink_white_roses'
+  | 'florist_hands_wrapping'
+  | 'red_obsession_roses'
+  | 'roses_ivory_yellow'
+  | 'tulips_lilies'
+  | 'roses_blue_white'
+  | 'ribbon_babys_breath'
+  | 'macro_rosebud_awakening'
+  | 'scattered_crimson_petals';
 
 /**
- * 17 Real Luxury Floral Bouquets & Studio Botanical Photography
- * Restored directly from Grace & Vine's studio photography assets and client reference bouquets.
+ * 13 Real Flower Photography Assets ONLY.
+ * Large painted & engraved botanical plates live cleanly in floralArtwork.ts.
  */
-export const FLORAL_PHOTOS: Record<FloralPhotoId, FloralPhotoAsset> = {
+export const FLORAL_PHOTOS: Record<RealFloralPhotoId, FloralPhotoAsset> = {
   all_rose_4bouquet_special: {
     id: 'all_rose_4bouquet_special',
     title: 'All Rose Bouquets (4-Bouquet Showcase)',
-    subject: 'Signature Pink Kitty, Crimson Velvet, Blush Ombre & Ivory/Rose luxury wrapped bouquets',
+    subject: 'Signature pink, crimson, blush ombre & ivory/rose luxury wrapped bouquets',
     src: '/assets/aistudio/SmartSelect_20261209-204807_Instagram_Lite_527356d8.jpg',
-    alt: 'Real luxury 4-bouquet presentation of pink, red, and white rose wraps with pricing tiers',
+    alt: 'Real luxury 4-bouquet presentation of pink, red, and white rose wraps',
     tags: ['4 Bouquets', 'All Rose Bouquets', 'Valentines Special'],
   },
   roses_crimson_velvet: {
@@ -126,43 +137,23 @@ export const FLORAL_PHOTOS: Record<FloralPhotoId, FloralPhotoAsset> = {
     alt: 'Velvet crimson rose petals scattered naturally across warm linen surface',
     tags: ['Petals', 'Still Life', 'Romantic'],
   },
-  bouquet_blush_peony: {
-    id: 'bouquet_blush_peony',
-    title: 'Blush Peony & Rose Dome Study',
-    subject: 'Lush peony and blush rose bouquet study in soft pastel tones',
-    src: artBlushPeonyImg,
-    alt: 'Blush peony and pastel rose floral bouquet plate',
-    tags: ['Peony', 'Bouquet', 'Blush'],
-  },
-  bouquet_crimson_atelier: {
-    id: 'bouquet_crimson_atelier',
-    title: 'Crimson Atelier Mixed Bouquet',
-    subject: 'Rich layered crimson rose and botanical foliage bouquet portrait',
-    src: artCrimsonBouquetImg,
-    alt: 'Rich crimson mixed rose bouquet editorial floral plate',
-    tags: ['Crimson', 'Bouquet', 'Luxury'],
-  },
-  bouquet_crimson_rose: {
-    id: 'bouquet_crimson_rose',
-    title: 'Heirloom Single Crimson Bloom',
-    subject: 'Single velvet crimson bloom study with crisp green stem leafing',
-    src: artCrimsonRoseImg,
-    alt: 'Heirloom crimson garden rose portrait with rich petals',
-    tags: ['Crimson Rose', 'Single Stem', 'Editorial'],
-  },
-  bouquet_white_lily: {
-    id: 'bouquet_white_lily',
-    title: 'White Oriental Lily Portrait',
-    subject: 'Crisp pure white lily stems with architectural cream buds',
-    src: artWhiteLilyImg,
-    alt: 'Pure white lily editorial botanical portrait',
-    tags: ['White Lily', 'Pure White', 'Studio'],
-  },
+};
+
+const LEGACY_PHOTO_FALLBACK: Record<string, RealFloralPhotoId> = {
+  bouquet_blush_peony: 'roses_blush_pink',
+  bouquet_crimson_atelier: 'roses_crimson_velvet',
+  bouquet_crimson_rose: 'macro_rosebud_awakening',
+  bouquet_white_lily: 'tulips_lilies',
 };
 
 export const FLORAL_PHOTO_LIST: FloralPhotoAsset[] = Object.values(FLORAL_PHOTOS);
 
 export function getFloralPhoto(id?: string, _colors?: BrandColors): FloralPhotoAsset {
-  const key = (id && id in FLORAL_PHOTOS ? id : 'roses_crimson_velvet') as FloralPhotoId;
-  return FLORAL_PHOTOS[key];
+  if (id && id in FLORAL_PHOTOS) {
+    return FLORAL_PHOTOS[id as RealFloralPhotoId];
+  }
+  if (id && id in LEGACY_PHOTO_FALLBACK) {
+    return FLORAL_PHOTOS[LEGACY_PHOTO_FALLBACK[id]];
+  }
+  return FLORAL_PHOTOS.roses_crimson_velvet;
 }

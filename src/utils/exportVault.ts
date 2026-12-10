@@ -96,6 +96,27 @@ export function closeExportViewer() {
   emitChange();
 }
 
+export function removeExportVaultItem(itemId: string) {
+  const target = items.find((i) => i.id === itemId);
+  if (target?.objectUrl) {
+    URL.revokeObjectURL(target.objectUrl);
+  }
+  items = items.filter((i) => i.id !== itemId);
+  if (activeBannerItemId === itemId) activeBannerItemId = null;
+  if (viewerOpenItemId === itemId) viewerOpenItemId = null;
+  emitChange();
+}
+
+export function clearExportVault() {
+  items.forEach((item) => {
+    if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+  });
+  items = [];
+  activeBannerItemId = null;
+  viewerOpenItemId = null;
+  emitChange();
+}
+
 export function getExportVaultSnapshot() {
   return {
     items,

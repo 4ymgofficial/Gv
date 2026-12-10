@@ -50,6 +50,9 @@ interface SlideRendererProps {
   selectedLayerId?: string | null;
   onSelectLayer?: (layerId: string) => void;
   onMoveLayer?: (layerId: string, x: number, y: number) => void;
+  onResizeLayer?: (layerId: string, widthPct: number) => void;
+  onClearSelection?: () => void;
+  onFocusTextArea?: (slideId: number) => void;
   onRequestUploadLogo?: () => void;
 }
 
@@ -82,6 +85,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
   selectedLayerId,
   onSelectLayer,
   onMoveLayer,
+  onResizeLayer,
+  onClearSelection,
+  onFocusTextArea,
   onRequestUploadLogo,
 }) => {
   const stageBodyRef = useRef<HTMLDivElement>(null);
@@ -427,34 +433,34 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             )}
           </div>
 
-          {/* Preorder Price & Rose Count Menu Ledger (No Clipping) */}
+          {/* Preorder Price & Rose Count Menu Ledger (Supports 25–200 Rose Tiers cleanly) */}
           <div
-            className="flex-1 min-h-0 flex flex-col justify-center gap-[0.5cqw] px-[1.5cqw] py-[0.9cqw] border rounded-xs"
+            className="flex-1 min-h-0 flex flex-col justify-center gap-[0.45cqw] px-[1.5cqw] py-[0.8cqw] border rounded-xs"
             style={{
-              backgroundColor: 'rgba(255, 252, 247, 0.9)',
+              backgroundColor: 'rgba(255, 252, 247, 0.92)',
               borderColor: colors.metallicAccent,
             }}
           >
             <div
-              className="flex items-center justify-between border-b pb-[0.35cqw]"
+              className="flex items-center justify-between border-b pb-[0.3cqw] shrink-0"
               style={{ borderColor: colors.borderHairline }}
             >
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.72 * contentScale}cqw`,
+                  fontSize: `${1.65 * contentScale}cqw`,
                   fontWeight: 700,
                   letterSpacing: '0.14em',
                   textTransform: 'uppercase',
                   color: colors.inkPrimary,
                 }}
               >
-                Rose Count
+                Rose Count · 25 to 200 Stems
               </span>
               <span
                 style={{
                   fontFamily: sans,
-                  fontSize: `${1.72 * contentScale}cqw`,
+                  fontSize: `${1.65 * contentScale}cqw`,
                   fontWeight: 700,
                   letterSpacing: '0.14em',
                   textTransform: 'uppercase',
@@ -465,62 +471,91 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
               </span>
             </div>
 
-            {tiers.map((tier, idx) => {
-              const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
-              return (
-                <div
-                  key={tier.id}
-                  className="flex items-center justify-between gap-[1.2cqw] py-[0.42cqw]"
-                  style={{
-                    borderBottom:
-                      idx < tiers.length - 1 ? `1px dashed ${colors.borderHairline}` : undefined,
-                  }}
-                >
-                  <div className="flex items-center gap-[1.0cqw] min-w-0 flex-1">
-                    {renderNumberBadge(idx, true)}
-                    <div className="min-w-0 flex-1">
+            <div
+              className={
+                tiers.length > 4
+                  ? 'grid grid-cols-2 gap-x-[2.2cqw] content-evenly flex-1 min-h-0'
+                  : 'flex flex-col justify-evenly gap-[0.5cqw] flex-1 min-h-0'
+              }
+            >
+              {tiers.map((tier, idx) => {
+                const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
+                const isTwoCol = tiers.length > 4;
+                const showBottomLine = isTwoCol ? idx < tiers.length - 2 : idx < tiers.length - 1;
+                return (
+                  <div
+                    key={tier.id}
+                    className={`flex items-center justify-between gap-[0.8cqw] ${
+                      isTwoCol ? 'py-[0.85cqw]' : 'py-[0.75cqw]'
+                    }`}
+                    style={{
+                      borderBottom: showBottomLine
+                        ? `1px dashed ${colors.borderHairline}`
+                        : undefined,
+                    }}
+                  >
+                    <div className="flex items-center gap-[0.9cqw] min-w-0 flex-1">
+                      {renderNumberBadge(idx, true)}
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className="block leading-tight"
+                          style={{
+                            fontFamily: serif,
+                            fontSize: `${(isTwoCol ? 2.65 : 2.95) * contentScale}cqw`,
+                            fontWeight: Math.max(700, headingWeight),
+                            color: colors.deepAccent,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {tier.stemCount}
+                        </span>
+                        <span
+                          className="block leading-tight truncate"
+                          style={{
+                            fontFamily: sans,
+                            fontSize: `${(isTwoCol ? 1.52 : 1.72) * contentScale}cqw`,
+                            fontWeight: 500,
+                            color: colors.inkPrimary,
+                          }}
+                        >
+                          {tier.colorRule}
+                        </span>
+                      </div>
+                    </div>
+                    {hasPrice ? (
                       <span
-                        className="block leading-tight"
+                        className="shrink-0 px-[1.15cqw] py-[0.26cqw] rounded-xs border"
                         style={{
+                          backgroundColor: colors.deepAccent,
+                          borderColor: colors.metallicAccent,
+                          color: '#FAF2E8',
                           fontFamily: serif,
-                          fontSize: `${2.85 * contentScale}cqw`,
-                          fontWeight: Math.max(700, headingWeight),
-                          color: colors.deepAccent,
+                          fontSize: `${(isTwoCol ? 2.2 : 2.65) * contentScale}cqw`,
+                          fontWeight: 700,
                           fontVariantNumeric: 'tabular-nums',
                         }}
                       >
-                        {tier.stemCount}
+                        {tier.price}
                       </span>
+                    ) : (
                       <span
-                        className="block leading-snug"
+                        aria-label="Blank price slot"
+                        className="shrink-0 px-[1.0cqw] py-[0.22cqw] rounded-xs border-b-2 text-center"
                         style={{
-                          fontFamily: sans,
-                          fontSize: `${1.68 * contentScale}cqw`,
-                          fontWeight: 500,
-                          color: colors.inkPrimary,
+                          minWidth: isTwoCol ? '5.4cqw' : '6.8cqw',
+                          borderColor: colors.metallicAccent,
+                          color: colors.inkMuted,
+                          fontFamily: serif,
+                          fontSize: `${(isTwoCol ? 1.9 : 2.3) * contentScale}cqw`,
                         }}
                       >
-                        {tier.colorRule}
+                        &nbsp;
                       </span>
-                    </div>
+                    )}
                   </div>
-                  <span
-                    className="shrink-0 px-[1.4cqw] py-[0.32cqw] rounded-xs border"
-                    style={{
-                      backgroundColor: colors.deepAccent,
-                      borderColor: colors.metallicAccent,
-                      color: '#FAF2E8',
-                      fontFamily: serif,
-                      fontSize: `${2.65 * contentScale}cqw`,
-                      fontWeight: 700,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {hasPrice ? tier.price : 'Set $'}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
 
           {/* Bottom Swatches + Signature Seal */}
@@ -620,8 +655,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           {pricingStyle === 'ledger_rows' ? (
             <div
               className={`grid ${
-                tiers.length > 4 ? 'grid-cols-2 gap-x-[2.6cqw] gap-y-[0.9cqw]' : 'grid-cols-1 gap-y-[1.2cqw]'
-              } flex-1 min-h-0 content-center px-[2.4cqw] py-[1.6cqw] border rounded-sm`}
+                tiers.length > 4 ? 'grid-cols-2 gap-x-[2.4cqw] content-evenly' : 'grid-cols-1 content-evenly'
+              } flex-1 min-h-0 px-[2.2cqw] py-[1.4cqw] border rounded-sm`}
               style={{
                 backgroundColor: colors.secondarySurface,
                 borderColor: colors.borderHairline,
@@ -634,21 +669,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                 return (
                   <div
                     key={tier.id}
-                    className="flex items-center justify-between gap-[1.1cqw] py-[0.85cqw]"
+                    className="flex items-center justify-between gap-[1.0cqw] py-[0.95cqw]"
                     style={{
                       borderBottomWidth: showDivider ? '1px' : '0px',
                       borderBottomStyle: 'solid',
                       borderBottomColor: colors.borderHairline,
                     }}
                   >
-                    <div className="flex items-center gap-[1.1cqw] min-w-0">
+                    <div className="flex items-center gap-[1.0cqw] min-w-0">
                       {renderNumberBadge(idx, true)}
                       <div className="min-w-0">
                         <span
                           className="block leading-tight"
                           style={{
                             fontFamily: serif,
-                            fontSize: isTwoCol ? `${2.65 * scaleMod}cqw` : `${3.05 * scaleMod}cqw`,
+                            fontSize: isTwoCol ? `${2.4 * scaleMod}cqw` : `${3.05 * scaleMod}cqw`,
                             fontWeight: Math.max(600, headingWeight),
                             color: colors.deepAccent,
                             fontVariantNumeric: 'tabular-nums',
@@ -657,10 +692,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           {tier.stemCount}
                         </span>
                         <span
-                          className="block leading-tight"
+                          className="block leading-tight truncate"
                           style={{
                             fontFamily: sans,
-                            fontSize: isTwoCol ? `${1.62 * contentScale}cqw` : `${1.8 * contentScale}cqw`,
+                            fontSize: isTwoCol ? `${1.48 * contentScale}cqw` : `${1.8 * contentScale}cqw`,
                             color: colors.inkPrimary,
                             fontWeight: 500,
                           }}
@@ -669,46 +704,63 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                         </span>
                       </div>
                     </div>
-                    <span
-                      className="shrink-0 px-[1.2cqw] py-[0.4cqw] rounded-xs border"
-                      style={{
-                        backgroundColor: hasPrice ? colors.deepAccent : colors.primarySurface,
-                        color: hasPrice ? '#FAF6F0' : colors.deepAccent,
-                        borderColor: hasPrice ? colors.deepAccent : colors.borderHairline,
-                        fontFamily: sans,
-                        fontSize: isTwoCol ? `${2.2 * scaleMod}cqw` : `${2.5 * scaleMod}cqw`,
-                        fontWeight: 800,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {hasPrice ? tier.price : 'Set $'}
-                    </span>
+                    {hasPrice ? (
+                      <span
+                        className="shrink-0 px-[1.15cqw] py-[0.35cqw] rounded-xs border"
+                        style={{
+                          backgroundColor: colors.deepAccent,
+                          color: '#FAF6F0',
+                          borderColor: colors.deepAccent,
+                          fontFamily: sans,
+                          fontSize: isTwoCol ? `${2.05 * scaleMod}cqw` : `${2.5 * scaleMod}cqw`,
+                          fontWeight: 800,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {tier.price}
+                      </span>
+                    ) : (
+                      <span
+                        aria-label="Blank price slot"
+                        className="shrink-0 px-[1.0cqw] py-[0.25cqw] border-b-2 text-center"
+                        style={{
+                          minWidth: isTwoCol ? '5.6cqw' : '7.0cqw',
+                          borderColor: colors.metallicAccent,
+                          color: colors.inkMuted,
+                          fontFamily: serif,
+                          fontSize: isTwoCol ? `${1.95 * scaleMod}cqw` : `${2.3 * scaleMod}cqw`,
+                        }}
+                      >
+                        &nbsp;
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-[1.7cqw] flex-1 min-h-0 content-center">
+            <div className={`grid grid-cols-2 ${tiers.length > 4 ? 'gap-[1.15cqw]' : 'gap-[1.7cqw]'} flex-1 min-h-0 content-center`}>
               {tiers.map((tier, idx) => {
                 const hasPrice = Boolean(tier.price && tier.price.trim().length > 0);
                 const isDarkTile = pricingStyle === 'dark_luxury_tiles';
                 const isBadgeGrid = pricingStyle === 'badge_grid';
+                const dense = tiers.length > 4;
 
                 if (isDarkTile) {
                   return (
                     <div
                       key={tier.id}
-                      className="flex flex-col justify-between px-[2.4cqw] py-[1.8cqw] border rounded-sm"
+                      className={`flex flex-col justify-between ${dense ? 'px-[1.8cqw] py-[1.05cqw]' : 'px-[2.4cqw] py-[1.8cqw]'} border rounded-sm`}
                       style={{
                         backgroundColor: colors.deepAccent,
                         borderColor: colors.metallicAccent,
                       }}
                     >
-                      <div className="flex items-center justify-between gap-[1cqw]">
+                      <div className="flex items-center justify-between gap-[0.9cqw]">
                         <span
                           style={{
                             fontFamily: serif,
-                            fontSize: `${3.25 * scaleMod}cqw`,
+                            fontSize: `${(dense ? 2.55 : 3.25) * scaleMod}cqw`,
                             fontWeight: Math.max(600, headingWeight),
                             color: '#FDF8F0',
                             fontVariantNumeric: 'tabular-nums',
@@ -717,25 +769,28 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                           {tier.stemCount}
                         </span>
                         <span
-                          className="shrink-0 px-[1.2cqw] py-[0.35cqw] rounded-xs"
+                          className="shrink-0 px-[1.0cqw] py-[0.25cqw] rounded-xs"
                           style={{
-                            backgroundColor: '#FAF6F0',
-                            color: colors.deepAccent,
+                            minWidth: '5.5cqw',
+                            textAlign: 'center',
+                            backgroundColor: hasPrice ? '#FAF6F0' : 'rgba(250,246,240,0.12)',
+                            border: hasPrice ? undefined : `1px solid ${colors.metallicAccent}`,
+                            color: hasPrice ? colors.deepAccent : '#F1C3AF',
                             fontFamily: sans,
-                            fontSize: `${2.5 * scaleMod}cqw`,
+                            fontSize: `${(dense ? 2.1 : 2.5) * scaleMod}cqw`,
                             fontWeight: 800,
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {hasPrice ? tier.price : 'Set $'}
+                          {hasPrice ? tier.price : '\u00A0'}
                         </span>
                       </div>
                       <span
-                        className="leading-snug mt-[0.45cqw]"
+                        className="leading-snug mt-[0.3cqw] truncate"
                         style={{
                           fontFamily: sans,
                           fontWeight: 500,
-                          fontSize: `${1.72 * contentScale}cqw`,
+                          fontSize: `${(dense ? 1.45 : 1.72) * contentScale}cqw`,
                           color: '#F1C3AF',
                         }}
                       >
@@ -756,13 +811,13 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                       }}
                     >
                       <div
-                        className="flex items-center justify-between px-[2cqw] py-[1cqw]"
+                        className={`flex items-center justify-between ${dense ? 'px-[1.5cqw] py-[0.65cqw]' : 'px-[2cqw] py-[1cqw]'}`}
                         style={{ backgroundColor: colors.deepAccent }}
                       >
                         <span
                           style={{
                             fontFamily: sans,
-                            fontSize: `${1.8 * scaleMod}cqw`,
+                            fontSize: `${(dense ? 1.55 : 1.8) * scaleMod}cqw`,
                             fontWeight: 700,
                             letterSpacing: '0.08em',
                             color: '#F1C3AF',
@@ -773,23 +828,25 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                         </span>
                         <span
                           style={{
+                            minWidth: '4.6cqw',
+                            textAlign: 'right',
                             fontFamily: sans,
-                            fontSize: `${2.55 * scaleMod}cqw`,
+                            fontSize: `${(dense ? 2.1 : 2.55) * scaleMod}cqw`,
                             fontWeight: 800,
                             color: '#FDF8F0',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
-                          {hasPrice ? tier.price : 'Set $'}
+                          {hasPrice ? tier.price : '\u00A0'}
                         </span>
                       </div>
-                      <div className="px-[2cqw] py-[1.1cqw]">
+                      <div className={dense ? 'px-[1.5cqw] py-[0.65cqw]' : 'px-[2cqw] py-[1.1cqw]'}>
                         <span
-                          className="leading-snug block"
+                          className="leading-snug block truncate"
                           style={{
                             fontFamily: sans,
                             fontWeight: 500,
-                            fontSize: `${1.78 * contentScale}cqw`,
+                            fontSize: `${(dense ? 1.48 : 1.78) * contentScale}cqw`,
                             color: colors.inkPrimary,
                           }}
                         >
@@ -800,21 +857,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                   );
                 }
 
-                // Default: editorial_card with ultra-visible price box
+                // Default: editorial_card with ultra-clean price box or blank underline
                 return (
                   <div
                     key={tier.id}
-                    className="flex flex-col justify-between px-[2.4cqw] py-[1.7cqw] border rounded-sm"
+                    className={`flex flex-col justify-between ${dense ? 'px-[1.8cqw] py-[1.0cqw]' : 'px-[2.4cqw] py-[1.7cqw]'} border rounded-sm`}
                     style={{
                       backgroundColor: colors.secondarySurface,
                       borderColor: colors.borderHairline,
                     }}
                   >
-                    <div className="flex items-center justify-between gap-[1cqw]">
+                    <div className="flex items-center justify-between gap-[0.9cqw]">
                       <span
                         style={{
                           fontFamily: serif,
-                          fontSize: `${3.3 * scaleMod}cqw`,
+                          fontSize: `${(dense ? 2.6 : 3.3) * scaleMod}cqw`,
                           fontWeight: Math.max(600, headingWeight),
                           color: colors.deepAccent,
                           fontVariantNumeric: 'tabular-nums',
@@ -822,29 +879,44 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
                       >
                         {tier.stemCount}
                       </span>
-                      <span
-                        className="shrink-0 px-[1.3cqw] py-[0.35cqw] rounded-xs border"
-                        style={{
-                          backgroundColor: colors.primarySurface,
-                          borderColor: colors.deepAccent,
-                          fontFamily: sans,
-                          fontSize: `${2.6 * scaleMod}cqw`,
-                          fontWeight: 800,
-                          color: colors.deepAccent,
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {hasPrice ? tier.price : 'Set $'}
-                      </span>
+                      {hasPrice ? (
+                        <span
+                          className="shrink-0 px-[1.15cqw] py-[0.28cqw] rounded-xs border"
+                          style={{
+                            backgroundColor: colors.primarySurface,
+                            borderColor: colors.deepAccent,
+                            fontFamily: sans,
+                            fontSize: `${(dense ? 2.15 : 2.6) * scaleMod}cqw`,
+                            fontWeight: 800,
+                            color: colors.deepAccent,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {tier.price}
+                        </span>
+                      ) : (
+                        <span
+                          aria-label="Blank price slot"
+                          className="shrink-0 px-[0.9cqw] py-[0.22cqw] border-b-2 text-center"
+                          style={{
+                            minWidth: '5.5cqw',
+                            borderColor: colors.metallicAccent,
+                            fontFamily: serif,
+                            fontSize: `${(dense ? 1.95 : 2.3) * scaleMod}cqw`,
+                          }}
+                        >
+                          &nbsp;
+                        </span>
+                      )}
                     </div>
                     <span
-                      className="leading-snug"
+                      className="leading-snug truncate"
                       style={{
                         fontFamily: sans,
                         fontWeight: Math.max(500, bodyWeight),
-                        fontSize: `${1.78 * contentScale}cqw`,
+                        fontSize: `${(dense ? 1.48 : 1.78) * contentScale}cqw`,
                         color: colors.inkPrimary,
-                        marginTop: '0.4cqw',
+                        marginTop: '0.28cqw',
                       }}
                     >
                       {tier.colorRule}
@@ -2647,6 +2719,34 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     window.addEventListener('pointerup', handleUp);
   };
 
+  const handleResizePointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    layer: CanvasMediaLayer
+  ) => {
+    if (isHighRes || layer.locked || !onResizeLayer || !stageBodyRef.current) return;
+    e.stopPropagation();
+    e.preventDefault();
+    onSelectLayer?.(layer.id);
+
+    const rect = stageBodyRef.current.getBoundingClientRect();
+    const startX = e.clientX;
+    const origWidthPct = layer.widthPct;
+
+    const handleMove = (mv: PointerEvent) => {
+      const dxPct = ((mv.clientX - startX) / Math.max(1, rect.width)) * 100 * 1.4;
+      const nextWidth = Math.max(15, Math.min(115, Math.round(origWidthPct + dxPct)));
+      onResizeLayer(layer.id, nextWidth);
+    };
+
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+  };
+
   const renderMediaLayer = (layer: CanvasMediaLayer, stackIndex: number) => {
     const isInteractive = !isHighRes && !layer.locked && Boolean(onMoveLayer);
     const isSelected = !isHighRes && selectedLayerId === layer.id;
@@ -2714,6 +2814,17 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             </div>
           )}
         </div>
+
+        {/* Interactive Corner Resize Handle on Selected Layer */}
+        {isSelected && !layer.locked && onResizeLayer && (
+          <button
+            type="button"
+            title="Drag to resize layer"
+            data-resize-handle="true"
+            onPointerDown={(e) => handleResizePointerDown(e, layer)}
+            className="absolute -right-2 -bottom-2 w-4 h-4 rounded-full bg-[#FAF6F0] border-2 border-[#5D1F28] shadow cursor-nwse-resize"
+          />
+        )}
       </div>
     );
   };
@@ -2748,8 +2859,21 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         isolation: 'isolate',
       }}
       id={`slide-canvas-container-${slideId}`}
+      onClick={(e) => {
+        if (isHighRes) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('[data-layer-id]')) return;
+        if (selectedLayerId && onClearSelection) {
+          onClearSelection();
+        } else if (
+          onFocusTextArea &&
+          target.closest('h1, h2, h3, p, span')
+        ) {
+          onFocusTextArea(slideId);
+        }
+      }}
     >
-      {/* Top Master Logo Floating Overlay — Slide 1 Cover Only at Top Corner with no cutting borders */}
+      {/* Top Master Logo Floating Overlay */}
       {shouldShowTopLogo && (
         <BrandCornerOverlay
           brandAssets={{

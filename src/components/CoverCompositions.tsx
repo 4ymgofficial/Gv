@@ -45,37 +45,44 @@ export const LargeArtworkImg: React.FC<{
   alt?: string;
 }> = ({ artworkId, customDataUrl, colors, className = 'w-full h-full object-contain', style, alt }) => {
   const asset = React.useMemo(() => getLargeFloralArtwork(artworkId), [artworkId]);
-  const syncVectorUrl = React.useMemo(() => {
-    if (customDataUrl || !asset) return '';
-    return vectorFloralToDataUrl(resolveVectorId(asset.id), colors, false);
-  }, [asset, customDataUrl, colors]);
+  const isPaintedSource = !customDataUrl && asset?.sourceType === 'painted_png' && Boolean(asset.rawSrc);
 
-  const [resolvedCustomUrl, setResolvedCustomUrl] = React.useState<string>(() => customDataUrl || '');
+  const syncVectorUrl = React.useMemo(() => {
+    if (customDataUrl || !asset || isPaintedSource) return '';
+    return vectorFloralToDataUrl(resolveVectorId(asset.id), colors, false);
+  }, [asset, customDataUrl, colors, isPaintedSource]);
+
+  const rawRasterUrl = customDataUrl || (isPaintedSource ? asset?.rawSrc || '' : '');
+  const [resolvedRasterUrl, setResolvedRasterUrl] = React.useState<string>(() => rawRasterUrl);
 
   React.useEffect(() => {
     let active = true;
-    if (!customDataUrl) {
-      setResolvedCustomUrl('');
+    if (!rawRasterUrl) {
+      setResolvedRasterUrl('');
       return;
     }
-    setResolvedCustomUrl(customDataUrl);
+    setResolvedRasterUrl(rawRasterUrl);
     import('../utils/artworkCutout').then(({ processIsolatedArtworkToTransparentPng }) => {
-      processIsolatedArtworkToTransparentPng(customDataUrl, asset?.edgeCutoutTolerance ?? 36, true).then((url) => {
-        if (active && url) setResolvedCustomUrl(url);
+      processIsolatedArtworkToTransparentPng(
+        rawRasterUrl,
+        asset?.edgeCutoutTolerance ?? 34,
+        true
+      ).then((url) => {
+        if (active && url) setResolvedRasterUrl(url);
       });
     });
     return () => {
       active = false;
     };
-  }, [asset, customDataUrl]);
+  }, [asset, rawRasterUrl]);
 
-  const pngUrl = customDataUrl ? resolvedCustomUrl : syncVectorUrl || asset?.rawSrc || '';
+  const finalSrc = rawRasterUrl ? resolvedRasterUrl : syncVectorUrl || asset?.rawSrc || '';
 
-  if (!pngUrl) return null;
+  if (!finalSrc) return null;
   return (
     <img
-      src={pngUrl}
-      alt={alt || asset?.title || 'Editorial botanical vector artwork'}
+      src={finalSrc}
+      alt={alt || asset?.title || 'Editorial botanical artwork'}
       referrerPolicy="no-referrer"
       className={className}
       style={style}
@@ -233,11 +240,14 @@ export interface CoverCompositionProps {
 }
 
 const DEFAULT_VALENTINE_TIERS: Array<{ id: string; stemCount: string; colorRule?: string; price: string }> = [
-  { id: 't25', stemCount: '25 Roses', colorRule: 'Custom colour option', price: '$95' },
-  { id: 't50', stemCount: '50 Roses', colorRule: 'Complimentary ribbon', price: '$185' },
-  { id: 't75', stemCount: '75 Roses', colorRule: 'Complimentary ribbon', price: '$275' },
-  { id: 't100', stemCount: '100 Roses', colorRule: 'Complimentary ribbon', price: '$365' },
-  { id: 't150', stemCount: '150 Roses', colorRule: 'Grand atelier wrap', price: '$525' },
+  { id: 't25', stemCount: '25 Roses', colorRule: 'Custom colour option', price: '' },
+  { id: 't50', stemCount: '50 Roses', colorRule: 'Complimentary ribbon', price: '' },
+  { id: 't75', stemCount: '75 Roses', colorRule: 'Complimentary ribbon', price: '' },
+  { id: 't100', stemCount: '100 Roses', colorRule: 'Complimentary ribbon', price: '' },
+  { id: 't125', stemCount: '125 Roses', colorRule: 'Complimentary ribbon', price: '' },
+  { id: 't150', stemCount: '150 Roses', colorRule: 'Grand atelier wrap', price: '' },
+  { id: 't175', stemCount: '175 Roses', colorRule: 'Grand atelier wrap', price: '' },
+  { id: 't200', stemCount: '200 Roses', colorRule: 'Grand showcase dome', price: '' },
 ];
 
 export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
@@ -257,8 +267,8 @@ export const CoverCompositionRenderer: React.FC<CoverCompositionProps> = ({
   const archetype = archetypeOverride || preferences.slideLayouts?.[1] || preferences.layoutArchetype || 'editorial_luxury';
   const coverPriceTiers =
     roseTiers && roseTiers.length > 0
-      ? roseTiers.slice(0, 5).map((t) => ({ id: t.id, stemCount: t.stemCount, colorRule: t.colorRule, price: t.price || '—' }))
-      : DEFAULT_VALENTINE_TIERS;
+      ? roseTiers.slice(0, 4).map((t) => ({ id: t.id, stemCount: t.stemCount, colorRule: t.colorRule, price: t.price?.trim() || '—' }))
+      : DEFAULT_VALENTINE_TIERS.slice(0, 4).map((t) => ({ ...t, price: '—' }));
   const headingWeight = preferences.headingWeight || 600;
   const bodyWeight = preferences.bodyWeight || 400;
   const headingStyle: React.CSSProperties = {

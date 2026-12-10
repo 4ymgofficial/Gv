@@ -549,41 +549,53 @@ function drawValentinePromoOverlay(
     const allTiers: RoseMenuTier[] = carouselData?.slide2?.roseTiers?.length
       ? carouselData.slide2.roseTiers
       : [
-          { id: 'r25', stemCount: '25 Roses', price: '$95', colorRule: 'Custom colour option' },
-          { id: 'r50', stemCount: '50 Roses', price: '$185', colorRule: 'Complimentary ribbon' },
-          { id: 'r75', stemCount: '75 Roses', price: '$275', colorRule: 'Complimentary ribbon' },
-          { id: 'r100', stemCount: '100 Roses', price: '$365', colorRule: 'Complimentary ribbon' },
+          { id: 'r25', stemCount: '25 Roses', price: '', colorRule: 'Custom colour option' },
+          { id: 'r50', stemCount: '50 Roses', price: '', colorRule: 'Complimentary ribbon' },
+          { id: 'r75', stemCount: '75 Roses', price: '', colorRule: 'Complimentary ribbon' },
+          { id: 'r100', stemCount: '100 Roses', price: '', colorRule: 'Complimentary ribbon' },
+          { id: 'r125', stemCount: '125 Roses', price: '', colorRule: 'Complimentary ribbon' },
+          { id: 'r150', stemCount: '150 Roses', price: '', colorRule: 'Grand atelier wrap' },
+          { id: 'r175', stemCount: '175 Roses', price: '', colorRule: 'Grand atelier wrap' },
+          { id: 'r200', stemCount: '200 Roses', price: '', colorRule: 'Grand showcase dome' },
         ];
-    const featured = allTiers.slice(0, 4).filter(Boolean);
+    const featured = allTiers.slice(0, 8).filter(Boolean);
+    const hasManyTiers = featured.length > 4;
 
-    const gridW = profile === 'wide' ? w * 0.66 : profile === 'square' ? w * 0.86 : w * 0.86;
-    const gap = minDim * 0.024;
+    const gridW = profile === 'wide' ? w * 0.68 : profile === 'square' ? w * 0.88 : w * 0.88;
+    const gap = minDim * 0.02;
     const cardW = (gridW - gap) / 2;
-    const cardH =
-      profile === 'wide'
-        ? h * 0.105
+    const cardH = hasManyTiers
+      ? profile === 'wide'
+        ? h * 0.088
         : profile === 'square'
-        ? h * 0.095
+        ? h * 0.082
         : profile === 'portrait'
-        ? h * 0.086
-        : h * 0.072;
+        ? h * 0.072
+        : h * 0.062
+      : profile === 'wide'
+      ? h * 0.105
+      : profile === 'square'
+      ? h * 0.095
+      : profile === 'portrait'
+      ? h * 0.086
+      : h * 0.072;
     const startX = (w - gridW) / 2;
     const startY =
       profile === 'wide'
-        ? h * 0.215
+        ? h * 0.19
         : profile === 'square'
-        ? h * 0.21
+        ? h * 0.19
         : profile === 'portrait'
-        ? h * 0.22
-        : h * 0.24;
+        ? h * 0.2
+        : h * 0.22;
 
     featured.forEach((tier, i) => {
-      const stagger = easeOutQuint(clamp01((localT - 0.32 - i * 0.13) / 0.62));
+      const stagger = easeOutQuint(clamp01((localT - 0.28 - i * 0.08) / 0.56));
       if (stagger <= 0.01) return;
       const col = i % 2;
       const row = Math.floor(i / 2);
       const cx = startX + col * (cardW + gap);
-      const cy = startY + row * (cardH + h * 0.016) + (1 - stagger) * h * 0.02;
+      const cy = startY + row * (cardH + h * 0.013) + (1 - stagger) * h * 0.02;
 
       ctx.save();
       ctx.globalAlpha = stagger;
@@ -597,10 +609,10 @@ function drawValentinePromoOverlay(
       ctx.fillStyle = '#FAF6F0';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${Math.round(minDim * (profile === 'wide' ? 0.032 : 0.03))}px ${headingCss}`;
+      ctx.font = `600 ${Math.round(minDim * (hasManyTiers ? 0.026 : profile === 'wide' ? 0.032 : 0.03))}px ${headingCss}`;
       ctx.fillText(tier.stemCount, cx + cardW * 0.075, cy + cardH * 0.5);
 
-      const priceText = tier.price || 'Preorder';
+      const priceText = tier.price && tier.price.trim() ? tier.price : 'Preorder';
       const pillW = cardW * 0.34;
       const pillH = cardH * 0.62;
       const px = cx + cardW - pillW - cardW * 0.055;
@@ -611,7 +623,7 @@ function drawValentinePromoOverlay(
 
       ctx.fillStyle = colors.deepAccent;
       ctx.textAlign = 'center';
-      ctx.font = `800 ${Math.round(minDim * (profile === 'wide' ? 0.028 : 0.027))}px ${bodyCss}`;
+      ctx.font = `800 ${Math.round(minDim * (hasManyTiers ? 0.023 : profile === 'wide' ? 0.028 : 0.027))}px ${bodyCss}`;
       ctx.fillText(priceText, px + pillW / 2, py + pillH * 0.52);
       ctx.restore();
     });
