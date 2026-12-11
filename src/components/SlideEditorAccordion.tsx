@@ -331,26 +331,28 @@ export const SlideEditorAccordion: React.FC<SlideEditorAccordionProps> = ({
                         <div className="flex flex-col gap-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] text-[#6D4548]">
-                              Edit 25–200 rose pricing displayed on Slide 2 (blank until entered):
+                              Edit 25–100 rose pricing displayed on Slide 2:
                             </span>
-                            {carouselData.slide2.roseTiers.some((t) => t.price.trim().length > 0) && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextTiers = carouselData.slide2.roseTiers!.map((tier) => ({
-                                    ...tier,
-                                    price: '',
-                                  }));
-                                  setCarouselData((p) => ({
-                                    ...p,
-                                    slide2: { ...p.slide2, roseTiers: nextTiers },
-                                  }));
-                                }}
-                                className="text-[10px] font-semibold text-[#C46D53] hover:underline cursor-pointer shrink-0"
-                              >
-                                Clear Prices
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const defaults = ['$95', '$185', '$275', '$365'];
+                                const allFilled = carouselData.slide2.roseTiers!.every((t) => t.price.trim().length > 0);
+                                const nextTiers = carouselData.slide2.roseTiers!.map((tier, idx) => ({
+                                  ...tier,
+                                  price: allFilled ? '' : defaults[idx] || '$95',
+                                }));
+                                setCarouselData((p) => ({
+                                  ...p,
+                                  slide2: { ...p.slide2, roseTiers: nextTiers },
+                                }));
+                              }}
+                              className="text-[10px] font-semibold text-[#C46D53] hover:underline cursor-pointer shrink-0"
+                            >
+                              {carouselData.slide2.roseTiers.every((t) => t.price.trim().length > 0)
+                                ? 'Clear Prices'
+                                : 'Fill Suggested'}
+                            </button>
                           </div>
                           <div className="flex flex-col gap-2">
                             {carouselData.slide2.roseTiers.map((tier, idx) => (

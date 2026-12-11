@@ -1,20 +1,13 @@
 export type TemplateThemeId =
   | 'tuscan_terracotta'
-  | 'tuscan_sunset';
+  | 'tuscan_sunset'
+  | 'valentine_atelier'
+  | 'crimson_velvet_noir'
+  | 'emerald_atelier'
+  | 'champagne_bordeaux';
 
 export type LayoutArchetypeId =
-  // 10 Master Valentine 2027 Preorder Design Directions
-  | 'val_01_couture_campaign'
-  | 'val_02_botanical_arthouse'
-  | 'val_03_crimson_editorial'
-  | 'val_04_modern_minimalist'
-  | 'val_05_romantic_garden'
-  | 'val_06_sculptural_floral'
-  | 'val_07_art_magazine'
-  | 'val_08_tuscan_sunset'
-  | 'val_09_still_life_atelier'
-  | 'val_10_statement_collection'
-  // Legacy compatibility layout IDs (mapped cleanly to Master Designs 01–10)
+  // Flagship Valentine's 2027 reference-inspired couture & heirloom compositions
   | 'valentine_couture_atelier'
   | 'valentine_maison_editorial'
   | 'valentine_postage'
@@ -22,11 +15,13 @@ export type LayoutArchetypeId =
   | 'valentine_airmail_suite'
   | 'valentine_bouquet_showcase'
   | 'valentine_book_flip_folio'
+  // Original 5 curated layouts
   | 'editorial_cover'
   | 'split_gallery'
   | 'botanical_frame'
   | 'atelier_arch'
   | 'minimal_broadsheet'
+  // Phase 1: 15 new art-directed cover compositions
   | 'editorial_luxury'
   | 'floral_magazine'
   | 'cinematic_romance'
@@ -167,10 +162,6 @@ export interface TemplateTheme {
 }
 
 export type FloralPhotoId =
-  | 'couture_crimson_stone'
-  | 'sculptural_burgundy_vase'
-  | 'still_life_glass_ribbon'
-  | 'romantic_blush_urn'
   | 'all_rose_4bouquet_special'
   | 'roses_crimson_velvet'
   | 'roses_blush_pink'
@@ -429,7 +420,16 @@ export interface CarouselData {
   slide7: Slide7DisclaimerData;
 }
 
-export type CategoryId = 'valentines_preorder';
+export type CategoryId =
+  | 'valentines_preorder'
+  | 'birthday_special'
+  | 'romantic_date'
+  | 'wedding_atelier'
+  | 'weekly_quote'
+  | 'holiday_special'
+  | 'new_drop'
+  | 'floriography'
+  | 'flora_care';
 
 export interface TemplateCategory {
   id: CategoryId;

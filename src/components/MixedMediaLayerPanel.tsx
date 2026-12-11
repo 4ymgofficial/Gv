@@ -158,8 +158,6 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
   const filteredArtworks =
     artStyleFilter === 'all'
       ? LARGE_FLORAL_ARTWORK
-      : artStyleFilter === 'painted_plates'
-      ? LARGE_FLORAL_ARTWORK.filter((a) => a.sourceType === 'painted_png')
       : LARGE_FLORAL_ARTWORK.filter((a) => a.style === artStyleFilter);
 
   return (
@@ -180,7 +178,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
             Mixed-Media Canvas · Slide {activeSlide}
           </span>
           <span className="text-[10px] text-[#6D4548] block">
-            Combine real bouquet photography &amp; large floral plates · drag directly on stage
+            Combine real bouquet photography &amp; crisp SVG botanicals · drag directly on stage
           </span>
         </div>
         {layers.length > 0 && (
@@ -209,7 +207,7 @@ export const MixedMediaLayerPanel: React.FC<MixedMediaLayerPanelProps> = ({
           }`}
         >
           <Plus className="w-3.5 h-3.5" />
-          Floral Art ({LARGE_FLORAL_ARTWORK.length})
+          Large Floral Art (26)
         </button>
         <button
           type="button"

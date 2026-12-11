@@ -6,7 +6,6 @@ import {
   StudioFontId,
   StylePreferences,
   TemplateTheme,
-  TemplateThemeId,
   TypographyPreset,
 } from '../types';
 
@@ -56,8 +55,8 @@ export const BRAND_INFO = {
 };
 
 export const LOGO_GUIDELINES = {
-  minClearSpaceCqw: 1.0,
-  defaultHeightCqw: 5.8,
+  minClearSpaceCqw: 1.2,
+  defaultHeightCqw: 4.0,
   minHeightCqw: 2.5,
   maxHeightCqw: 10.0,
   position: 'TOP_CORNER_OVERLAY' as const,
@@ -121,6 +120,7 @@ export function loadBrandAssets(): BrandAssetsState {
         customLogoName: parsed.customLogoName,
       };
     }
+    // Migrate v3/v2 cleanly: preserve truly custom uploads, upgrade legacy defaults -> new Main Bouquet Logo
     for (const legacyKey of [LEGACY_BRAND_STORAGE_KEY_V3, LEGACY_BRAND_STORAGE_KEY]) {
       const legacyRaw = localStorage.getItem(legacyKey);
       if (legacyRaw) {
@@ -156,12 +156,12 @@ export function saveBrandAssets(state: BrandAssetsState): void {
 
 export const TUSCAN_TERRACOTTA_COLORS: BrandColors = {
   primarySurface: '#FAF6F0',   // Warm ivory
-  secondarySurface: '#F3EBE0', // Soft ivory-linen card
+  secondarySurface: '#F4EDE3', // Soft ivory-linen card
   deepAccent: '#5D1F28',       // Deep burgundy
   terracotta: '#C46D53',       // Warm terracotta
   mutedAccent: '#E2B4B2',      // Muted blush
-  metallicAccent: '#B8965A',   // Antique gold
-  inkPrimary: '#361318',       // High-contrast deep burgundy ink
+  metallicAccent: '#B8965A',   // Subtle antique gold
+  inkPrimary: '#361318',       // Deep burgundy ink for high contrast
   inkMuted: '#6D4548',         // Muted warm burgundy-taupe
   borderHairline: '#D9C2B6',
   blush: '#E2B4B2',
@@ -172,7 +172,7 @@ export const TUSCAN_TERRACOTTA_COLORS: BrandColors = {
   sage: '#B8965A',
   seafoam: '#EDE3D7',
   butter: '#B8965A',
-  cream: '#F3EBE0',
+  cream: '#F4EDE3',
   offwhite: '#FAF6F0',
   cocoa: '#5D1F28',
   softblack: '#361318',
@@ -180,13 +180,13 @@ export const TUSCAN_TERRACOTTA_COLORS: BrandColors = {
 
 export const TUSCAN_SUNSET_COLORS: BrandColors = {
   primarySurface: '#FDF8F0',   // Warm cream
-  secondarySurface: '#F8EBE0', // Soft cream-peach card
+  secondarySurface: '#F9ECE2', // Soft cream-peach card
   deepAccent: '#48151E',       // Richer burgundy
   terracotta: '#F1C3AF',       // Soft peach
   mutedAccent: '#C88A8E',      // Dusty rose
   metallicAccent: '#9E744B',   // Muted bronze
   inkPrimary: '#2E0E14',       // Deep sunset burgundy ink
-  inkMuted: '#6A4044',         // Soft rose-bronze secondary text
+  inkMuted: '#6A4044',         // Soft rose-bronze body text
   borderHairline: '#DEC4B8',
   blush: '#F1C3AF',
   rose: '#C88A8E',
@@ -196,45 +196,165 @@ export const TUSCAN_SUNSET_COLORS: BrandColors = {
   sage: '#9E744B',
   seafoam: '#F2E5DC',
   butter: '#9E744B',
-  cream: '#F8EBE0',
+  cream: '#F9ECE2',
   offwhite: '#FDF8F0',
   cocoa: '#48151E',
   softblack: '#2E0E14',
 };
 
-// Strict Two-Theme Brand System: Theme A (Tuscan Terracotta) & Theme B (Tuscan Sunset)
+export const VALENTINE_ATELIER_COLORS: BrandColors = {
+  primarySurface: '#FAF2E8',   // Warm love-letter parchment
+  secondarySurface: '#F4E3D7', // Soft blush stationery card
+  deepAccent: '#861922',       // Rich crimson lacquer red
+  terracotta: '#B95459',       // Painterly dusty rose stripe
+  mutedAccent: '#E7B6BC',      // Soft sweetheart petal pink
+  metallicAccent: '#B8965A',   // Heirloom antique gold seal
+  inkPrimary: '#4A1016',       // Deep oxblood editorial ink
+  inkMuted: '#7D3B42',         // Muted crimson-rose secondary ink
+  borderHairline: '#D9B6B1',
+  blush: '#E7B6BC',
+  rose: '#B95459',
+  watercolor: '#F6E4E2',
+  candy: '#F9E6E7',
+  mint: '#B8965A',
+  sage: '#B8965A',
+  seafoam: '#F2E5DD',
+  butter: '#B8965A',
+  cream: '#F4E3D7',
+  offwhite: '#FAF2E8',
+  cocoa: '#861922',
+  softblack: '#4A1016',
+};
+
+export const CRIMSON_VELVET_NOIR_COLORS: BrandColors = {
+  primarySurface: '#FBF5EC',   // Warm champagne vellum
+  secondarySurface: '#F3E7DA', // Soft silk ivory card
+  deepAccent: '#5E0E18',       // Deep noir-oxblood velvet
+  terracotta: '#9E2A36',       // Rich ruby lacquer stripe
+  mutedAccent: '#E2B4BC',      // Soft velvet blush
+  metallicAccent: '#C9A25D',   // Champagne antique gold foil
+  inkPrimary: '#2E070D',       // Crisp high-contrast espresso-wine ink
+  inkMuted: '#6E323A',         // Muted wine secondary ink
+  borderHairline: '#D4B99E',
+  blush: '#E2B4BC',
+  rose: '#9E2A36',
+  watercolor: '#F4E5E2',
+  candy: '#F6E6E8',
+  mint: '#C9A25D',
+  sage: '#C9A25D',
+  seafoam: '#EDE3D7',
+  butter: '#C9A25D',
+  cream: '#F3E7DA',
+  offwhite: '#FBF5EC',
+  cocoa: '#5E0E18',
+  softblack: '#2E070D',
+};
+
+export const EMERALD_ATELIER_COLORS: BrandColors = {
+  primarySurface: '#FAF6EE',   // Ivory conservatory parchment
+  secondarySurface: '#EFECE3', // Soft botanical linen card
+  deepAccent: '#133C2E',       // Deep conservatory forest emerald
+  terracotta: '#8F1D2C',       // Ruby crimson floral accent
+  mutedAccent: '#C9D6CA',      // Celadon sage mist
+  metallicAccent: '#C49F59',   // Gilded conservatory brass
+  inkPrimary: '#122921',       // Deep botanical ink
+  inkMuted: '#4C645A',         // Muted eucalyptus gray-green
+  borderHairline: '#C5CEBF',
+  blush: '#E4B8BE',
+  rose: '#8F1D2C',
+  watercolor: '#E9EFE9',
+  candy: '#F2E5E7',
+  mint: '#C9D6CA',
+  sage: '#738C7B',
+  seafoam: '#E5EDE6',
+  butter: '#C49F59',
+  cream: '#EFECE3',
+  offwhite: '#FAF6EE',
+  cocoa: '#133C2E',
+  softblack: '#122921',
+};
+
+export const CHAMPAGNE_BORDEAUX_COLORS: BrandColors = {
+  primarySurface: '#FCF6F1',   // Porcelain rose cream
+  secondarySurface: '#F6E7E2', // Soft satin blush card
+  deepAccent: '#4B1222',       // Imperial bordeaux wine
+  terracotta: '#B55B6A',       // Satin dusty rosewood
+  mutedAccent: '#EAC8CE',      // Pale satin blush
+  metallicAccent: '#BD9460',   // Champagne bronze gold
+  inkPrimary: '#2F0B16',       // Deep bordeaux ink
+  inkMuted: '#72404E',         // Rosewood muted text
+  borderHairline: '#DEC0C3',
+  blush: '#EAC8CE',
+  rose: '#B55B6A',
+  watercolor: '#F7E7EA',
+  candy: '#F9ECEE',
+  mint: '#BD9460',
+  sage: '#BD9460',
+  seafoam: '#F2E5E2',
+  butter: '#BD9460',
+  cream: '#F6E7E2',
+  offwhite: '#FCF6F1',
+  cocoa: '#4B1222',
+  softblack: '#2F0B16',
+};
+
+// Approved Rich Studio Themes (Tuscan Heritage + Jewel-Toned Couture Series)
 export const BRAND_THEMES: TemplateTheme[] = [
+  {
+    id: 'crimson_velvet_noir',
+    name: 'Velvet Noir & Gold',
+    subtitle: 'Theme D · Deep Oxblood Velvet, Ruby & Champagne Gold',
+    description:
+      'Dramatic noir-oxblood velvet striped backdrop paired with champagne gold foil borders, deep ruby blooms, and luminous vellum cards.',
+    typographyId: 'times_new_roman_classic',
+    colors: CRIMSON_VELVET_NOIR_COLORS,
+  },
+  {
+    id: 'champagne_bordeaux',
+    name: 'Bordeaux & Satin Rose',
+    subtitle: 'Theme F · Imperial Bordeaux, Dusty Rosewood & Bronze',
+    description:
+      'Editorial Bordeaux wine tones layered with dusty rosewood satin, porcelain cream stationery, and warm champagne bronze details.',
+    typographyId: 'luxury_editorial',
+    colors: CHAMPAGNE_BORDEAUX_COLORS,
+  },
+  {
+    id: 'emerald_atelier',
+    name: 'Emerald & Ruby',
+    subtitle: 'Theme E · Conservatory Emerald, Ruby Crimson & Gilded Brass',
+    description:
+      'Botanical jewel contrast uniting deep conservatory forest green, ruby rose accents, ivory parchment, and gilded brass framing.',
+    typographyId: 'times_new_roman_classic',
+    colors: EMERALD_ATELIER_COLORS,
+  },
+  {
+    id: 'valentine_atelier',
+    name: "Valentine's Postage",
+    subtitle: 'Theme C · Striped Crimson, Blush Rose & Cream Parchment',
+    description:
+      'Editorial crimson love-letter stripes, dusty rose tones, antique gold wax seals, and scalloped postage-stamp parchment.',
+    typographyId: 'times_new_roman_classic',
+    colors: VALENTINE_ATELIER_COLORS,
+  },
   {
     id: 'tuscan_terracotta',
     name: 'Tuscan Terracotta',
-    subtitle: 'Theme A · Terracotta, Deep Burgundy, Muted Blush & Antique Gold',
+    subtitle: 'Theme A · Warm Terracotta, Deep Burgundy & Ivory',
     description:
       'Sun-warmed terracotta paired with deep burgundy typography, muted blush softness, warm ivory parchment, and subtle antique gold hairlines.',
-    typographyId: 'times_new_roman_classic',
+    typographyId: 'luxury_editorial',
     colors: TUSCAN_TERRACOTTA_COLORS,
   },
   {
     id: 'tuscan_sunset',
     name: 'Tuscan Sunset',
-    subtitle: 'Theme B · Richer Burgundy, Dusty Rose, Soft Peach & Muted Bronze',
+    subtitle: 'Theme B · Richer Burgundy, Dusty Rose & Soft Peach',
     description:
-      'Richer dusk burgundy grounded by dusty rose blooms, soft peach light, warm cream surfaces, and muted bronze accents.',
-    typographyId: 'luxury_editorial',
+      'Richer dusk burgundy grounded by dusty rose blooms, soft peach light, warm cream surfaces, and muted bronze details.',
+    typographyId: 'modern_romance',
     colors: TUSCAN_SUNSET_COLORS,
   },
 ];
-
-export function resolveThemeId(id?: string): TemplateThemeId {
-  if (id === 'tuscan_sunset' || id === 'champagne_bordeaux' || id === 'valentine_atelier') {
-    return 'tuscan_sunset';
-  }
-  return 'tuscan_terracotta';
-}
-
-export function getThemeById(id?: string): TemplateTheme {
-  const normalized = resolveThemeId(id);
-  return BRAND_THEMES.find((t) => t.id === normalized) || BRAND_THEMES[0];
-}
 
 // Expanded Studio Font Families + Supported Weights
 export interface StudioFontMeta {
@@ -360,7 +480,7 @@ export const STUDIO_FONT_FAMILIES: StudioFontMeta[] = [
     id: 'outfit',
     name: 'Outfit',
     cssFamily: '"Outfit", sans-serif',
-    classification: 'Clean Luxury Sans',
+    classification: 'Clean Luxury Clean-Cut Sans',
     weights: [400, 500, 600, 700],
     supportsItalic: false,
     specimen: 'Zelle · Cash App · Venmo · Apple Pay',
@@ -398,6 +518,7 @@ export function resolveFontCss(font: string): string {
   }
 }
 
+// Ready-Made Font Combinations (A through K — 11 Distinct Vibes)
 export const TYPOGRAPHY_PRESETS: TypographyPreset[] = [
   {
     id: 'times_new_roman_classic',
@@ -642,8 +763,8 @@ export function resolveTypographyPreset(id?: string): TypographyPreset {
 }
 
 export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
-  themeId: 'tuscan_terracotta',
-  layoutArchetype: 'val_01_couture_campaign',
+  themeId: 'crimson_velvet_noir',
+  layoutArchetype: 'valentine_couture_atelier',
   typographyPresetId: 'times_new_roman_classic',
   serifFont: 'timesnewroman',
   sansFont: 'timesnewroman',
@@ -655,20 +776,20 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
   letterSpacingEm: 0.01,
   lineHeight: 0.98,
   pricingStyle: 'ledger_rows',
-  numberingStyle: 'editorial_serif',
-  carouselSlideCount: 7,
+  numberingStyle: 'circled_seal',
+  carouselSlideCount: 5,
   logoHeightCqw: LOGO_GUIDELINES.defaultHeightCqw,
   logoPlacement: 'cover_only',
   showGvMonogramWatermark: true,
   showFrameBorder: true,
   scrimIntensity: 52,
   slidePhotos: {
-    1: { photoId: 'couture_crimson_stone', scale: 1, posX: 50, posY: 50 },
-    2: { photoId: 'grand_hundred_bouquet', scale: 1, posX: 50, posY: 50 },
+    1: { photoId: 'roses_crimson_velvet', scale: 1, posX: 50, posY: 50 },
+    2: { photoId: 'roses_ivory_yellow', scale: 1, posX: 50, posY: 50 },
     3: { photoId: 'ribbon_babys_breath', scale: 1, posX: 50, posY: 50 },
-    4: { photoId: 'romantic_blush_urn', scale: 1, posX: 50, posY: 50 },
-    5: { photoId: 'still_life_glass_ribbon', scale: 1, posX: 50, posY: 50 },
-    6: { photoId: 'red_obsession_roses', scale: 1, posX: 50, posY: 50 },
+    4: { photoId: 'tulips_lilies', scale: 1, posX: 50, posY: 50 },
+    5: { photoId: 'florist_hands_wrapping', scale: 1, posX: 50, posY: 50 },
+    6: { photoId: 'grand_hundred_bouquet', scale: 1, posX: 50, posY: 50 },
     7: { photoId: 'light_pink_white_roses', scale: 1, posX: 50, posY: 50 },
   },
   slideIllustrations: {
@@ -691,3 +812,7 @@ export const DEFAULT_STYLE_PREFERENCES: StylePreferences = {
     blendMode: 'multiply',
   },
 };
+
+export function getThemeById(id?: string): TemplateTheme {
+  return BRAND_THEMES.find((t) => t.id === id) || BRAND_THEMES[0];
+}

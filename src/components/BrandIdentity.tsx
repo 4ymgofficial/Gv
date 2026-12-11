@@ -174,12 +174,11 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
     <header
       className="w-full flex items-center justify-center z-30 shrink-0 pointer-events-none"
       style={{
-        paddingTop: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.85}cqw`,
-        paddingBottom: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.8}cqw`,
+        paddingTop: `${LOGO_GUIDELINES.minClearSpaceCqw}cqw`,
+        paddingBottom: `${LOGO_GUIDELINES.minClearSpaceCqw * 0.5}cqw`,
         paddingLeft: '3cqw',
         paddingRight: '3cqw',
-        backgroundColor: bandColor || colors.primarySurface,
-        borderBottom: `1px solid ${colors.borderHairline}`,
+        backgroundColor: 'transparent',
       }}
     >
       <div className="flex items-center justify-center">
@@ -190,9 +189,10 @@ export const BrandHeader: React.FC<BrandHeaderProps> = ({
           style={{
             height: `${safeHeight}cqw`,
             width: 'auto',
-            maxWidth: '46cqw',
+            maxWidth: '42cqw',
             objectFit: 'contain',
             display: 'block',
+            filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.18))',
           }}
         />
       </div>
